@@ -9,6 +9,8 @@ import LoginModal from '@/components/LoginModal.vue'
 import EmergencyModal from '@/components/EmergencyModal.vue'
 import OnboardingModal from '@/components/OnboardingModal.vue'
 import GuidedTour from '@/components/GuidedTour.vue'
+import SplashLoader from '@/components/SplashLoader.vue'
+import ToastContainer from '@/components/ToastContainer.vue'
  
 
 let introSeen = false
