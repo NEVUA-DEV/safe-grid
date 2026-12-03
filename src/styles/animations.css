@@ -1,0 +1,543 @@
+/* ==========================================================================
+   SafeGrid — Animasi Khas untuk Tombol Navbar & Aksi Pilihan
+   --------------------------------------------------------------------------
+   Setiap tombol utama memiliki gerak ikon atau perubahan warna tersendiri saat
+   disentuh (:hover / :focus-visible), ditekan (:active), maupun diklik
+   ([data-sg-animating="1"] untuk perangkat sentuh).
+   ========================================================================== */
+
+.sg-anim-btn,
+.sg-logo-link {
+  transition:
+    color 0.2s ease,
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    opacity 0.2s ease,
+    scale 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sg-anim-btn:not(:disabled, .btn-disabled, [aria-disabled='true']):active,
+.sg-logo-link:active {
+  scale: 0.95;
+}
+
+.sg-anim-btn svg.lucide {
+  transform-origin: center;
+  transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------- 1. Logo SafeGrid: berubah warna saat disentuh / ditekan ---------- */
+.sg-logo-link {
+  padding: 0.25rem 0.55rem 0.25rem 0.25rem;
+  margin-left: -0.25rem;
+  border-radius: 0.9rem;
+}
+
+.sg-logo-mark {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 100%);
+  transition:
+    transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.3s ease;
+}
+
+.sg-logo-mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 55%, #ec4899 100%);
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.sg-brand-name {
+  transition: color 0.25s ease;
+}
+
+.sg-logo-link:hover,
+.sg-logo-link:focus-visible,
+.sg-logo-link:active,
+.sg-logo-link[data-sg-animating='1'] {
+  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.sg-logo-link:hover .sg-logo-mark,
+.sg-logo-link:focus-visible .sg-logo-mark,
+.sg-logo-link[data-sg-animating='1'] .sg-logo-mark {
+  transform: scale(1.1) rotate(-6deg);
+  box-shadow: 0 6px 18px -4px rgb(124 58 237 / 0.55);
+}
+
+.sg-logo-link:hover .sg-logo-mark::after,
+.sg-logo-link:focus-visible .sg-logo-mark::after,
+.sg-logo-link:active .sg-logo-mark::after,
+.sg-logo-link[data-sg-animating='1'] .sg-logo-mark::after {
+  opacity: 1;
+}
+
+.sg-logo-link:hover .sg-brand-name,
+.sg-logo-link:focus-visible .sg-brand-name,
+.sg-logo-link:active .sg-brand-name,
+.sg-logo-link[data-sg-animating='1'] .sg-brand-name {
+  color: var(--color-secondary);
+}
+
+.sg-logo-link:active .sg-logo-mark {
+  transform: scale(0.96) rotate(4deg);
+}
+
+/* ---------- 2. Tombol Emergency (112): ikon telepon bergetar / berdering ---------- */
+.sg-btn-emergency:hover svg.lucide-phone,
+.sg-btn-emergency:focus-visible svg.lucide-phone {
+  animation: sgEmergencyRing 0.56s ease-in-out infinite;
+}
+
+.sg-btn-emergency:active svg.lucide-phone {
+  animation: sgEmergencyRing 0.36s ease-in-out infinite;
+}
+
+.sg-btn-emergency[data-sg-animating='1'] svg.lucide-phone {
+  animation: sgEmergencyRing 0.52s ease-in-out 2;
+}
+
+/* ---------- 3. Tombol Tambah Laporan (+): ikon tambah berputar terbalik ---------- */
+.sg-btn-report-flip svg.lucide-plus {
+  transition: transform 0.46s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sg-btn-report-flip:hover svg.lucide-plus,
+.sg-btn-report-flip:focus-visible svg.lucide-plus {
+  transform: rotate(180deg) scale(1.18);
+}
+
+.sg-btn-report-flip:active svg.lucide-plus {
+  transform: rotate(360deg) scale(0.92);
+}
+
+.sg-btn-report-flip[data-sg-animating='1'] svg.lucide-plus {
+  animation: sgPlusFlip 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------- 4. Tombol Navigasi Navbar & Mode Tampilan ---------- */
+/* Peta: miring seperti membuka peta */
+.sg-nav-map:hover svg.lucide-map,
+.sg-nav-map:focus-visible svg.lucide-map {
+  transform: rotate(-12deg) scale(1.16);
+}
+
+.sg-nav-map[data-sg-animating='1'] svg.lucide-map {
+  animation: sgMapTilt 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Event: kalender melompat */
+.sg-nav-events:hover svg.lucide-calendar-days,
+.sg-nav-events:focus-visible svg.lucide-calendar-days {
+  transform: translateY(-2.5px) rotate(-10deg) scale(1.16);
+}
+
+.sg-nav-events[data-sg-animating='1'] svg.lucide-calendar-days {
+  animation: sgCalendarHop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Statistik: batang grafik memantul dari bawah */
+.sg-nav-stats svg.lucide-bar-chart3 {
+  transform-origin: center bottom;
+}
+
+.sg-nav-stats:hover svg.lucide-bar-chart3,
+.sg-nav-stats:focus-visible svg.lucide-bar-chart3 {
+  animation: sgBarsPulse 0.85s ease-in-out infinite;
+}
+
+.sg-nav-stats[data-sg-animating='1'] svg.lucide-bar-chart3 {
+  animation: sgBarsPulse 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+/* Tentang: miring ringan */
+.sg-nav-about:hover svg.lucide-info,
+.sg-nav-about:focus-visible svg.lucide-info {
+  transform: rotate(16deg) scale(1.16);
+}
+
+.sg-nav-about[data-sg-animating='1'] svg.lucide-info {
+  animation: sgWobble 0.5s ease-in-out;
+}
+
+/* ---------- 5. Aksi Cepat Navbar (Tutorial, Bahasa, Tema, Akun, Menu) ---------- */
+.sg-btn-help:hover svg.lucide-help-circle,
+.sg-btn-help:focus-visible svg.lucide-help-circle,
+.sg-btn-help[data-sg-animating='1'] svg.lucide-help-circle {
+  animation: sgWobble 0.6s ease-in-out;
+}
+
+.sg-btn-globe svg.lucide-globe {
+  transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.sg-btn-globe:hover svg.lucide-globe,
+.sg-btn-globe:focus-visible svg.lucide-globe {
+  transform: rotate(180deg) scale(1.15);
+}
+
+.sg-btn-globe[data-sg-animating='1'] svg.lucide-globe {
+  animation: sgSpin360 0.54s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.sg-btn-theme:hover svg.lucide-moon,
+.sg-btn-theme:focus-visible svg.lucide-moon {
+  transform: rotate(-24deg) scale(1.16);
+}
+
+.sg-btn-theme:hover svg.lucide-sun,
+.sg-btn-theme:focus-visible svg.lucide-sun {
+  transform: rotate(45deg) scale(1.16);
+}
+
+.sg-btn-theme[data-sg-animating='1'] svg.lucide-sun {
+  animation: sgSunRise 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sg-btn-theme[data-sg-animating='1'] svg.lucide-moon {
+  animation: sgMoonRock 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sg-btn-auth:hover svg.lucide-log-in,
+.sg-btn-auth:focus-visible svg.lucide-log-in,
+.sg-btn-auth[data-sg-animating='1'] svg.lucide-log-in {
+  transform: translateX(3px) scale(1.12);
+}
+
+.sg-btn-auth:hover svg.lucide-user,
+.sg-btn-auth:focus-visible svg.lucide-user,
+.sg-btn-auth[data-sg-animating='1'] svg.lucide-user {
+  transform: translateY(-2px) scale(1.14);
+}
+
+.sg-btn-menu:hover svg.lucide-menu,
+.sg-btn-menu:focus-visible svg.lucide-menu {
+  transform: scaleX(1.16) scaleY(0.92);
+}
+
+.sg-btn-menu[data-sg-animating='1'] svg.lucide-menu {
+  animation: sgMenuSquish 0.44s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------- 6. Tombol Pilihan Lain (Peta, Radar, Detail, Event) ---------- */
+.sg-btn-sliders:hover svg.lucide-sliders-horizontal,
+.sg-btn-sliders:focus-visible svg.lucide-sliders-horizontal {
+  transform: translateX(2.5px) scale(1.14);
+}
+
+.sg-btn-sliders[data-sg-animating='1'] svg.lucide-sliders-horizontal {
+  animation: sgSlidersSlide 0.46s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sg-btn-list:hover svg.lucide-list,
+.sg-btn-list:focus-visible svg.lucide-list {
+  transform: translateX(2px) scale(1.14);
+}
+
+.sg-btn-layers:hover svg.lucide-layers,
+.sg-btn-layers:focus-visible svg.lucide-layers {
+  transform: translateY(-2.5px) scale(1.16);
+}
+
+.sg-btn-radar:hover svg.lucide-radar,
+.sg-btn-radar:focus-visible svg.lucide-radar {
+  animation: sgRadarSweep 1.5s linear infinite;
+}
+
+.sg-btn-radar[data-sg-animating='1'] svg.lucide-radar {
+  animation: sgSpin360 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sg-btn-thumbs:hover svg.lucide-thumbs-up,
+.sg-btn-thumbs:focus-visible svg.lucide-thumbs-up {
+  transform: rotate(-18deg) translateY(-2.5px) scale(1.2);
+}
+
+.sg-btn-thumbs[data-sg-animating='1'] svg.lucide-thumbs-up {
+  animation: sgThumbFlick 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sg-btn-check:hover svg.lucide-check-circle2,
+.sg-btn-check:focus-visible svg.lucide-check-circle2 {
+  transform: scale(1.18);
+}
+
+.sg-btn-check[data-sg-animating='1'] svg.lucide-check-circle2 {
+  animation: sgStampPop 0.46s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sg-btn-heart:hover svg.lucide-heart,
+.sg-btn-heart:focus-visible svg.lucide-heart {
+  animation: sgHeartBeat 0.85s ease-in-out infinite;
+}
+
+.sg-btn-heart[data-sg-animating='1'] svg.lucide-heart {
+  animation: sgHeartBeat 0.54s ease-in-out 1;
+}
+
+.sg-btn-spin-cw:hover svg.lucide-refresh-cw:not(.animate-spin),
+.sg-btn-spin-cw:focus-visible svg.lucide-refresh-cw:not(.animate-spin) {
+  transform: rotate(90deg) scale(1.12);
+}
+
+.sg-btn-spin-cw[data-sg-animating='1'] svg.lucide-refresh-cw:not(.animate-spin) {
+  animation: sgSpin360 0.54s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sg-btn-spin-ccw:hover svg.lucide-rotate-ccw,
+.sg-btn-spin-ccw:focus-visible svg.lucide-rotate-ccw {
+  transform: rotate(-90deg) scale(1.12);
+}
+
+.sg-btn-spin-ccw[data-sg-animating='1'] svg.lucide-rotate-ccw {
+  animation: sgSpinCcw360 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sg-btn-target:hover svg.lucide-crosshair,
+.sg-btn-target:focus-visible svg.lucide-crosshair {
+  transform: rotate(45deg) scale(1.18);
+}
+
+.sg-btn-shuffle:hover svg.lucide-shuffle,
+.sg-btn-shuffle:focus-visible svg.lucide-shuffle {
+  transform: rotate(180deg) scale(1.14);
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes sgEmergencyRing {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0) scale(1.12);
+  }
+  15% {
+    transform: rotate(-18deg) translate(-1px, -1.5px) scale(1.18);
+  }
+  30% {
+    transform: rotate(18deg) translate(1px, -1.5px) scale(1.18);
+  }
+  45% {
+    transform: rotate(-16deg) translate(-1px, -1px) scale(1.16);
+  }
+  60% {
+    transform: rotate(16deg) translate(1px, -1px) scale(1.16);
+  }
+  75% {
+    transform: rotate(-10deg) translateY(-0.5px) scale(1.14);
+  }
+}
+
+@keyframes sgPlusFlip {
+  0% {
+    transform: rotate(0deg) scale(0.9);
+  }
+  55% {
+    transform: rotate(195deg) scale(1.22);
+  }
+  100% {
+    transform: rotate(180deg) scale(1);
+  }
+}
+
+@keyframes sgMapTilt {
+  0% {
+    transform: scale(0.9) rotate(0deg);
+  }
+  40% {
+    transform: scale(1.18) rotate(-14deg);
+  }
+  75% {
+    transform: scale(1.06) rotate(8deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes sgCalendarHop {
+  0% {
+    transform: translateY(0) scale(0.9);
+  }
+  40% {
+    transform: translateY(-3.5px) rotate(-10deg) scale(1.18);
+  }
+  75% {
+    transform: translateY(1px) rotate(5deg) scale(0.98);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes sgBarsPulse {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  35% {
+    transform: scaleY(1.24) scaleX(0.94);
+  }
+  65% {
+    transform: scaleY(0.86) scaleX(1.04);
+  }
+}
+
+@keyframes sgWobble {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    transform: rotate(-16deg) scale(1.18);
+  }
+  55% {
+    transform: rotate(14deg) scale(1.12);
+  }
+  80% {
+    transform: rotate(-6deg) scale(1.04);
+  }
+}
+
+@keyframes sgSpin360 {
+  0% {
+    transform: rotate(0deg) scale(0.92);
+  }
+  55% {
+    transform: rotate(215deg) scale(1.18);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes sgSpinCcw360 {
+  0% {
+    transform: rotate(0deg) scale(0.92);
+  }
+  55% {
+    transform: rotate(-215deg) scale(1.18);
+  }
+  100% {
+    transform: rotate(-360deg) scale(1);
+  }
+}
+
+@keyframes sgRadarSweep {
+  from {
+    transform: rotate(0deg) scale(1.12);
+  }
+  to {
+    transform: rotate(360deg) scale(1.12);
+  }
+}
+
+@keyframes sgSunRise {
+  0% {
+    transform: rotate(-90deg) scale(0.7);
+  }
+  55% {
+    transform: rotate(20deg) scale(1.22);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes sgMoonRock {
+  0% {
+    transform: rotate(32deg) scale(0.72);
+  }
+  50% {
+    transform: rotate(-16deg) scale(1.2);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes sgMenuSquish {
+  0% {
+    transform: scaleX(0.78) scaleY(1.08);
+  }
+  45% {
+    transform: scaleX(1.18) scaleY(0.9);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes sgSlidersSlide {
+  0% {
+    transform: translateX(0) scale(0.92);
+  }
+  35% {
+    transform: translateX(-3px) scale(1.14);
+  }
+  70% {
+    transform: translateX(3px) scale(1.08);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes sgThumbFlick {
+  0% {
+    transform: rotate(0deg) translateY(0) scale(0.88);
+  }
+  42% {
+    transform: rotate(-22deg) translateY(-3.5px) scale(1.26);
+  }
+  76% {
+    transform: rotate(7deg) scale(0.98);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes sgStampPop {
+  0% {
+    transform: scale(0.74);
+  }
+  50% {
+    transform: scale(1.26);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes sgHeartBeat {
+  0%,
+  100% {
+    transform: scale(1.06);
+  }
+  25% {
+    transform: scale(1.34);
+  }
+  48% {
+    transform: scale(0.96);
+  }
+  72% {
+    transform: scale(1.22);
+  }
+}
+
+/* Hormati preferensi aksesibilitas untuk mengurangi gerak */
+@media (prefers-reduced-motion: reduce) {
+  .sg-anim-btn,
+  .sg-logo-link,
+  .sg-logo-mark,
+  .sg-anim-btn svg.lucide {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+    scale: 1 !important;
+  }
+}

@@ -1,0 +1,129 @@
+/* ==========================================================================
+   🎨  SAFEGRID — FILE WARNA (SATU-SATUNYA TEMPAT UNTUK GANTI WARNA)
+   --------------------------------------------------------------------------
+   Semua warna website diatur dari file ini dan memenuhi rasio kontras WCAG AA
+   (≥ 4.5:1) untuk teks maupun badge/pin.
+   ========================================================================== */
+
+/* ---------- 1. TEMA TERANG ---------- */
+@plugin "daisyui/theme" {
+  name: "safegrid";
+  default: true;
+  prefersdark: false;
+  color-scheme: Light;
+
+  /* Latar & teks */
+  --color-base-100: #ffffff; /* latar kartu & panel mengambang */
+  --color-base-200: #f2f5f8; /* latar kanvas lembut */
+  --color-base-300: #e2e8f0; /* garis / border halus */
+  --color-base-content: #0f172a; /* teks utama */
+
+  /* Warna brand */
+  --color-primary: #0f766e;
+  --color-primary-content: #ffffff;
+  --color-secondary: #1d4ed8;
+  --color-secondary-content: #ffffff;
+  --color-accent: #115e59;
+  --color-accent-content: #ffffff;
+  --color-neutral: #0f172a;
+  --color-neutral-content: #f8fafc;
+
+  /* Warna status */
+  --color-info: #1d4ed8;
+  --color-info-content: #ffffff;
+  --color-success: #15803d;
+  --color-success-content: #ffffff;
+  --color-warning: #f59e0b;
+  --color-warning-content: #111827;
+  --color-error: #b91c1c;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 0.75rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* ---------- 2. TEMA GELAP ---------- */
+@plugin "daisyui/theme" {
+  name: "safegrid-dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-base-100: #0f172a;
+  --color-base-200: #070d19;
+  --color-base-300: #1e293b;
+  --color-base-content: #f1f5f9;
+
+  --color-primary: #2dd4bf;
+  --color-primary-content: #042f2e;
+  --color-secondary: #60a5fa;
+  --color-secondary-content: #0b1a3a;
+  --color-accent: #5eead4;
+  --color-accent-content: #042f2e;
+  --color-neutral: #020617;
+  --color-neutral-content: #f8fafc;
+
+  --color-info: #60a5fa;
+  --color-info-content: #0b1a3a;
+  --color-success: #4ade80;
+  --color-success-content: #052e16;
+  --color-warning: #fbbf24;
+  --color-warning-content: #111827;
+  --color-error: #f87171;
+  --color-error-content: #3b0a0a;
+
+  --radius-selector: 0.75rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* ---------- 3. WARNA PIN KATEGORI (kontras ≥ 4.5:1 dengan teks putih) ---------- */
+:root {
+  /* Layer 1 — laporan masalah warga */
+  --cat-macet: #c2410c;
+  --cat-banjir: #1d4ed8;
+  --cat-sampah: #78350f;
+  --cat-keamanan: #b91c1c;
+  --cat-rth: #15803d;
+  --cat-analitik: #0f766e;
+
+  /* Layer 2 — fasilitas kota */
+  --fac-krl: #b91c1c;
+  --fac-lrt: #6d28d9;
+  --fac-brt: #0e7490;
+  --fac-terminal: #334155;
+  --fac-mall: #be185d;
+  --fac-pasar: #a16207;
+  --fac-supermarket: #7e22ce;
+  --fac-taman: #15803d;
+  --fac-rs: #be123c;
+  --fac-sekolah: #0369a1;
+  --fac-event: #7c3aed;
+
+  /* Garis rute di peta */
+  --route-krl: #b91c1c;
+  --route-lrt: #6d28d9;
+  --route-brt: #0e7490;
+
+  /* Status Crowd Pulse warga */
+  --pulse-lancar: #15803d;
+  --pulse-ramai: #b45309;
+  --pulse-padat: #b91c1c;
+  --pulse-banjir: #1d4ed8;
+
+  /* Wilayah (grafik deskriptif) */
+  --region-barat: #0f766e;
+  --region-tengah: #1d4ed8;
+  --region-timur: #c2410c;
+}

@@ -1,0 +1,338 @@
+import {
+  regionOf,
+  validateAndSanitizeReport,
+  validateAndSanitizeFacility,
+  validateAndSanitizeEvent,
+  REPORT_CATEGORIES,
+  REPORT_SEVERITIES,
+  DISTRICT_NAMES,
+} from './depokBoundary.js'
+import { toFirestoreValue } from './firebaseServerRest.js'
+import { verifyAdminCaller } from './adminAccountsServer.js'
+
+const SAFE_DOC_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
+
+function isValidDocId(id) {
+  return typeof id === 'string' && SAFE_DOC_ID_RE.test(id)
+}
+
+function generateId(prefix = '') {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+  const bytes = new Uint8Array(prefix ? 12 : 20)
+  globalThis.crypto.getRandomValues(bytes)
+  let out = ''
+  for (let i = 0; i < bytes.length; i++) out += chars[bytes[i] % chars.length]
+  return prefix ? `${prefix}-${out}` : out
+}
+
+function mapFields(obj, doubleKeys = new Set()) {
+  const fields = {}
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      fields[k] = toFirestoreValue(v, doubleKeys.has(k))
+    }
+  }
+  return fields
+}
+
+async function commitWrites(projectId, accessToken, writes, fetchImpl) {
+  const baseDocPath = `projects/${projectId}/databases/(default)/documents`
+  const res = await fetchImpl(`https://firestore.googleapis.com/v1/${baseDocPath}:commit`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ writes }),
+  })
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}))
+    console.error('[admin-write] firestore commit error:', errBody)
+    throw new Error(`firestore-commit-failed-${res.status}`)
+  }
+}
+
+async function deleteDoc(projectId, accessToken, collectionPath, docId, fetchImpl) {
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionPath}/${encodeURIComponent(docId)}`
+  const res = await fetchImpl(url, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`firestore-delete-failed-${res.status}`)
+  }
+}
+
+function sanitizeTickerPayload(cfg) {
+  return {
+    enabled: Boolean(cfg?.enabled),
+    speed: ['slow', 'normal', 'fast'].includes(cfg?.speed) ? cfg.speed : 'normal',
+    items: Array.isArray(cfg?.items)
+      ? cfg.items
+          .map((it, idx) => ({
+            id: isValidDocId(it?.id) ? it.id : generateId('tkr'),
+            text: String(it?.text || '').trim().slice(0, 240),
+            tone: ['info', 'warning', 'urgent', 'success', 'event'].includes(it?.tone) ? it.tone : 'info',
+            link: String(it?.link || '').trim().slice(0, 300),
+            active: it?.active !== false,
+            order: Number.isFinite(Number(it?.order)) ? Math.round(Number(it.order)) : idx + 1,
+          }))
+          .filter((it) => it.text.length > 0)
+      : [],
+  }
+}
+
+/**
+ * Handler server-side untuk aksi tulis Dashboard Admin (/api/admin-write).
+ * Memverifikasi Firebase ID Token + status admin aktif sebelum menulis ke Firestore
+ * melalui Service Account dengan validasi skema yang sama ketat seperti firestore.rules.
+ */
+export async function handleAdminWriteRequest({
+  method,
+  headers,
+  body = {},
+  env = {},
+  fetchImpl = globalThis.fetch,
+}) {
+  if (method !== 'POST') {
+    return { status: 405, payload: { success: false, error: 'method-not-allowed' } }
+  }
+
+  const auth = await verifyAdminCaller({ headers, env, fetchImpl })
+  if (!auth.ok) {
+    return { status: auth.status, payload: { success: false, error: auth.error } }
+  }
+
+  const { sa, accessToken, caller } = auth
+  const baseDocPath = `projects/${sa.project_id}/databases/(default)/documents`
+  const action = typeof body?.action === 'string' ? body.action.trim() : ''
+  const rawId = typeof body?.id === 'string' ? body.id.trim() : ''
+  const data = body?.data
+
+  try {
+    switch (action) {
+      case 'saveFacility': {
+        const res = validateAndSanitizeFacility(data)
+        if (!res.ok) return { status: 400, payload: { success: false, error: res.error } }
+        const facId = rawId ? (isValidDocId(rawId) ? rawId : null) : generateId(res.data.type)
+        if (!facId) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        await commitWrites(
+          sa.project_id,
+          accessToken,
+          [
+            {
+              update: {
+                name: `${baseDocPath}/facilities/${facId}`,
+                fields: mapFields(res.data, new Set(['lat', 'lng', 'mapsLat', 'mapsLng'])),
+              },
+              updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+            },
+          ],
+          fetchImpl,
+        )
+        return { status: 200, payload: { success: true, id: facId } }
+      }
+
+      case 'deleteFacility': {
+        if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        await deleteDoc(sa.project_id, accessToken, 'facilities', rawId, fetchImpl)
+        return { status: 200, payload: { success: true, id: rawId } }
+      }
+
+      case 'createEvent': {
+        const res = validateAndSanitizeEvent(data)
+        if (!res.ok) return { status: 400, payload: { success: false, error: res.error } }
+        const eventId = generateId()
+        await commitWrites(
+          sa.project_id,
+          accessToken,
+          [
+            {
+              update: {
+                name: `${baseDocPath}/events/${eventId}`,
+                fields: mapFields({ ...res.data, rsvpCount: 0 }, new Set(['lat', 'lng'])),
+              },
+              updateTransforms: [
+                { fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' },
+                { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
+              ],
+              currentDocument: { exists: false },
+            },
+          ],
+          fetchImpl,
+        )
+        return { status: 201, payload: { success: true, id: eventId } }
+      }
+
+      case 'updateEvent': {
+        if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        const res = validateAndSanitizeEvent(data)
+        if (!res.ok) return { status: 400, payload: { success: false, error: res.error } }
+        const fields = mapFields(res.data, new Set(['lat', 'lng']))
+        await commitWrites(
+          sa.project_id,
+          accessToken,
+          [
+            {
+              update: {
+                name: `${baseDocPath}/events/${rawId}`,
+                fields,
+              },
+              updateMask: { fieldPaths: Object.keys(fields) },
+              updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+              currentDocument: { exists: true },
+            },
+          ],
+          fetchImpl,
+        )
+        return { status: 200, payload: { success: true, id: rawId } }
+      }
+
+      case 'deleteEvent': {
+        if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        await deleteDoc(sa.project_id, accessToken, 'events', rawId, fetchImpl)
+        return { status: 200, payload: { success: true, id: rawId } }
+      }
+
+      case 'createReport': {
+        const res = validateAndSanitizeReport(data)
+        if (!res.ok) return { status: 400, payload: { success: false, error: res.error } }
+        const reportId = generateId()
+        const docPayload = {
+          ...res.data,
+          upvotes: 1,
+          resolveVotes: 0,
+          verified: data?.verified !== false,
+          status: data?.status === 'selesai' ? 'selesai' : 'aktif',
+          adminNote: typeof data?.adminNote === 'string' ? data.adminNote.trim().slice(0, 500) : '',
+        }
+        await commitWrites(
+          sa.project_id,
+          accessToken,
+          [
+            {
+              update: {
+                name: `${baseDocPath}/reports/${reportId}`,
+                fields: mapFields(docPayload, new Set(['lat', 'lng'])),
+              },
+              updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+              currentDocument: { exists: false },
+            },
+          ],
+          fetchImpl,
+        )
+        return { status: 201, payload: { success: true, id: reportId } }
+      }
+
+      case 'updateReport': {
+        if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        const patch = data && typeof data === 'object' ? data : {}
+        const safePatch = {}
+        if (typeof patch.title === 'string' && patch.title.trim().length >= 5) {
+          safePatch.title = patch.title.trim().slice(0, 120)
+        }
+        if (typeof patch.description === 'string') {
+          safePatch.description = patch.description.trim().slice(0, 600)
+        }
+        if (REPORT_CATEGORIES.includes(patch.category)) {
+          safePatch.category = patch.category
+        }
+        if (DISTRICT_NAMES.includes(patch.district)) {
+          safePatch.district = patch.district
+          safePatch.region = regionOf(patch.district)
+        }
+        if (REPORT_SEVERITIES.includes(patch.severity)) {
+          safePatch.severity = patch.severity
+        }
+        if (typeof patch.verified === 'boolean') safePatch.verified = patch.verified
+        if (patch.status === 'aktif' || patch.status === 'selesai') safePatch.status = patch.status
+        if (typeof patch.adminNote === 'string') safePatch.adminNote = patch.adminNote.slice(0, 500)
+        if (Object.keys(safePatch).length === 0) {
+          return { status: 400, payload: { success: false, error: 'empty-update-patch' } }
+        }
+
+        const fields = mapFields(safePatch)
+        await commitWrites(
+          sa.project_id,
+          accessToken,
+          [
+            {
+              update: {
+                name: `${baseDocPath}/reports/${rawId}`,
+                fields,
+              },
+              updateMask: { fieldPaths: Object.keys(fields) },
+              updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+              currentDocument: { exists: true },
+            },
+          ],
+          fetchImpl,
+        )
+        return { status: 200, payload: { success: true, id: rawId } }
+      }
+
+      case 'deleteReport': {
+        if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        await deleteDoc(sa.project_id, accessToken, 'reports', rawId, fetchImpl)
+        return { status: 200, payload: { success: true, id: rawId } }
+      }
+
+      case 'saveTicker': {
+        const clean = sanitizeTickerPayload(data)
+        await commitWrites(
+          sa.project_id,
+          accessToken,
+          [
+            {
+              update: {
+                name: `${baseDocPath}/siteSettings/ticker`,
+                fields: mapFields(clean),
+              },
+              updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+            },
+          ],
+          fetchImpl,
+        )
+        return { status: 200, payload: { success: true, id: 'ticker' } }
+      }
+
+      case 'deletePulse': {
+        if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        await deleteDoc(sa.project_id, accessToken, 'facilityPulse', rawId, fetchImpl)
+        return { status: 200, payload: { success: true, id: rawId } }
+      }
+
+      case 'addAdminLog': {
+        const logId = generateId()
+        const entry = {
+          actor: String(data?.actor || caller.username || 'admin').slice(0, 80),
+          action: String(data?.action || 'update').slice(0, 80),
+          target: String(data?.target || '').slice(0, 140),
+          detail: String(data?.detail || '').slice(0, 240),
+        }
+        await commitWrites(
+          sa.project_id,
+          accessToken,
+          [
+            {
+              update: {
+                name: `${baseDocPath}/adminLogs/${logId}`,
+                fields: mapFields(entry),
+              },
+              updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+              currentDocument: { exists: false },
+            },
+          ],
+          fetchImpl,
+        )
+        return { status: 201, payload: { success: true, id: logId } }
+      }
+
+      default:
+        return { status: 400, payload: { success: false, error: 'invalid-admin-action' } }
+    }
+  } catch (err) {
+    console.error('[admin-write] server error:', err)
+    return { status: 502, payload: { success: false, error: 'server-write-error' } }
+  }
+}

@@ -1,0 +1,329 @@
+@import 'tailwindcss';
+@plugin "daisyui" {
+  themes: false;
+}
+/* 🎨 Semua warna ada di file ini ↓ */
+@import './theme.css';
+@import './animations.css';
+
+@custom-variant dark (&:where([data-theme='safegrid-dark'], [data-theme='safegrid-dark'] *));
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  @apply bg-base-200 text-base-content font-sans antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+/* Fokus keyboard jelas (WCAG 2.4.7) */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- Permukaan Modern (Glass & Elevated Cards) ---------- */
+.sg-glass {
+  background: color-mix(in srgb, var(--color-base-100) 88%, transparent);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid color-mix(in srgb, var(--color-base-content) 10%, transparent);
+  box-shadow:
+    0 10px 30px -8px rgb(15 23 42 / 0.14),
+    0 2px 8px -2px rgb(15 23 42 / 0.06);
+}
+
+[data-theme='safegrid-dark'] .sg-glass {
+  background: color-mix(in srgb, var(--color-base-100) 84%, transparent);
+  border-color: color-mix(in srgb, #ffffff 12%, transparent);
+  box-shadow:
+    0 14px 36px -8px rgb(0 0 0 / 0.55),
+    0 0 0 1px rgb(255 255 255 / 0.04) inset;
+}
+
+.sg-surface-card {
+  background: var(--color-base-100);
+  border: 1px solid color-mix(in srgb, var(--color-base-content) 9%, transparent);
+  box-shadow:
+    0 4px 16px -4px rgb(15 23 42 / 0.06),
+    0 1px 3px 0 rgb(15 23 42 / 0.04);
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+[data-theme='safegrid-dark'] .sg-surface-card {
+  border-color: color-mix(in srgb, #ffffff 10%, transparent);
+  box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.45);
+}
+
+.sg-surface-card-interactive:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  box-shadow:
+    0 12px 26px -8px rgb(15 23 42 / 0.12),
+    0 2px 6px -1px rgb(15 23 42 / 0.05);
+  transform: translateY(-1px);
+}
+
+.sg-chip {
+  background: color-mix(in srgb, var(--color-base-100) 94%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--color-base-content) 10%, transparent);
+  box-shadow: 0 2px 8px -2px rgb(15 23 42 / 0.12);
+}
+
+[data-theme='safegrid-dark'] .sg-chip {
+  border-color: color-mix(in srgb, #ffffff 14%, transparent);
+  box-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.45);
+}
+
+/* ---------- Leaflet ---------- */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--color-base-200);
+  z-index: 0;
+}
+
+/* Peta gelap: balik warna tile OSM saat tema gelap */
+[data-theme='safegrid-dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.6);
+}
+
+/* Kontrol zoom bergaya Google Maps (mengambang & membulat) */
+.leaflet-control-zoom {
+  border: none !important;
+  box-shadow: 0 6px 20px -4px rgb(15 23 42 / 0.2) !important;
+  border-radius: 0.9rem !important;
+  overflow: hidden;
+  margin-right: 14px !important;
+  margin-bottom: 24px !important;
+}
+
+.leaflet-bar a {
+  width: 34px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  font-size: 16px !important;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-base-100) 94%, transparent) !important;
+  color: var(--color-base-content) !important;
+  border-color: color-mix(in srgb, var(--color-base-content) 10%, transparent) !important;
+  backdrop-filter: blur(12px);
+}
+
+.leaflet-bar a:hover {
+  background: var(--color-base-200) !important;
+}
+
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--color-base-100) 82%, transparent) !important;
+  color: color-mix(in srgb, var(--color-base-content) 75%, transparent) !important;
+  backdrop-filter: blur(8px);
+  border-top-left-radius: 0.5rem;
+  font-size: 10px !important;
+  padding: 2px 8px !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 1rem !important;
+  box-shadow: 0 14px 32px -8px rgb(15 23 42 / 0.24) !important;
+  border: 1px solid color-mix(in srgb, var(--color-base-content) 10%, transparent);
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+
+/* Pin custom (divIcon) */
+.sg-pin {
+  --pin: #0f766e;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px 9999px 9999px 4px;
+  transform: rotate(-45deg);
+  background: var(--pin);
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 4px 10px rgb(0 0 0 / 0.28),
+    0 0 0 1px rgb(0 0 0 / 0.08);
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sg-pin > svg {
+  transform: rotate(45deg);
+  width: 15px;
+  height: 15px;
+  color: #ffffff;
+  stroke: #ffffff;
+}
+
+.sg-pin.is-fac {
+  border-radius: 9px;
+  transform: none;
+  width: 28px;
+  height: 28px;
+}
+
+.sg-pin.is-fac > svg {
+  transform: none;
+  width: 14px;
+  height: 14px;
+}
+
+.sg-pin.is-fac-compact {
+  border-radius: 9999px;
+  transform: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+}
+
+.sg-pin.is-done {
+  opacity: 0.65;
+  filter: grayscale(0.5);
+}
+
+.sg-pin.is-selected {
+  outline: 3px solid var(--color-base-content);
+  outline-offset: 2px;
+  transform: rotate(-45deg) scale(1.12);
+}
+
+.sg-pin.is-fac.is-selected {
+  transform: scale(1.14);
+}
+
+.sg-pin .sg-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  transform: rotate(45deg);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: #0f172a;
+  color: #fff;
+  border: 1.5px solid #ffffff;
+  font: 600 10px/14px var(--font-mono);
+  text-align: center;
+}
+
+.sg-pin.is-fac .sg-badge {
+  transform: none;
+}
+
+.sg-pulse-dot {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+}
+
+/* Marker cluster badge */
+.sg-cluster-icon {
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  color: #ffffff;
+  font: 700 12px/1 var(--font-mono);
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 4px 12px rgb(0 0 0 / 0.28),
+    0 0 0 3px rgb(255 255 255 / 0.22);
+}
+
+.sg-cluster-reports {
+  background: #0f766e;
+}
+
+.sg-cluster-facilities {
+  background: #1d4ed8;
+}
+
+.sg-cluster-events {
+  background: #7c3aed;
+}
+
+.sg-user-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 7px rgb(37 99 235 / 0.25);
+}
+
+/* Scrollbar tipis untuk panel */
+.thin-scroll {
+  scrollbar-width: thin;
+}
+
+/* Sembunyikan scrollbar horizontal pada bilah chip sentuh */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Pada layar HP (<640px), geser kontrol zoom ke atas tombol + Lapor agar tidak bertumpuk */
+@media (max-width: 639px) {
+  .sg-home-map:not(.is-picking) .leaflet-bottom.leaflet-right .leaflet-control-zoom {
+    margin-bottom: 84px !important;
+    margin-right: 14px !important;
+  }
+}
+
+/* Animasi masuk panel detail */
+.slide-enter-active,
+.slide-leave-active {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+.slide-enter-from,
+.slide-leave-to {
+  transform: translateX(18px);
+  opacity: 0;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}

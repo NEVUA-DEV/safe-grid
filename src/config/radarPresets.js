@@ -1,0 +1,118 @@
+import { regionOf } from '@/config/districts'
+
+/**
+ * Daftar titik preset simulasi Radar "Di Sekitar Saya" di seluruh wilayah Kota Depok
+ * (Depok Barat, Depok Tengah, dan Depok Timur — mencakup seluruh 11 kecamatan).
+ */
+export const RADAR_PRESETS = [
+  {
+    id: 'margonda',
+    name: 'Margonda (Margo City – UI)',
+    shortName: 'Margonda',
+    district: 'Beji',
+    region: regionOf('Beji'),
+    lat: -6.3738,
+    lng: 106.833,
+  },
+  {
+    id: 'terminal-depok',
+    name: 'Terminal Depok & St. Depok Baru',
+    shortName: 'Terminal Depok',
+    district: 'Pancoran Mas',
+    region: regionOf('Pancoran Mas'),
+    lat: -6.39165,
+    lng: 106.82423,
+  },
+  {
+    id: 'sawangan',
+    name: 'Simpang Sawangan & RSUD KISA',
+    shortName: 'Sawangan',
+    district: 'Sawangan',
+    region: regionOf('Sawangan'),
+    lat: -6.4025,
+    lng: 106.7741,
+  },
+  {
+    id: 'bojongsari',
+    name: 'Bojongsari (The Park Sawangan)',
+    shortName: 'Bojongsari',
+    district: 'Bojongsari',
+    region: regionOf('Bojongsari'),
+    lat: -6.37638,
+    lng: 106.74451,
+  },
+  {
+    id: 'cinere',
+    name: 'Cinere (Cinere Mall)',
+    shortName: 'Cinere',
+    district: 'Cinere',
+    region: regionOf('Cinere'),
+    lat: -6.334,
+    lng: 106.786,
+  },
+  {
+    id: 'limo',
+    name: 'Simpang Limo / Meruyung',
+    shortName: 'Limo',
+    district: 'Limo',
+    region: regionOf('Limo'),
+    lat: -6.364,
+    lng: 106.781,
+  },
+  {
+    id: 'citayam',
+    name: 'Stasiun Citayam (Cipayung)',
+    shortName: 'Citayam',
+    district: 'Cipayung',
+    region: regionOf('Cipayung'),
+    lat: -6.4455,
+    lng: 106.8025,
+  },
+  {
+    id: 'sukmajaya',
+    name: 'Tole Iskandar (Sukmajaya)',
+    shortName: 'Sukmajaya',
+    district: 'Sukmajaya',
+    region: regionOf('Sukmajaya'),
+    lat: -6.40384,
+    lng: 106.83351,
+  },
+  {
+    id: 'gdc-cilodong',
+    name: 'Alun-Alun & Simpang GDC',
+    shortName: 'GDC Cilodong',
+    district: 'Cilodong',
+    region: regionOf('Cilodong'),
+    lat: -6.43895,
+    lng: 106.82751,
+  },
+  {
+    id: 'cisalak',
+    name: 'Pasar Cisalak (Raya Bogor)',
+    shortName: 'Cisalak',
+    district: 'Cimanggis',
+    region: regionOf('Cimanggis'),
+    lat: -6.37775,
+    lng: 106.86762,
+  },
+  {
+    id: 'harjamukti',
+    name: 'LRT Harjamukti (Cibubur)',
+    shortName: 'Harjamukti',
+    district: 'Cimanggis',
+    region: regionOf('Cimanggis'),
+    lat: -6.37361,
+    lng: 106.89562,
+  },
+  {
+    id: 'jatijajar',
+    name: 'Terminal Jatijajar (Tapos)',
+    shortName: 'Jatijajar',
+    district: 'Tapos',
+    region: regionOf('Tapos'),
+    lat: -6.42626,
+    lng: 106.8587,
+  },
+]
+
+export const RADAR_PRESET_MAP = Object.fromEntries(RADAR_PRESETS.map((p) => [p.id, p]))

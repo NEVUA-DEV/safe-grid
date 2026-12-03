@@ -1,0 +1,2950 @@
+{
+  "meta": {
+    "city": "Depok",
+    "country": "Indonesia",
+    "updated": "2026-12",
+    "note": "Seluruh data 88 fasilitas publik Kota Depok telah diaudit lapangan dan disinkronkan per Desember 2026 dengan direktori resmi KAI Commuter, LRT Jabodebek, Dishub Depok (BISKITA Trans Depok), Kemenkes RS Online, Kemendikdasmen Dapodik, Pemkot Depok, BPS Kota Depok, serta verifikasi koordinat gerbang akses Google Maps dan OpenStreetMap.",
+    "demographicsSource": "BPS Kota Depok — Kota Depok Dalam Angka 2025/2026 (2.173.248 jiwa di 11 kecamatan)",
+    "sources": [
+      {
+        "label": "BPS Kota Depok — Portal Statistik & Kota Depok Dalam Angka",
+        "url": "https://depokkota.bps.go.id/"
+      },
+      {
+        "label": "Pemerintah Kota Depok — Informasi Layanan & Ruang Publik (Alun-Alun, DOS, CFD)",
+        "url": "https://www.depok.go.id/"
+      },
+      {
+        "label": "KAI Commuter — Jaringan & Jadwal KRL Commuter Line Jabodetabek",
+        "url": "https://commuterline.id/"
+      },
+      {
+        "label": "LRT Jabodebek — Stasiun & Jadwal Lin Cibubur (Harjamukti–Dukuh Atas)",
+        "url": "https://www.kai.id/"
+      },
+      {
+        "label": "Dishub Kota Depok — BISKITA Trans Depok Koridor 1 & Terminal",
+        "url": "https://dishub.depok.go.id/"
+      },
+      {
+        "label": "Kementerian Kesehatan RI — Direktori Rumah Sakit Online (RS Online)",
+        "url": "https://sirs.kemkes.go.id/"
+      },
+      {
+        "label": "Kemendikdasmen RI — Data Pokok Pendidikan (Dapodik) Kota Depok",
+        "url": "https://dapo.kemendikdasmen.go.id/"
+      },
+      {
+        "label": "OpenStreetMap / Nominatim — Referensi Koordinat & Batas Wilayah Kota Depok",
+        "url": "https://www.openstreetmap.org/"
+      }
+    ]
+  },
+  "facilities": [
+    {
+      "id": "krl-ui",
+      "type": "krl",
+      "name": "Stasiun Universitas Indonesia",
+      "district": "Beji",
+      "lat": -6.36043,
+      "lng": 106.83178,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Kompleks Kampus UI, Jl. Lingkar Utara, Pondok Cina, Kec. Beji, Kota Depok 16424",
+      "openHours": "Setiap hari 04:00 – 24:00 WIB",
+      "phone": "121 (KAI Commuter)",
+      "info": {
+        "id": "Stasiun KRL Commuter Line lintas Jakarta Kota–Bogor & Jakarta Kota–Nambo dengan akses langsung ke Kampus UI, Bus Kuning (Bikun UI), dan Transjakarta D21 (UI–Lebak Bulus).",
+        "en": "KRL Commuter Line station on the Jakarta Kota–Bogor & Nambo lines with direct access to UI Campus, Bikun UI shuttle, and Transjakarta D21 (UI–Lebak Bulus)."
+      },
+      "lines": [
+        "KRL Jakarta Kota–Bogor",
+        "KRL Jakarta Kota–Nambo",
+        "Transjakarta D21 (UI–Lebak Bulus)",
+        "Bikun UI"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.36033,
+      "mapsLng": 106.8316,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "krl-pondokcina",
+      "type": "krl",
+      "name": "Stasiun Pondok Cina",
+      "district": "Beji",
+      "lat": -6.36906,
+      "lng": 106.83208,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya, Pondok Cina, Kec. Beji, Kota Depok 16424",
+      "openHours": "Setiap hari 04:00 – 24:00 WIB",
+      "phone": "121 (KAI Commuter)",
+      "info": {
+        "id": "Stasiun KRL utama koridor Margonda, terhubung jembatan penyeberangan ke Margo City, Depok Town Square (Detos), dan Kampus UI. Dilengkapi lift, eskalator, dan gedung parkir.",
+        "en": "Major KRL station on the Margonda corridor near Margo City, Detos, and UI Campus. Equipped with elevators, escalators, and a parking building."
+      },
+      "lines": [
+        "KRL Jakarta Kota–Bogor",
+        "KRL Jakarta Kota–Nambo"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.36919,
+      "mapsLng": 106.83381,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "krl-depokbaru",
+      "type": "krl",
+      "name": "Stasiun Depok Baru",
+      "district": "Pancoran Mas",
+      "lat": -6.39113,
+      "lng": 106.82164,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya / Jl. Gedoran Depok, Kec. Pancoran Mas, Kota Depok 16431",
+      "openHours": "Setiap hari 04:00 – 24:00 WIB",
+      "phone": "121 (KAI Commuter)",
+      "info": {
+        "id": "Simpul transit utama Kota Depok yang terintegrasi langsung dengan Terminal Terpadu Depok, BISKITA Koridor 1, Transjakarta D11, serta ITC Depok. Dilengkapi fasilitas lift lintas peron.",
+        "en": "Depok's main transit hub integrated with Terminal Terpadu Depok, BISKITA Corridor 1, Transjakarta D11, and ITC Depok, with platform elevator access."
+      },
+      "lines": [
+        "KRL Jakarta Kota–Bogor",
+        "KRL Jakarta Kota–Nambo",
+        "BISKITA Koridor 1",
+        "Transjakarta D11"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.39102,
+      "mapsLng": 106.82142,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "krl-depok",
+      "type": "krl",
+      "name": "Stasiun Depok (Lama)",
+      "district": "Pancoran Mas",
+      "lat": -6.40483,
+      "lng": 106.81708,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Stasiun Depok, Depok, Kec. Pancoran Mas, Kota Depok 16431",
+      "openHours": "Setiap hari 04:00 – 24:00 WIB",
+      "phone": "121 (KAI Commuter)",
+      "info": {
+        "id": "Stasiun bersejarah dan depo KRL terbesar di Jabodetabek di kawasan Pancoran Mas, melayani perjalanan awal & reguler lintas Jakarta Kota–Bogor/Nambo.",
+        "en": "Historic station and major KRL depot in Pancoran Mas, serving early-morning and regular Jakarta Kota–Bogor/Nambo trains."
+      },
+      "lines": [
+        "KRL Jakarta Kota–Bogor",
+        "KRL Jakarta Kota–Nambo"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.40485,
+      "mapsLng": 106.81785,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "krl-citayam",
+      "type": "krl",
+      "name": "Stasiun Citayam",
+      "district": "Cipayung",
+      "lat": -6.44882,
+      "lng": 106.80236,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Citayam, Bojong Pondok Terong, Kec. Cipayung, Kota Depok 16437",
+      "openHours": "Setiap hari 04:00 – 24:00 WIB",
+      "phone": "121 (KAI Commuter)",
+      "info": {
+        "id": "Stasiun percabangan strategis untuk jalur Bogor dan cabang Nambo (via Stasiun Pondok Rajeg) di perbatasan selatan Cipayung–Bojonggede.",
+        "en": "Key junction station for the Bogor main line and Nambo branch (via Pondok Rajeg) on the Cipayung–Bojonggede border."
+      },
+      "lines": [
+        "KRL Jakarta Kota–Bogor",
+        "KRL Jakarta Kota–Nambo"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.44901,
+      "mapsLng": 106.80262,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "krl-pondokrajeg",
+      "type": "krl",
+      "name": "Stasiun Pondok Rajeg",
+      "district": "Cilodong",
+      "lat": -6.46078,
+      "lng": 106.8243,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "bordering": true,
+      "address": "Jl. Raya Pondok Rajeg No. 1, perbatasan Jatimulya (Cilodong, Depok) & Cibinong (Kab. Bogor) 16413",
+      "openHours": "Setiap hari 05:10 – 22:05 WIB (±24 perjalanan/hari)",
+      "phone": "121 (KAI Commuter)",
+      "info": {
+        "id": "Resmi direaktivasi sejak Oktober 2024 melayani relasi KRL Jakarta Kota–Nambo (PP). Dilengkapi peron tinggi, guiding block, toilet disabilitas, serta area parkir kendaraan & sepeda.",
+        "en": "Reactivated in October 2024 serving the Jakarta Kota–Nambo KRL branch, equipped with raised platforms, tactile paving, accessible restrooms, and vehicle/bicycle parking."
+      },
+      "lines": [
+        "KRL Jakarta Kota–Nambo (Reaktivasi Okt 2024)"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.46149,
+      "mapsLng": 106.82522,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "lrt-harjamukti",
+      "type": "lrt",
+      "name": "Stasiun LRT Harjamukti",
+      "district": "Cimanggis",
+      "lat": -6.37361,
+      "lng": 106.89562,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Taman Bunga Wiladatika, Harjamukti, Kec. Cimanggis, Kota Depok 16454",
+      "openHours": "Setiap hari 05:00 – 22:55 WIB",
+      "phone": "121 (LRT Jabodebek)",
+      "info": {
+        "id": "Stasiun ujung LRT Jabodebek Lin Cibubur (Harjamukti–Cawang–Dukuh Atas) dan titik akhir BISKITA Trans Depok Koridor 1. Dilengkapi lift, eskalator, dan parkir komuter.",
+        "en": "Terminus of the LRT Jabodebek Cibubur Line (Harjamukti–Dukuh Atas) and BISKITA Corridor 1, with elevators, escalators, and commuter parking."
+      },
+      "lines": [
+        "LRT Lin Cibubur (Harjamukti–Dukuh Atas)",
+        "BISKITA Koridor 1",
+        "Transjakarta D11 (via Cibubur)"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.37296,
+      "mapsLng": 106.89645,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "term-depok",
+      "type": "terminal",
+      "name": "Terminal Terpadu Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.39165,
+      "lng": 106.82423,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Gedoran Depok No. 39 (Jl. Margonda Raya), Kec. Pancoran Mas, Kota Depok 16431",
+      "openHours": "24 Jam (Loket bus & Transjakarta 05:00 – 22:00 WIB)",
+      "phone": "112 (Call Center Depok)",
+      "info": {
+        "id": "Terminal utama Kota Depok terintegrasi dengan Stasiun KRL Depok Baru, titik keberangkatan BISKITA Trans Depok Koridor 1, Transjakarta D11 (Depok–Cawang Sentral), bus AKAP/AKDP, serta angkot Depok.",
+        "en": "Depok's main transit terminal integrated with Depok Baru KRL station, BISKITA Corridor 1 terminus, Transjakarta D11 (Depok–Cawang Sentral), AKAP/AKDP buses, and local angkot."
+      },
+      "lines": [
+        "BISKITA Koridor 1",
+        "Transjakarta D11 (Depok–Cawang Sentral)",
+        "Bus AKAP/AKDP",
+        "Angkot Depok"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.3916,
+      "mapsLng": 106.82465,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "term-jatijajar",
+      "type": "terminal",
+      "name": "Terminal Jatijajar (Tipe A)",
+      "district": "Tapos",
+      "lat": -6.42626,
+      "lng": 106.8587,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Bogor KM 37, Jatijajar, Kec. Tapos, Kota Depok 16451",
+      "openHours": "24 Jam (Loket tiket AKAP/AKDP 05:00 – 22:00 WIB)",
+      "phone": "",
+      "info": {
+        "id": "Terminal Tipe A modern Kementerian Perhubungan di Depok Timur untuk bus Antar Kota Antar Provinsi (AKAP) & AKDP, lengkap dengan ruang tunggu luas, area kuliner, dan akses ramah disabilitas.",
+        "en": "Modern Type-A intercity bus terminal in East Depok serving AKAP & AKDP routes with spacious waiting halls, food court, and accessible facilities."
+      },
+      "lines": [
+        "Bus AKAP",
+        "Bus AKDP",
+        "Angkot Depok Timur"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.42661,
+      "mapsLng": 106.85666,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "brt-margonda",
+      "type": "brt",
+      "name": "Halte BISKITA K1 — Balai Kota / Margonda",
+      "district": "Pancoran Mas",
+      "lat": -6.39485,
+      "lng": 106.82266,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya No. 54 (Area Balai Kota Depok / Saladin), Kec. Pancoran Mas, Kota Depok 16431",
+      "openHours": "Setiap hari 05:00 – 21:00 WIB (headway 10–15 mnt)",
+      "phone": "",
+      "info": {
+        "id": "Titik pemberhentian BISKITA Trans Depok Koridor 1 (Terminal Depok–LRT Harjamukti) di koridor Balai Kota/Margonda. Gratis sepanjang 2026; mulai Jan 2027 tarif Rp6.000 (umum) & Rp4.000 (pelajar/lansia/disabilitas via aplikasi TransDepok).",
+        "en": "BISKITA Trans Depok Corridor 1 stop along Balai Kota/Margonda. Free throughout 2026; from Jan 2027 fares are IDR 6,000 (regular) & IDR 4,000 (students/seniors/disabled via TransDepok app)."
+      },
+      "lines": [
+        "BISKITA Koridor 1 (Terminal Depok–LRT Harjamukti)"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.39485,
+      "mapsLng": 106.82266,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "brt-hermina",
+      "type": "brt",
+      "name": "Halte BISKITA K1 — RS Hermina / Siliwangi",
+      "district": "Pancoran Mas",
+      "lat": -6.39996,
+      "lng": 106.82522,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Siliwangi No. 50 (Depan RS Hermina Depok), Kec. Pancoran Mas, Kota Depok 16436",
+      "openHours": "Setiap hari 05:00 – 21:00 WIB (headway 10–15 mnt)",
+      "phone": "",
+      "info": {
+        "id": "Bus stop BISKITA Trans Depok Koridor 1 di ruas Jl. Siliwangi depan RS Hermina Depok menuju Tole Iskandar & LRT Harjamukti. Posisi bus real-time tersedia di aplikasi MitraDarat.",
+        "en": "BISKITA Corridor 1 stop on Jl. Siliwangi in front of RS Hermina Depok toward Tole Iskandar & LRT Harjamukti. Live bus tracking is available on MitraDarat."
+      },
+      "lines": [
+        "BISKITA Koridor 1 (Terminal Depok–LRT Harjamukti)"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.39996,
+      "mapsLng": 106.82522,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "brt-toleiskandar",
+      "type": "brt",
+      "name": "Halte BISKITA K1 — Pasar Segar / Tole Iskandar",
+      "district": "Sukmajaya",
+      "lat": -6.40384,
+      "lng": 106.83351,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Tole Iskandar (Area Pasar Segar / Raden Saleh), Kec. Sukmajaya, Kota Depok 16412",
+      "openHours": "Setiap hari 05:00 – 21:00 WIB (headway 10–15 mnt)",
+      "phone": "",
+      "info": {
+        "id": "Titik pemberhentian BISKITA Trans Depok Koridor 1 di koridor Jl. Tole Iskandar (Pasar Segar, Griya Depok Asri, & simpang Raden Saleh). Melintasi ±50 bus stop sepanjang koridor.",
+        "en": "BISKITA Corridor 1 bus stop along Jl. Tole Iskandar serving Pasar Segar, Griya Depok Asri, and Raden Saleh junction."
+      },
+      "lines": [
+        "BISKITA Koridor 1 (Terminal Depok–LRT Harjamukti)"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.40384,
+      "mapsLng": 106.83351,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "brt-simpangan",
+      "type": "brt",
+      "name": "Halte BISKITA K1 — Simpangan Depok",
+      "district": "Cilodong",
+      "lat": -6.41008,
+      "lng": 106.86083,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Simpangan Depok, Jl. Raya Bogor KM 35, Sukamaju, Kec. Cilodong, Kota Depok 16415",
+      "openHours": "Setiap hari 05:00 – 21:00 WIB (headway 10–15 mnt)",
+      "phone": "",
+      "info": {
+        "id": "Titik transit BISKITA Koridor 1 di Simpangan Depok yang mempertemukan koridor Jl. Tole Iskandar dengan Jl. Raya Bogor dekat RS Simpangan Depok.",
+        "en": "BISKITA Corridor 1 stop at Simpangan Depok connecting the Jl. Tole Iskandar corridor with Jl. Raya Bogor near RS Simpangan Depok."
+      },
+      "lines": [
+        "BISKITA Koridor 1 (Terminal Depok–LRT Harjamukti)"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.41008,
+      "mapsLng": 106.86083,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "brt-rayabogor",
+      "type": "brt",
+      "name": "Halte BISKITA K1 — Cisalak / Raya Bogor",
+      "district": "Cimanggis",
+      "lat": -6.3832,
+      "lng": 106.86704,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Bogor (Area Cisalak & RS Sentra Medika), Kec. Cimanggis, Kota Depok 16452",
+      "openHours": "Setiap hari 05:00 – 21:00 WIB (headway 10–15 mnt)",
+      "phone": "",
+      "info": {
+        "id": "Titik pemberhentian BISKITA Trans Depok Koridor 1 di Jl. Raya Bogor sekitar Pasar Cisalak & RS Sentra Medika sebelum akses tol menuju Stasiun LRT Harjamukti.",
+        "en": "BISKITA Corridor 1 stop on Jl. Raya Bogor near Pasar Cisalak & RS Sentra Medika before toll access to LRT Harjamukti."
+      },
+      "lines": [
+        "BISKITA Koridor 1 (Terminal Depok–LRT Harjamukti)"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.3832,
+      "mapsLng": 106.86704,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-margocity",
+      "type": "mall",
+      "name": "Margo City",
+      "district": "Beji",
+      "lat": -6.3731,
+      "lng": 106.83494,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya No. 358, Kemiri Muka, Kec. Beji, Kota Depok 16423",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "(021) 78870888",
+      "info": {
+        "id": "Pusat perbelanjaan & gaya hidup terbesar di Kota Depok di koridor Jl. Margonda Raya, dekat Stasiun KRL Pondok Cina. Dilengkapi bioskop XXI, department store, kuliner, & area parkir luas.",
+        "en": "Depok's largest lifestyle shopping mall on Jl. Margonda Raya near Pondok Cina KRL station, featuring XXI cinema, dining, retail, and ample parking."
+      },
+      "lines": [
+        "Bioskop XXI",
+        "Kuliner & Retail",
+        "Dekat Stasiun Pondok Cina"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.37254,
+      "mapsLng": 106.833,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-detos",
+      "type": "mall",
+      "name": "Depok Town Square (Detos)",
+      "district": "Beji",
+      "lat": -6.37248,
+      "lng": 106.83191,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya No. 1, Pondok Cina, Kec. Beji, Kota Depok 16424",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "(021) 78870101",
+      "info": {
+        "id": "Mal strategis tepat di seberang Margo City dan berjarak jalan kaki dari Stasiun Pondok Cina serta Kampus UI; dilengkapi Hypermart, bioskop Cinepolis, pusat gadget, dan food court.",
+        "en": "Convenient mall across from Margo City and walking distance to Pondok Cina station & UI Campus, with Hypermart, Cinepolis cinema, and food court."
+      },
+      "lines": [
+        "Hypermart",
+        "Cinepolis",
+        "Dekat Stasiun Pondok Cina"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.37272,
+      "mapsLng": 106.83279,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-dmall",
+      "type": "mall",
+      "name": "D'Mall Depok",
+      "district": "Beji",
+      "lat": -6.3871,
+      "lng": 106.82734,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya No. 88, Kemiri Muka, Kec. Beji, Kota Depok 16423",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "(021) 77203388",
+      "info": {
+        "id": "Pusat belanja keluarga di Jl. Margonda Raya No. 88 yang dilengkapi supermarket FreshCo, bioskop XXI, kuliner, serta pusat kebugaran.",
+        "en": "Family shopping centre at Jl. Margonda Raya No. 88 featuring FreshCo supermarket, XXI cinema, dining, and fitness centre."
+      },
+      "lines": [
+        "FreshCo Supermarket",
+        "Bioskop XXI",
+        "Koridor Margonda"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.38731,
+      "mapsLng": 106.8273,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-itc",
+      "type": "mall",
+      "name": "ITC Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.39194,
+      "lng": 106.82365,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya No. 56, Depok, Kec. Pancoran Mas, Kota Depok 16431",
+      "openHours": "Setiap hari 10:00 – 21:00 WIB",
+      "phone": "(021) 7760168",
+      "info": {
+        "id": "Pusat grosir, elektronik, gawai, dan fashion di Jl. Margonda Raya yang menempel langsung dengan Terminal Terpadu Depok, halte BISKITA K1, dan Stasiun KRL Depok Baru.",
+        "en": "Wholesale, electronics, gadget, and fashion centre on Jl. Margonda Raya adjacent to Terminal Terpadu Depok, BISKITA K1, and Depok Baru station."
+      },
+      "lines": [
+        "Pusat Gawai & Fashion",
+        "Terhubung Terminal Depok & KRL"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": false,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.39232,
+      "mapsLng": 106.82435,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-ciplaz",
+      "type": "mall",
+      "name": "Ciplaz Depok (Ramayana Depok)",
+      "district": "Pancoran Mas",
+      "lat": -6.39224,
+      "lng": 106.82602,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya, Depok, Kec. Pancoran Mas, Kota Depok 16431",
+      "openHours": "Setiap hari 09:00 – 22:00 WIB",
+      "phone": "(021) 7760679",
+      "info": {
+        "id": "City Plaza Depok di kawasan Margonda dekat Stasiun Depok Baru & Terminal Depok, dilengkapi Ramayana Department Store, bioskop XXI Ciplaz Depok, dan area kuliner.",
+        "en": "City Plaza Depok along Jl. Margonda Raya near Depok Baru station & Terminal Depok, featuring Ramayana Department Store, XXI cinema, and dining."
+      },
+      "lines": [
+        "Ramayana",
+        "Bioskop XXI",
+        "Halte BISKITA ITC/Ramayana"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.39161,
+      "mapsLng": 106.82489,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-pesonasquare",
+      "type": "mall",
+      "name": "Pesona Square",
+      "district": "Sukmajaya",
+      "lat": -6.38043,
+      "lng": 106.84446,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Ir. H. Juanda No. 22A/99, Bakti Jaya, Kec. Sukmajaya, Kota Depok 16418",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "(021) 38752059",
+      "info": {
+        "id": "Mal modern di koridor Jl. Ir. H. Juanda dekat akses Tol Cijago, dilengkapi bioskop XXI, Hypermart/retail, kuliner keluarga, dan ballroom.",
+        "en": "Modern mall on the Jl. Ir. H. Juanda corridor near Cijago toll access, with XXI cinema, retail, family dining, and ballroom."
+      },
+      "lines": [
+        "Bioskop XXI",
+        "Kuliner & Retail",
+        "Akses Tol Cijago"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.37979,
+      "mapsLng": 106.84445,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-parksawangan",
+      "type": "mall",
+      "name": "The Park Sawangan",
+      "district": "Bojongsari",
+      "lat": -6.37638,
+      "lng": 106.74451,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Parung–Ciputat No. 1, Serua, Kec. Bojongsari, Kota Depok 16517",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "(021) 7437518",
+      "info": {
+        "id": "Pusat perbelanjaan modern utama di Depok Barat dengan tenant nasional/internasional, bioskop XXI, area bermain keluarga, dan parkir luas.",
+        "en": "Major modern shopping mall in West Depok with national/international tenants, XXI cinema, family entertainment, and spacious parking."
+      },
+      "lines": [
+        "Bioskop XXI",
+        "Retail & Kuliner Depok Barat"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.37624,
+      "mapsLng": 106.74552,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-dtc",
+      "type": "mall",
+      "name": "Depok Town Center (DTC)",
+      "district": "Pancoran Mas",
+      "lat": -6.39517,
+      "lng": 106.79304,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Sawangan No. 1, Rangkapan Jaya, Kec. Pancoran Mas, Kota Depok 16435",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "(021) 77886938",
+      "info": {
+        "id": "Pusat belanja masyarakat di koridor Jl. Raya Sawangan, Rangkapan Jaya, dilengkapi Super Indo, area UMKM, kuliner, dan layanan publik/perbankan.",
+        "en": "Community shopping centre on Jl. Raya Sawangan, Rangkapan Jaya, anchored by Super Indo, dining, and retail."
+      },
+      "lines": [
+        "Super Indo DTC",
+        "Retail & Kuliner Sawangan"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.39443,
+      "mapsLng": 106.79319,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-cinere",
+      "type": "mall",
+      "name": "Cinere Mall",
+      "district": "Cinere",
+      "lat": -6.32436,
+      "lng": 106.784,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Cinere Raya No. 1, Pangkalan Jati, Kec. Cinere, Kota Depok 16513",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "(021) 7540704",
+      "info": {
+        "id": "Pusat belanja keluarga di wilayah utara-barat Kota Depok (Cinere), dilengkapi Super Indo, bioskop XXI, kuliner, dan fasilitas parkir luas.",
+        "en": "Family shopping mall in north-west Depok (Cinere) anchored by Super Indo, XXI cinema, dining, and ample parking."
+      },
+      "lines": [
+        "Super Indo",
+        "Bioskop XXI",
+        "Kawasan Cinere"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.32407,
+      "mapsLng": 106.7843,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-citimall",
+      "type": "mall",
+      "name": "Citimall Cimanggis",
+      "district": "Cimanggis",
+      "lat": -6.35717,
+      "lng": 106.85983,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Bogor KM 29 No. 29, Mekarsari, Kec. Cimanggis, Kota Depok 16452",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "(021) 29378293",
+      "info": {
+        "id": "Pusat belanja modern di Jl. Raya Bogor KM 29, Mekarsari (sebelumnya Cimanggis Square), dilengkapi bioskop XXI, tenant fashion, dan kuliner.",
+        "en": "Shopping mall on Jl. Raya Bogor KM 29, Mekarsari (formerly Cimanggis Square), featuring XXI cinema, fashion, and dining."
+      },
+      "lines": [
+        "Bioskop XXI",
+        "Retail & Kuliner Cimanggis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.35667,
+      "mapsLng": 106.8595,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-grandcimanggis",
+      "type": "mall",
+      "name": "Grand Cimanggis Mall",
+      "district": "Cimanggis",
+      "lat": -6.36503,
+      "lng": 106.85866,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Bogor No. 30, Tugu, Kec. Cimanggis, Kota Depok 16451",
+      "openHours": "Setiap hari 09:00 – 22:00 WIB",
+      "phone": "(021) 87712047",
+      "info": {
+        "id": "Pusat belanja dan hiburan di Jl. Raya Bogor No. 30, Cimanggis, dilengkapi Super Indo dan berbagai gerai kuliner serta kebutuhan rumah tangga.",
+        "en": "Shopping centre on Jl. Raya Bogor No. 30, Cimanggis, featuring Super Indo supermarket and family retail."
+      },
+      "lines": [
+        "Super Indo",
+        "Retail & Kuliner"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.36502,
+      "mapsLng": 106.85921,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "mall-tsmcibubur",
+      "type": "mall",
+      "name": "Trans Studio Mall Cibubur",
+      "district": "Cimanggis",
+      "lat": -6.37468,
+      "lng": 106.90239,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Alternatif Cibubur No. 230A, Harjamukti, Kec. Cimanggis, Kota Depok 16454",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB (Theme Park 11:00 – 18:00 WIB)",
+      "phone": "(021) 39705050",
+      "info": {
+        "id": "Mal terpadu dan taman hiburan indoor Trans Studio Cibubur di Harjamukti dekat Stasiun LRT Harjamukti; dilengkapi Transmart, XXI, dan pusat kuliner.",
+        "en": "Integrated shopping mall & indoor theme park in Harjamukti near LRT Harjamukti station, with Transmart, XXI cinema, and dining."
+      },
+      "lines": [
+        "Trans Studio Theme Park",
+        "Transmart",
+        "Bioskop XXI",
+        "Dekat LRT Harjamukti"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.37583,
+      "mapsLng": 106.90236,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "pasar-depokjaya",
+      "type": "pasar",
+      "name": "Pasar Depok Jaya",
+      "district": "Pancoran Mas",
+      "lat": -6.39241,
+      "lng": 106.81439,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Nusantara Raya, Depok Jaya, Kec. Pancoran Mas, Kota Depok 16432",
+      "openHours": "Setiap hari 04:00 – 17:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "Pasar rakyat utama di Jl. Nusantara Raya, Pancoran Mas yang melayani kebutuhan bahan pokok, sayur segar, dan jajanan pasar warga Depok I.",
+        "en": "Major traditional market on Jl. Nusantara Raya, Pancoran Mas for fresh produce, groceries, and daily staples."
+      },
+      "lines": [
+        "Pasar Rakyat Pemkot Depok",
+        "Sembako & Bahan Segar"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.39233,
+      "mapsLng": 106.81467,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "pasar-agung",
+      "type": "pasar",
+      "name": "Pasar Agung",
+      "district": "Sukmajaya",
+      "lat": -6.39194,
+      "lng": 106.84528,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Proklamasi, Abadijaya, Kec. Sukmajaya, Kota Depok 16417",
+      "openHours": "Setiap hari 04:00 – 16:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "Pasar tradisional utama kawasan Depok II Timur di Jl. Proklamasi, Sukmajaya, menyediakan bahan pangan segar, pakaian, dan kebutuhan rumah tangga.",
+        "en": "Traditional market in Depok II Timur on Jl. Proklamasi, Sukmajaya offering fresh food, apparel, and household goods."
+      },
+      "lines": [
+        "Pasar Rakyat Pemkot Depok",
+        "Sembako & Bahan Segar"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.39215,
+      "mapsLng": 106.84548,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "pasar-cisalak",
+      "type": "pasar",
+      "name": "Pasar Cisalak",
+      "district": "Cimanggis",
+      "lat": -6.37775,
+      "lng": 106.86762,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Jakarta–Bogor No. 19, Cisalak Pasar, Kec. Cimanggis, Kota Depok 16452",
+      "openHours": "24 Jam (belanja ritel optimal 04:00 – 18:00 WIB)",
+      "phone": "",
+      "info": {
+        "id": "Pasar rakyat modern 4 lantai hasil revitalisasi Pemkot Depok di koridor Jl. Raya Bogor & BISKITA Koridor 1, lengkap dengan area parkir gedung dan eskalator.",
+        "en": "Revitalised 4-storey modern public market on Jl. Raya Bogor along BISKITA Corridor 1 with multi-level parking and escalators."
+      },
+      "lines": [
+        "Pasar Rakyat Modern",
+        "Koridor BISKITA K1",
+        "Grosir & Ritel"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.37872,
+      "mapsLng": 106.86675,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "pasar-kemirimuka",
+      "type": "pasar",
+      "name": "Pasar Kemiri Muka",
+      "district": "Beji",
+      "lat": -6.38665,
+      "lng": 106.82456,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Pasar Kemiri Muka, Kemiri Muka, Kec. Beji, Kota Depok 16423",
+      "openHours": "24 Jam (terpadat dini hari – pagi)",
+      "phone": "",
+      "info": {
+        "id": "Pasar induk dan grosir sayur-buah terbesar di Kota Depok di Kemiri Muka, Beji, beroperasi 24 jam sebagai pusat distribusi pangan warga.",
+        "en": "Depok's largest 24-hour wholesale produce and staple market in Kemiri Muka, Beji."
+      },
+      "lines": [
+        "Pasar Induk & Grosir 24 Jam",
+        "Dekat Stasiun Depok Baru"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.3864,
+      "mapsLng": 106.82459,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "pasar-tugu",
+      "type": "pasar",
+      "name": "Pasar Tugu (Palsigunung)",
+      "district": "Cimanggis",
+      "lat": -6.35819,
+      "lng": 106.85868,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Tugu Raya / Jl. Raya Bogor, Tugu, Kec. Cimanggis, Kota Depok 16451",
+      "openHours": "Setiap hari 04:00 – 17:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "Pasar tradisional di kawasan Tugu / Palsigunung, Cimanggis yang melayani warga Depok bagian utara-timur.",
+        "en": "Traditional market in the Tugu / Palsigunung area serving north-east Depok residents."
+      },
+      "lines": [
+        "Pasar Rakyat Pemkot Depok",
+        "Sembako & Bahan Segar"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.35845,
+      "mapsLng": 106.85874,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "pasar-musi",
+      "type": "pasar",
+      "name": "Pasar Musi",
+      "district": "Sukmajaya",
+      "lat": -6.38914,
+      "lng": 106.84854,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Musi Raya, Abadijaya, Kec. Sukmajaya, Kota Depok 16417",
+      "openHours": "Setiap hari 05:00 – 16:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "Pasar rakyat lingkungan di Jl. Musi Raya, Abadijaya / Depok II Timur untuk kebutuhan sayur, lauk, dan sembako harian.",
+        "en": "Neighbourhood traditional market on Jl. Musi Raya, Abadijaya / Depok II Timur for daily groceries."
+      },
+      "lines": [
+        "Pasar Rakyat",
+        "Sembako Harian"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.38894,
+      "mapsLng": 106.84855,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "pasar-sukatani",
+      "type": "pasar",
+      "name": "Pasar Sukatani",
+      "district": "Tapos",
+      "lat": -6.38699,
+      "lng": 106.88974,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Bunga 1 / Jl. Bunga 3, Sukatani, Kec. Tapos, Kota Depok 16454",
+      "openHours": "Setiap hari 04:00 – 17:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "Pasar rakyat utama wilayah Tapos / Depok Timur dengan area parkir serta beragam kios bahan pokok dan kuliner.",
+        "en": "Main traditional market in Sukatani, Tapos (East Depok) with parking and fresh food stalls."
+      },
+      "lines": [
+        "Pasar Rakyat Pemkot Depok",
+        "Sembako & Kuliner"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.3864,
+      "mapsLng": 106.89006,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "super-superindo-gcm",
+      "type": "supermarket",
+      "name": "Super Indo — Grand Cimanggis Mall",
+      "district": "Cimanggis",
+      "lat": -6.36518,
+      "lng": 106.85872,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Grand Cimanggis Mall, Jl. Raya Bogor No. 30, Tugu, Kec. Cimanggis, Kota Depok 16451",
+      "openHours": "Setiap hari 08:00 – 22:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "Supermarket kebutuhan harian dan produk segar di dalam Grand Cimanggis Mall, koridor Jl. Raya Bogor.",
+        "en": "Daily grocery and fresh-produce supermarket inside Grand Cimanggis Mall on Jl. Raya Bogor."
+      },
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.36502,
+      "mapsLng": 106.85921,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "super-dmall",
+      "type": "supermarket",
+      "name": "FreshCo Supermarket — D'Mall Depok",
+      "district": "Beji",
+      "lat": -6.38718,
+      "lng": 106.82745,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "D'Mall Depok, Jl. Margonda Raya No. 88, Kemiri Muka, Kec. Beji, Kota Depok 16423",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "(021) 77203388",
+      "info": {
+        "id": "Supermarket bahan segar dan kebutuhan harian di dalam D'Mall Depok, koridor Margonda Raya.",
+        "en": "Fresh grocery supermarket inside D'Mall Depok along the Margonda corridor."
+      },
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.38717,
+      "mapsLng": 106.82759,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "super-tiptop",
+      "type": "supermarket",
+      "name": "Tip Top Supermarket Depok",
+      "district": "Sukmajaya",
+      "lat": -6.40319,
+      "lng": 106.8352,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Tole Iskandar No. 3, Mekar Jaya, Kec. Sukmajaya, Kota Depok 16412",
+      "openHours": "Setiap hari 09:00 – 21:00 WIB",
+      "phone": "(021) 77834343",
+      "info": {
+        "id": "Pasar swalayan dan department store favorit warga Depok di koridor Jl. Tole Iskandar yang dilalui BISKITA Koridor 1.",
+        "en": "Popular grocery supermarket and department store on Jl. Tole Iskandar along BISKITA Corridor 1."
+      },
+      "lines": [
+        "Swalayan & Department Store",
+        "Koridor BISKITA K1"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.40368,
+      "mapsLng": 106.83537,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "super-transmart-ds",
+      "type": "supermarket",
+      "name": "Transmart Dewi Sartika Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.40047,
+      "lng": 106.81672,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Dewi Sartika No. 9, Depok, Kec. Pancoran Mas, Kota Depok 16431",
+      "openHours": "Setiap hari 10:00 – 22:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "Hipermarket, department store, dan wahana keluarga Trans Studio Mini di kawasan Dewi Sartika dekat Stasiun Depok Lama.",
+        "en": "Hypermarket, department store, and Trans Studio Mini family arcade on Jl. Dewi Sartika near Depok Lama station."
+      },
+      "lines": [
+        "Transmart",
+        "Trans Studio Mini",
+        "Dekat Stasiun Depok Lama"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.39973,
+      "mapsLng": 106.81665,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "super-superindo-cinere",
+      "type": "supermarket",
+      "name": "Super Indo — Cinere Mall",
+      "district": "Cinere",
+      "lat": -6.3245,
+      "lng": 106.7841,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Cinere Mall, Jl. Cinere Raya No. 1, Pangkalan Jati, Kec. Cinere, Kota Depok 16513",
+      "openHours": "Setiap hari 08:00 – 22:00 WIB",
+      "phone": "(021) 7535401",
+      "info": {
+        "id": "Supermarket kebutuhan pokok dan bahan segar di kawasan Cinere Mall untuk warga Depok Barat-Utara.",
+        "en": "Fresh produce and daily essentials supermarket inside Cinere Mall serving north-west Depok."
+      },
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.32455,
+      "mapsLng": 106.78444,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "taman-alunalun",
+      "type": "taman",
+      "name": "Alun-Alun Kota Depok (GDC)",
+      "district": "Cilodong",
+      "lat": -6.43895,
+      "lng": 106.82751,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Boulevard Grand Depok City No. 25, Jatimulya, Kec. Cilodong, Kota Depok 16413",
+      "openHours": "Selasa – Minggu 06:00 – 18:00 WIB (Senin tutup perawatan)",
+      "phone": "",
+      "info": {
+        "id": "RTH publik gratis ikonik di Grand Depok City (wilayah Timur) lengkap dengan jogging track, lapangan olahraga, skatepark, menara pandang, taman bermain anak, dan pendopo.",
+        "en": "Free iconic public green space in Grand Depok City (East Depok) with jogging track, sports courts, skatepark, observation tower, and playground."
+      },
+      "lines": [
+        "Gratis",
+        "Jogging Track",
+        "Playground",
+        "Lapangan Olahraga"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.43986,
+      "mapsLng": 106.82591,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "taman-alunalun-barat",
+      "type": "taman",
+      "name": "Alun-Alun Wilayah Barat Kota Depok (Albar)",
+      "district": "Bojongsari",
+      "lat": -6.39013,
+      "lng": 106.75202,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Kawasan Setu Tujuh Muara, Kec. Bojongsari, Kota Depok 16516",
+      "openHours": "Selasa – Minggu 06:00 – 18:00 WIB (Senin tutup perawatan)",
+      "phone": "",
+      "info": {
+        "id": "Alun-Alun & Hutan Kota Depok Barat seluas 2,1 ha di tepi Setu Tujuh Muara dengan ikon Jembatan Gantung Juara (168 m), jogging track, lapangan futsal, outdoor gym, playground, gedung serbaguna, dan kios UMKM. Masuk gratis.",
+        "en": "2.1-hectare West Depok square & urban forest beside Setu Tujuh Muara featuring the iconic 168 m Jembatan Juara suspension bridge, jogging track, futsal court, outdoor gym, playground, hall, and MSME stalls. Free entry."
+      },
+      "lines": [
+        "Gratis",
+        "Jembatan Juara 168 m",
+        "Jogging Track & Futsal",
+        "Kios UMKM"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.39013,
+      "mapsLng": 106.75202,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "taman-dos",
+      "type": "taman",
+      "name": "Depok Open Space (DOS) — Balai Kota Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.3939,
+      "lng": 106.8226,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya No. 54 (Halaman Balai Kota Depok), Kec. Pancoran Mas, Kota Depok 16431",
+      "openHours": "Setiap hari 06:00 – 22:00 WIB (Gratis)",
+      "phone": "112 (Call Center Depok)",
+      "info": {
+        "id": "Ruang publik modern Pemkot Depok di pusat Jl. Margonda Raya (hingga tahap DOS 3): rumput sintetis, jogging track, panggung & tribun komunitas, taman bermain, air mancur, dan pusat UMKM Car Free Day Minggu.",
+        "en": "Modern public civic space at Depok City Hall on Jl. Margonda Raya featuring synthetic turf, jogging track, amphitheatre stage, playground, fountain, and Sunday Car Free Day MSME hub."
+      },
+      "lines": [
+        "Gratis",
+        "Pusat CFD Minggu 06:00–09:00",
+        "Halte BISKITA Balai Kota"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.39421,
+      "mapsLng": 106.82328,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "taman-merdeka",
+      "type": "taman",
+      "name": "Taman Merdeka Depok",
+      "district": "Sukmajaya",
+      "lat": -6.39705,
+      "lng": 106.83923,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Merdeka Raya, Mekar Jaya, Kec. Sukmajaya, Kota Depok 16411",
+      "openHours": "24 Jam (Gratis)",
+      "phone": "",
+      "info": {
+        "id": "Taman kota publik terbuka di jantung Depok II Tengah (Sukmajaya) untuk jogging, senam warga, dan tempat bermain keluarga.",
+        "en": "Open city park in central Depok II Tengah (Sukmajaya) for jogging, community aerobics, and family leisure."
+      },
+      "lines": [
+        "Gratis",
+        "Jogging & Senam",
+        "Taman Bermain"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.3972,
+      "mapsLng": 106.83946,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "taman-lembahgurame",
+      "type": "taman",
+      "name": "Taman Lembah Gurame",
+      "district": "Pancoran Mas",
+      "lat": -6.39491,
+      "lng": 106.80906,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Gurame Raya, Depok Jaya, Kec. Pancoran Mas, Kota Depok 16432",
+      "openHours": "Setiap hari 06:00 – 18:00 WIB (Gratis)",
+      "phone": "",
+      "info": {
+        "id": "Taman kota gratis di Depok Jaya dilengkapi jogging track, lapangan olahraga, gazebo, dan taman bermain ramah anak.",
+        "en": "Free neighbourhood park in Depok Jaya with jogging track, sports court, gazebos, and playground."
+      },
+      "lines": [
+        "Gratis",
+        "Jogging Track",
+        "Taman Bermain"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.39491,
+      "mapsLng": 106.80814,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "taman-tahura",
+      "type": "taman",
+      "name": "Tahura Pancoran Mas (Cagar Alam Depok)",
+      "district": "Pancoran Mas",
+      "lat": -6.40738,
+      "lng": 106.814,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Cagar Alam No. 57, Pancoran Mas, Kec. Pancoran Mas, Kota Depok 16436",
+      "openHours": "Setiap hari 08:00 – 17:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "Taman Hutan Raya tertua di Indonesia (±7,1 ha) — kawasan konservasi flora & fauna serta paru-paru hijau di tengah Kota Depok.",
+        "en": "Historic Grand Forest Park / conservation reserve (~7.1 ha) serving as a protected green lung in central Depok."
+      },
+      "lines": [
+        "Kawasan Konservasi",
+        "Edukasi Lingkungan"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.40727,
+      "mapsLng": 106.81251,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "taman-rawabesar",
+      "type": "taman",
+      "name": "Situ Rawa Besar",
+      "district": "Pancoran Mas",
+      "lat": -6.39133,
+      "lng": 106.81753,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Pakis / Kampung Lio, Depok Jaya, Kec. Pancoran Mas, Kota Depok 16432",
+      "openHours": "24 Jam (Area terbuka publik)",
+      "phone": "",
+      "info": {
+        "id": "Danau/situ resapan air di pusat Kota Depok dekat Stasiun Depok Baru, dilengkapi jalur pedestrian tepi danau untuk rekreasi warga.",
+        "en": "Urban retention lake near Depok Baru station with lakeside pedestrian paths for residents."
+      },
+      "lines": [
+        "Situ / Resapan Air",
+        "Pedestrian Publik"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.39138,
+      "mapsLng": 106.81759,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "taman-hutankotaui",
+      "type": "taman",
+      "name": "Hutan Kota & Danau UI",
+      "district": "Beji",
+      "lat": -6.36658,
+      "lng": 106.83015,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Kawasan Kampus Universitas Indonesia, Pondok Cina, Kec. Beji, Kota Depok 16424",
+      "openHours": "Setiap hari 06:00 – 18:00 WIB (jalur olahraga publik)",
+      "phone": "",
+      "info": {
+        "id": "Kawasan hutan kota dan enam danau resapan di Kampus UI (±90 ha) yang terbuka gratis untuk jogging, bersepeda, dan rekreasi alam warga.",
+        "en": "Expansive urban forest and retention lakes inside UI Campus open free to the public for jogging, cycling, and nature walks."
+      },
+      "lines": [
+        "Gratis",
+        "Jalur Sepeda & Jogging",
+        "Dekat Stasiun UI"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.36732,
+      "mapsLng": 106.82924,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "taman-situpengasinan",
+      "type": "taman",
+      "name": "Situ Pengasinan",
+      "district": "Sawangan",
+      "lat": -6.42255,
+      "lng": 106.74821,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Setu Pengasinan Indah No. 27, Pengasinan, Kec. Sawangan, Kota Depok 16518",
+      "openHours": "Setiap hari 07:00 – 18:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "Situ alami dan ruang terbuka publik di wilayah Sawangan (Depok Barat) dengan area tepi air untuk olahraga pagi dan rekreasi keluarga.",
+        "en": "Natural lake and open green space in Sawangan (West Depok) for morning exercise and lakeside recreation."
+      },
+      "lines": [
+        "Situ / Wisata Air",
+        "RTH Depok Barat"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.42255,
+      "mapsLng": 106.74821,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-ui",
+      "type": "rs",
+      "name": "RS Universitas Indonesia (RSUI)",
+      "district": "Beji",
+      "lat": -6.37242,
+      "lng": 106.82928,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Komplek Kampus UI, Jl. Prof. Dr. Bahder Djohan, Pondok Cina, Kec. Beji, Kota Depok 16424",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 50829292 / IGD 50829288",
+      "info": {
+        "id": "Rumah sakit pendidikan & rujukan Kelas B milik Universitas Indonesia (BLU) di Pondok Cina, Beji. Melayani IGD 24 jam, poliklinik spesialis & subspesialis, serta peserta BPJS Kesehatan.",
+        "en": "Class-B university teaching & referral hospital at UI Campus, Pondok Cina, Beji offering 24h ER, specialist clinics, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas B",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Poliklinik Spesialis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.37238,
+      "mapsLng": 106.82851,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-rsud-depok",
+      "type": "rs",
+      "name": "RSUD Khidmat Sehat Afiat (RSUD KiSA)",
+      "district": "Sawangan",
+      "lat": -6.40403,
+      "lng": 106.75824,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Muchtar No. 99, Sawangan Lama, Kec. Sawangan, Kota Depok 16511",
+      "openHours": "IGD 24 Jam",
+      "phone": "(0251) 8602514 / 8602519",
+      "info": {
+        "id": "Rumah Sakit Umum Daerah (Kelas C) milik Pemkot Depok untuk wilayah Depok Barat, dilengkapi layanan IGD 24 jam, rawat inap, poliklinik spesialis, dan BPJS Kesehatan.",
+        "en": "Depok City Class-C public regional hospital serving West Depok with 24h ER, inpatient care, specialist clinics, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RSUD Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "RSUD Depok Barat"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.40545,
+      "mapsLng": 106.75854,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-rsud-asa",
+      "type": "rs",
+      "name": "RSUD Anugerah Sehat Afiat (RSUD ASA)",
+      "district": "Tapos",
+      "lat": -6.44635,
+      "lng": 106.86952,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Tapos No. 1, Cimpaeun, Kec. Tapos, Kota Depok 16459",
+      "openHours": "IGD 24 Jam",
+      "phone": "0822-6182-3883",
+      "info": {
+        "id": "Rumah Sakit Umum Daerah (Kelas C) milik Pemkot Depok untuk wilayah Depok Timur di Cimpaeun, Tapos. Melayani IGD 24 jam, poliklinik spesialis, dan peserta BPJS Kesehatan.",
+        "en": "Depok City Class-C public regional hospital serving East Depok in Cimpaeun, Tapos with 24h ER, specialist clinics, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RSUD Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "RSUD Depok Timur"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.44568,
+      "mapsLng": 106.86946,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-mitra-keluarga",
+      "type": "rs",
+      "name": "RS Mitra Keluarga Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.39449,
+      "lng": 106.82437,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya No. 15, Depok, Kec. Pancoran Mas, Kota Depok 16424",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 77210700 / 1500-911",
+      "info": {
+        "id": "Rumah sakit umum swasta Kelas B di koridor utama Jl. Margonda Raya dekat Terminal Depok & Stasiun Depok Baru. Menyediakan IGD 24 jam, layanan spesialis lengkap, dan menerima BPJS Kesehatan.",
+        "en": "Class-B private general hospital on Jl. Margonda Raya near Terminal Depok & Depok Baru station with 24h ER, specialists, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas B",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Poliklinik Spesialis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.39385,
+      "mapsLng": 106.82371,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-hermina-depok",
+      "type": "rs",
+      "name": "RS Hermina Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.39908,
+      "lng": 106.82557,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Siliwangi No. 50, Depok, Kec. Pancoran Mas, Kota Depok 16436",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 77202525",
+      "info": {
+        "id": "Rumah sakit umum Kelas B dengan unggulan layanan Ibu & Anak serta Emergency Center 24 jam di koridor Jl. Siliwangi (dilalui halte BISKITA K1 RS Hermina). Menerima BPJS Kesehatan.",
+        "en": "Class-B general and maternal/child hospital with 24h Emergency Center on Jl. Siliwangi (served by BISKITA K1 RS Hermina stop). Accepts BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas B",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Ibu & Anak"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.40004,
+      "mapsLng": 106.82541,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-bunda-margonda",
+      "type": "rs",
+      "name": "RSU Bunda Margonda",
+      "district": "Beji",
+      "lat": -6.36534,
+      "lng": 106.83476,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Margonda Raya No. 28, Pondok Cina, Kec. Beji, Kota Depok 16424",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 78890551 / 1500-799",
+      "info": {
+        "id": "Rumah sakit umum Kelas C jaringan BMHS di koridor Margonda, Pondok Cina dengan layanan IGD 24 jam, bedah, jantung, dan pusat kesehatan ibu-anak.",
+        "en": "Class-C BMHS network general hospital on Jl. Margonda Raya, Pondok Cina with 24h ER, specialist clinics, and maternal/child care."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "Poliklinik Spesialis",
+        "Ibu & Anak"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.36547,
+      "mapsLng": 106.83402,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-sentra-medika",
+      "type": "rs",
+      "name": "RS Sentra Medika Cisalak",
+      "district": "Sukmajaya",
+      "lat": -6.39095,
+      "lng": 106.86538,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Bogor KM 33, Cisalak, Kec. Sukmajaya, Kota Depok 16416",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 8743790",
+      "info": {
+        "id": "Rumah sakit umum Kelas B rujukan di koridor Jl. Raya Bogor KM 33 (dilalui halte BISKITA K1 RS Sentra Medika), lengkap dengan Pusat Jantung, Trauma Center, IGD 24 jam, dan BPJS Kesehatan.",
+        "en": "Class-B referral hospital on Jl. Raya Bogor KM 33 (served by BISKITA K1) featuring Cardiac & Trauma Centres, 24h ER, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas B",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Pusat Jantung & Trauma"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.39141,
+      "mapsLng": 106.86583,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-bhayangkara-brimob",
+      "type": "rs",
+      "name": "RS Bhayangkara Brimob",
+      "district": "Cimanggis",
+      "lat": -6.35483,
+      "lng": 106.8494,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Komjen Pol. M. Jasin (Kelapa Dua), Pasir Gunung Selatan, Kec. Cimanggis, Kota Depok 16451",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 87704691 / 0811-1082-334",
+      "info": {
+        "id": "Rumah sakit milik Polri di kawasan Kelapa Dua, Cimanggis yang terbuka untuk umum & peserta BPJS Kesehatan dengan IGD 24 jam.",
+        "en": "National Police hospital in Kelapa Dua, Cimanggis open to the general public and BPJS Kesehatan members with 24h ER."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.35536,
+      "mapsLng": 106.84956,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-puri-cinere",
+      "type": "rs",
+      "name": "RS Puri Cinere",
+      "district": "Cinere",
+      "lat": -6.32165,
+      "lng": 106.78284,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Maribaya No. 1, Pangkalan Jati, Kec. Cinere, Kota Depok 16514",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 7545488",
+      "info": {
+        "id": "Rumah sakit umum Kelas B utama di wilayah Cinere (Depok utara-barat) dengan layanan IGD 24 jam, ICU, dan poliklinik spesialis lengkap.",
+        "en": "Major Class-B general hospital in Cinere (north-west Depok) with 24h ER, ICU, and comprehensive specialist clinics."
+      },
+      "lines": [
+        "RS Kelas B",
+        "IGD 24 Jam",
+        "Poliklinik Spesialis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.32141,
+      "mapsLng": 106.78283,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-jantung-diagram",
+      "type": "rs",
+      "name": "RS Jantung Diagram (Siloam Cinere)",
+      "district": "Cinere",
+      "lat": -6.32173,
+      "lng": 106.78328,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Cinere Raya No. 19, Pangkalan Jati, Kec. Cinere, Kota Depok 16514",
+      "openHours": "IGD Jantung 24 Jam",
+      "phone": "(021) 50900100 / 1500-911",
+      "info": {
+        "id": "Rumah sakit khusus jantung & pembuluh darah (Siloam Heart Hospital Cinere) dengan IGD & dokter jantung siaga 24 jam (Primary PCI) serta layanan BPJS Kesehatan.",
+        "en": "Dedicated cardiovascular hospital (Siloam Heart Hospital Cinere) with 24h cardiac ER (Primary PCI) and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Khusus Jantung",
+        "IGD Jantung 24 Jam",
+        "BPJS Kesehatan"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.32173,
+      "mapsLng": 106.78368,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-brawijaya-bojongsari",
+      "type": "rs",
+      "name": "RS Brawijaya Depok (Bojongsari)",
+      "district": "Bojongsari",
+      "lat": -6.39308,
+      "lng": 106.74312,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Ciputat–Parung, Bojongsari Baru, Kec. Bojongsari, Kota Depok 16516",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 29836640 / 150-160",
+      "info": {
+        "id": "Brawijaya Hospital Depok di koridor Jl. Raya Ciputat–Parung, Bojongsari — melayani IGD 24 jam, poliklinik spesialis, serta pusat ibu & anak di Depok Barat.",
+        "en": "Brawijaya Hospital Depok on Jl. Raya Ciputat–Parung, Bojongsari offering 24h ER, specialist clinics, and maternal/child care in West Depok."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "Ibu & Anak",
+        "Poliklinik Spesialis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.39318,
+      "mapsLng": 106.74359,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-permata-depok",
+      "type": "rs",
+      "name": "RS Permata Depok",
+      "district": "Sawangan",
+      "lat": -6.40166,
+      "lng": 106.77027,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Muchtar No. 22, Sawangan Baru, Kec. Sawangan, Kota Depok 16511",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 29669000",
+      "info": {
+        "id": "Rumah sakit umum Kelas C di Jl. Raya Muchtar No. 22, Sawangan Baru dengan IGD 24 jam, poliklinik spesialis, dan layanan BPJS Kesehatan.",
+        "en": "Class-C general hospital on Jl. Raya Muchtar No. 22, Sawangan Baru offering 24h ER, specialist clinics, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Poliklinik Spesialis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.40211,
+      "mapsLng": 106.77119,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-tugu-ibu",
+      "type": "rs",
+      "name": "RS Tugu Ibu",
+      "district": "Cimanggis",
+      "lat": -6.35649,
+      "lng": 106.86049,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Jakarta–Bogor KM 29, Mekarsari, Kec. Cimanggis, Kota Depok 16951",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 8710870",
+      "info": {
+        "id": "Rumah sakit umum Kelas C di Jl. Raya Bogor KM 29 dekat Citimall Cimanggis dengan IGD 24 jam dan kerja sama BPJS Kesehatan.",
+        "en": "Class-C general hospital on Jl. Raya Bogor KM 29 near Citimall Cimanggis with 24h ER and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.35637,
+      "mapsLng": 106.85954,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-hasanah-graha",
+      "type": "rs",
+      "name": "RSU Hasanah Graha Afiah (HGA)",
+      "district": "Sukmajaya",
+      "lat": -6.40833,
+      "lng": 106.8407,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raden Saleh No. 42, Sukmajaya, Kec. Sukmajaya, Kota Depok 16412",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 77826267 / 0811-9127-676",
+      "info": {
+        "id": "Rumah sakit umum Kelas C di Jl. Raden Saleh dekat Studio Alam TVRI, melayani IGD 24 jam, rawat inap, poliklinik spesialis, dan BPJS Kesehatan.",
+        "en": "Class-C general hospital on Jl. Raden Saleh, Sukmajaya offering 24h ER, inpatient care, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.40839,
+      "mapsLng": 106.84036,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-bhakti-yudha",
+      "type": "rs",
+      "name": "RSU Bhakti Yudha",
+      "district": "Pancoran Mas",
+      "lat": -6.39805,
+      "lng": 106.80606,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Sawangan No. 2A, Pancoran Mas, Kec. Pancoran Mas, Kota Depok 16436",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 7520082 / 0811-8240-082",
+      "info": {
+        "id": "Rumah sakit umum Kelas C di koridor Jl. Raya Sawangan, Pancoran Mas yang melayani IGD 24 jam dan BPJS Kesehatan.",
+        "en": "Class-C general hospital on Jl. Raya Sawangan, Pancoran Mas with 24h ER and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.39723,
+      "mapsLng": 106.80623,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-primaya-depok",
+      "type": "rs",
+      "name": "Primaya Hospital Depok",
+      "district": "Cilodong",
+      "lat": -6.40769,
+      "lng": 106.85101,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. H. Dimun Raya, Sukamaju, Kec. Cilodong, Kota Depok 16415",
+      "openHours": "IGD 24 Jam",
+      "phone": "1500-007 / IGD (021) 77848008",
+      "info": {
+        "id": "Rumah sakit modern jaringan Primaya di kawasan Sukamaju, Cilodong / Grand Depok City dengan IGD 24 jam, pusat layanan jantung & ibu-anak, serta BPJS Kesehatan.",
+        "en": "Modern Primaya network hospital in Sukamaju, Cilodong / Grand Depok City offering 24h ER, specialist clinics, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Poliklinik Spesialis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.40792,
+      "mapsLng": 106.85131,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-meilia-cibubur",
+      "type": "rs",
+      "name": "RS Meilia Cibubur",
+      "district": "Cimanggis",
+      "lat": -6.37668,
+      "lng": 106.90185,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Alternatif Transyogi Cibubur KM 1, Harjamukti, Kec. Cimanggis, Kota Depok 16454",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 8444444",
+      "info": {
+        "id": "Rumah sakit umum Kelas B di Jl. Alternatif Cibubur dekat Stasiun LRT Harjamukti dan TSM Cibubur, melayani IGD 24 jam dan poliklinik spesialis lengkap.",
+        "en": "Class-B general hospital on Jl. Alternatif Cibubur near LRT Harjamukti & TSM Cibubur with 24h ER and specialist clinics."
+      },
+      "lines": [
+        "RS Kelas B",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Poliklinik Spesialis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.37607,
+      "mapsLng": 106.90191,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-simpangan-depok",
+      "type": "rs",
+      "name": "RS Simpangan Depok",
+      "district": "Cilodong",
+      "lat": -6.40878,
+      "lng": 106.86169,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Bogor KM 36, Sukamaju, Kec. Cilodong, Kota Depok 16415",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 8741549 / 8747620",
+      "info": {
+        "id": "Rumah sakit umum di Jl. Raya Bogor KM 36 (dilalui halte BISKITA K1 RS Simpangan) yang melayani IGD 24 jam dan BPJS Kesehatan.",
+        "en": "General hospital on Jl. Raya Bogor KM 36 (served by BISKITA K1 RS Simpangan stop) offering 24h ER and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Koridor BISKITA K1"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": true,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.40874,
+      "mapsLng": 106.86191,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-grha-permata-ibu",
+      "type": "rs",
+      "name": "RS Grha Permata Ibu (GPI)",
+      "district": "Beji",
+      "lat": -6.37078,
+      "lng": 106.8141,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. K.H.M. Usman No. 168, Kukusan, Kec. Beji, Kota Depok 16425",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 7778899",
+      "info": {
+        "id": "Rumah sakit umum Kelas C di Kukusan, Beji (dekat pintu Tol Kukusan & Kampus UI) dengan layanan IGD 24 jam, poliklinik spesialis, dan BPJS Kesehatan.",
+        "en": "Class-C general hospital in Kukusan, Beji near Kukusan toll gate & UI Campus with 24h ER, specialist clinics, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Poliklinik Spesialis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.37093,
+      "mapsLng": 106.81321,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "rs-citra-medika",
+      "type": "rs",
+      "name": "RS Citra Medika Depok",
+      "district": "Cilodong",
+      "lat": -6.42725,
+      "lng": 106.82324,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Kalimulya No. 68, Kalimulya, Kec. Cilodong, Kota Depok 16413",
+      "openHours": "IGD 24 Jam",
+      "phone": "(021) 29671000 / 29675000",
+      "info": {
+        "id": "Rumah sakit umum di koridor Kalimulya, Cilodong dekat Grand Depok City dengan layanan IGD 24 jam, ibu & anak, serta BPJS Kesehatan.",
+        "en": "General hospital on Jl. Raya Kalimulya, Cilodong near Grand Depok City with 24h ER, maternal/child care, and BPJS Kesehatan."
+      },
+      "lines": [
+        "RS Kelas C",
+        "IGD 24 Jam",
+        "BPJS Kesehatan",
+        "Poliklinik Spesialis"
+      ],
+      "a11y": {
+        "lift": true,
+        "wheelchair": true,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.42732,
+      "mapsLng": 106.82284,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-sman1",
+      "type": "sekolah",
+      "name": "SMA Negeri 1 Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.39538,
+      "lng": 106.8144,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Nusantara Raya No. 317, Depok Jaya, Kec. Pancoran Mas, Kota Depok 16432",
+      "openHours": "Senin – Jumat 07:00 – 15:30 WIB",
+      "phone": "(021) 7520137",
+      "info": {
+        "id": "SMA Negeri rujukan tertua di Kota Depok (Akreditasi A), berlokasi di Jl. Nusantara Raya, Depok Jaya.",
+        "en": "Depok's oldest public senior high school (Accreditation A) on Jl. Nusantara Raya, Depok Jaya."
+      },
+      "lines": [
+        "SMA Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": true,
+        "parking": true
+      },
+      "mapsLat": -6.39535,
+      "mapsLng": 106.81428,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-sman2",
+      "type": "sekolah",
+      "name": "SMA Negeri 2 Depok",
+      "district": "Sukmajaya",
+      "lat": -6.39411,
+      "lng": 106.84943,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Gede Raya No. 177, Abadijaya, Kec. Sukmajaya, Kota Depok 16417",
+      "openHours": "Senin – Jumat 07:00 – 15:30 WIB",
+      "phone": "(021) 7708359",
+      "info": {
+        "id": "SMA Negeri (Akreditasi A) di kawasan Abadijaya / Depok II Timur, Sukmajaya.",
+        "en": "Public senior high school (Accreditation A) in Abadijaya / Depok II Timur, Sukmajaya."
+      },
+      "lines": [
+        "SMA Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.39411,
+      "mapsLng": 106.84943,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-sman3",
+      "type": "sekolah",
+      "name": "SMA Negeri 3 Depok",
+      "district": "Sukmajaya",
+      "lat": -6.40803,
+      "lng": 106.84128,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raden Saleh No. 45, Sukmajaya, Kec. Sukmajaya, Kota Depok 16412",
+      "openHours": "Senin – Jumat 07:00 – 15:30 WIB",
+      "phone": "(021) 7700310",
+      "info": {
+        "id": "SMA Negeri (Akreditasi A) di Jl. Raden Saleh No. 45, Sukmajaya, bersebelahan dengan RS HGA.",
+        "en": "Public senior high school (Accreditation A) at Jl. Raden Saleh No. 45, Sukmajaya."
+      },
+      "lines": [
+        "SMA Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.40781,
+      "mapsLng": 106.8404,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-sman4",
+      "type": "sekolah",
+      "name": "SMA Negeri 4 Depok",
+      "district": "Tapos",
+      "lat": -6.39446,
+      "lng": 106.8824,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Jeruk Raya No. 1, Komplek Sukatani Permai, Sukatani, Kec. Tapos, Kota Depok 16454",
+      "openHours": "Senin – Jumat 07:00 – 15:30 WIB",
+      "phone": "(021) 8743464",
+      "info": {
+        "id": "SMA Negeri (Akreditasi A) di Komplek Sukatani Permai, Kecamatan Tapos.",
+        "en": "Public senior high school (Accreditation A) in Komplek Sukatani Permai, Tapos."
+      },
+      "lines": [
+        "SMA Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.39446,
+      "mapsLng": 106.8824,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-sman5",
+      "type": "sekolah",
+      "name": "SMA Negeri 5 Depok",
+      "district": "Sawangan",
+      "lat": -6.4093,
+      "lng": 106.7597,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Perumahan Bukit Rivaria Sektor IV, Bedahan, Kec. Sawangan, Kota Depok 16519",
+      "openHours": "Senin – Jumat 07:00 – 15:30 WIB",
+      "phone": "(0251) 8600092",
+      "info": {
+        "id": "SMA Negeri unggulan wilayah Depok Barat (Akreditasi A) di Bukit Rivaria, Bedahan, Sawangan.",
+        "en": "Leading public senior high school in West Depok (Accreditation A) at Bukit Rivaria, Bedahan, Sawangan."
+      },
+      "lines": [
+        "SMA Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.4093,
+      "mapsLng": 106.7597,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-sman6",
+      "type": "sekolah",
+      "name": "SMA Negeri 6 Depok",
+      "district": "Limo",
+      "lat": -6.37019,
+      "lng": 106.77315,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Limo Raya No. 30, Meruyung, Kec. Limo, Kota Depok 16515",
+      "openHours": "Senin – Jumat 07:00 – 15:30 WIB",
+      "phone": "(021) 7545041",
+      "info": {
+        "id": "SMA Negeri (Akreditasi A) di Jl. Limo Raya No. 30, Meruyung, melayani wilayah Limo & Cinere.",
+        "en": "Public senior high school (Accreditation A) on Jl. Limo Raya No. 30, Meruyung, serving Limo & Cinere."
+      },
+      "lines": [
+        "SMA Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.37057,
+      "mapsLng": 106.77357,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-sman7",
+      "type": "sekolah",
+      "name": "SMA Negeri 7 Depok",
+      "district": "Tapos",
+      "lat": -6.39708,
+      "lng": 106.9103,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Perumahan The Address, Leuwinanggung, Kec. Tapos, Kota Depok 16456",
+      "openHours": "Senin – Jumat 07:00 – 15:30 WIB",
+      "phone": "(021) 70080777",
+      "info": {
+        "id": "SMA Negeri (Akreditasi A) di kawasan Leuwinanggung, Tapos (Depok Timur).",
+        "en": "Public senior high school (Accreditation A) in Leuwinanggung, Tapos (East Depok)."
+      },
+      "lines": [
+        "SMA Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.39708,
+      "mapsLng": 106.9103,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-sman11",
+      "type": "sekolah",
+      "name": "SMA Negeri 11 Depok",
+      "district": "Sukmajaya",
+      "lat": -6.42203,
+      "lng": 106.83671,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Kemang II No. 11A, RT 04/RW 09, Sukmajaya, Kec. Sukmajaya, Kota Depok 16412",
+      "openHours": "Senin – Jumat 07:00 – 15:30 WIB",
+      "phone": "(021) 77200224",
+      "info": {
+        "id": "SMA Negeri di Jl. Kemang II No. 11A, Kelurahan Sukmajaya (berbatasan langsung dengan wilayah Cilodong). NPSN 69857937.",
+        "en": "Public senior high school at Jl. Kemang II No. 11A, Sukmajaya (bordering Cilodong). NPSN 69857937."
+      },
+      "lines": [
+        "SMA Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.42209,
+      "mapsLng": 106.83666,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smkn2",
+      "type": "sekolah",
+      "name": "SMK Negeri 2 Depok",
+      "district": "Sawangan",
+      "lat": -6.40171,
+      "lng": 106.75889,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Abdul Wahab, Pintu 2 Telaga Golf, Sawangan Lama, Kec. Sawangan, Kota Depok 16511",
+      "openHours": "Senin – Jumat 07:00 – 16:00 WIB",
+      "phone": "(0251) 8601593",
+      "info": {
+        "id": "SMK Negeri di kawasan Sawangan Lama (dekat RSUD KiSA) dengan program keahlian teknik, kelistrikan, tata boga, dan teknologi informasi.",
+        "en": "Public vocational high school in Sawangan Lama near RSUD KiSA offering engineering, IT, and culinary programmes."
+      },
+      "lines": [
+        "SMK Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.40142,
+      "mapsLng": 106.76032,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn1",
+      "type": "sekolah",
+      "name": "SMP Negeri 1 Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.40207,
+      "lng": 106.82617,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Pemuda No. 53, Pancoran Mas, Kec. Pancoran Mas, Kota Depok 16431",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "(021) 7520193",
+      "info": {
+        "id": "UPTD SMP Negeri 1 Depok (Akreditasi A) di kawasan cagar budaya Jl. Pemuda No. 53, Pancoran Mas.",
+        "en": "Public junior high school (Accreditation A) on historic Jl. Pemuda No. 53, Pancoran Mas."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": true,
+        "parking": false
+      },
+      "mapsLat": -6.40194,
+      "mapsLng": 106.82615,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn2",
+      "type": "sekolah",
+      "name": "SMP Negeri 2 Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.39216,
+      "lng": 106.80966,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Bangau Raya, Perumnas Depok I, Depok Jaya, Kec. Pancoran Mas, Kota Depok 16432",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "(021) 7521545",
+      "info": {
+        "id": "UPTD SMP Negeri 2 Depok (Akreditasi A) di Jl. Bangau Raya, Perumnas Depok I, Depok Jaya.",
+        "en": "Public junior high school (Accreditation A) on Jl. Bangau Raya, Depok Jaya, Pancoran Mas."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.39216,
+      "mapsLng": 106.80966,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn3",
+      "type": "sekolah",
+      "name": "SMP Negeri 3 Depok",
+      "district": "Sukmajaya",
+      "lat": -6.38601,
+      "lng": 106.84772,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Barito Raya No. 3, Abadijaya, Kec. Sukmajaya, Kota Depok 16418",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "(021) 7710001",
+      "info": {
+        "id": "UPTD SMP Negeri 3 Depok (Akreditasi A) di Jl. Barito Raya No. 3, Depok II Timur, Sukmajaya.",
+        "en": "Public junior high school (Accreditation A) at Jl. Barito Raya No. 3, Abadijaya, Sukmajaya."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.38651,
+      "mapsLng": 106.8475,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn4",
+      "type": "sekolah",
+      "name": "SMP Negeri 4 Depok",
+      "district": "Sukmajaya",
+      "lat": -6.39674,
+      "lng": 106.83923,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Merdeka Raya, Depok II Tengah, Mekar Jaya, Kec. Sukmajaya, Kota Depok 16411",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "(021) 7700513",
+      "info": {
+        "id": "UPTD SMP Negeri 4 Depok (Akreditasi A) di Jl. Merdeka Raya, Mekar Jaya, Sukmajaya (dekat Taman Merdeka).",
+        "en": "Public junior high school (Accreditation A) on Jl. Merdeka Raya, Mekar Jaya, Sukmajaya."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.39691,
+      "mapsLng": 106.83948,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn5",
+      "type": "sekolah",
+      "name": "SMP Negeri 5 Depok",
+      "district": "Beji",
+      "lat": -6.37893,
+      "lng": 106.82229,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Mandar No. 30, Beji Timur, Kec. Beji, Kota Depok 16422",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "UPTD SMP Negeri 5 Depok (Akreditasi A) di Jl. Mandar No. 30, Beji Timur, Kecamatan Beji.",
+        "en": "Public junior high school (Accreditation A) at Jl. Mandar No. 30, Beji Timur, Beji."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.37893,
+      "mapsLng": 106.82229,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn8",
+      "type": "sekolah",
+      "name": "SMP Negeri 8 Depok",
+      "district": "Cimanggis",
+      "lat": -6.36233,
+      "lng": 106.84966,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Tugu Raya No. 42, Tugu, Kec. Cimanggis, Kota Depok 16451",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "(021) 8718695",
+      "info": {
+        "id": "UPTD SMP Negeri 8 Depok (Akreditasi A) di Jl. Tugu Raya No. 42, Kelurahan Tugu, Cimanggis.",
+        "en": "Public junior high school (Accreditation A) at Jl. Tugu Raya No. 42, Tugu, Cimanggis."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.36285,
+      "mapsLng": 106.84932,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn10",
+      "type": "sekolah",
+      "name": "SMP Negeri 10 Depok",
+      "district": "Sawangan",
+      "lat": -6.41945,
+      "lng": 106.76081,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Bedahan RT 01/RW 09, Bedahan, Kec. Sawangan, Kota Depok 16519",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "(021) 22970420",
+      "info": {
+        "id": "UPTD SMP Negeri 10 Depok (NPSN 20229081) di Kelurahan Bedahan, Kecamatan Sawangan.",
+        "en": "Public junior high school (NPSN 20229081) in Bedahan, Sawangan."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.41945,
+      "mapsLng": 106.76081,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn11",
+      "type": "sekolah",
+      "name": "SMP Negeri 11 Depok",
+      "district": "Tapos",
+      "lat": -6.39543,
+      "lng": 106.88276,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Komplek Sukatani Permai, Jl. Murbai, Sukatani, Kec. Tapos, Kota Depok 16454",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "(021) 8740148",
+      "info": {
+        "id": "UPTD SMP Negeri 11 Depok di Komplek Sukatani Permai, Jl. Murbai, Tapos.",
+        "en": "Public junior high school at Komplek Sukatani Permai, Jl. Murbai, Tapos."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.39543,
+      "mapsLng": 106.88276,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn14",
+      "type": "sekolah",
+      "name": "SMP Negeri 14 Depok",
+      "district": "Bojongsari",
+      "lat": -6.43776,
+      "lng": 106.75247,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Kemang Dalam No. 20, Komp. Arco, Duren Seribu, Kec. Bojongsari, Kota Depok 16518",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "UPTD SMP Negeri 14 Depok di Jl. Kemang Dalam No. 20, Komp. Arco, Duren Seribu, Bojongsari.",
+        "en": "Public junior high school at Jl. Kemang Dalam No. 20, Komp. Arco, Duren Seribu, Bojongsari."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.43776,
+      "mapsLng": 106.75247,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn16",
+      "type": "sekolah",
+      "name": "SMP Negeri 16 Depok",
+      "district": "Tapos",
+      "lat": -6.44197,
+      "lng": 106.87342,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Pintu Air Tiga No. 30 / Jl. Tapos No. 44B, Cimpaeun, Kec. Tapos, Kota Depok 16459",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "",
+      "info": {
+        "id": "UPTD SMP Negeri 16 Depok di Kelurahan Cimpaeun, Kecamatan Tapos (dekat RSUD ASA).",
+        "en": "Public junior high school in Cimpaeun, Tapos (near RSUD ASA)."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.4434,
+      "mapsLng": 106.87375,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-smpn19",
+      "type": "sekolah",
+      "name": "SMP Negeri 19 Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.38895,
+      "lng": 106.81036,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Leli Raya No. 4, Depok Jaya, Kec. Pancoran Mas, Kota Depok 16432",
+      "openHours": "Senin – Jumat 07:00 – 15:00 WIB",
+      "phone": "(021) 22969639 / 77205520",
+      "info": {
+        "id": "UPTD SMP Negeri 19 Depok di Jl. Leli Raya No. 4, Depok Jaya, Pancoran Mas.",
+        "en": "Public junior high school at Jl. Leli Raya No. 4, Depok Jaya, Pancoran Mas."
+      },
+      "lines": [
+        "SMP Negeri",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": false
+      },
+      "mapsLat": -6.38895,
+      "mapsLng": 106.81036,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    },
+    {
+      "id": "sek-nururrahman",
+      "type": "sekolah",
+      "name": "SMP–SMA IT Nururrahman Depok",
+      "district": "Pancoran Mas",
+      "lat": -6.39643,
+      "lng": 106.80359,
+      "coordSource": "field_audit",
+      "a11yVerified": true,
+      "address": "Jl. Raya Sawangan KM 2 No. 11, Pancoran Mas, Kec. Pancoran Mas, Kota Depok 16436",
+      "openHours": "Senin – Jumat 07:00 – 16:00 WIB",
+      "phone": "(021) 77206162",
+      "info": {
+        "id": "Sekolah Islam Terpadu jenjang SMP & SMA (Akreditasi A) di Jl. Raya Sawangan KM 2 No. 11, Pancoran Mas.",
+        "en": "Integrated Islamic Junior & Senior High School (Accreditation A) on Jl. Raya Sawangan KM 2 No. 11, Pancoran Mas."
+      },
+      "lines": [
+        "SMP & SMA IT",
+        "Akreditasi A"
+      ],
+      "a11y": {
+        "lift": false,
+        "wheelchair": false,
+        "transit": false,
+        "parking": true
+      },
+      "mapsLat": -6.39596,
+      "mapsLng": 106.80376,
+      "auditedAt": "2026-12",
+      "auditSource": "Audit Lapangan SafeGrid & Verifikasi Peta"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route-krl-bogor",
+      "type": "krl",
+      "indicative": false,
+      "name": "KRL Jakarta Kota–Bogor (segmen Depok)",
+      "path": [
+        [
+          -6.3485,
+          106.8335
+        ],
+        [
+          -6.36043,
+          106.83178
+        ],
+        [
+          -6.36906,
+          106.83208
+        ],
+        [
+          -6.3795,
+          106.8285
+        ],
+        [
+          -6.39113,
+          106.82164
+        ],
+        [
+          -6.40483,
+          106.81708
+        ],
+        [
+          -6.425,
+          106.809
+        ],
+        [
+          -6.44882,
+          106.80236
+        ],
+        [
+          -6.4625,
+          106.797
+        ]
+      ]
+    },
+    {
+      "id": "route-krl-nambo",
+      "type": "krl",
+      "indicative": false,
+      "name": "KRL Jakarta Kota–Nambo (cabang Citayam – Pondok Rajeg)",
+      "path": [
+        [
+          -6.44882,
+          106.80236
+        ],
+        [
+          -6.4535,
+          106.8095
+        ],
+        [
+          -6.46078,
+          106.8243
+        ],
+        [
+          -6.468,
+          106.8335
+        ]
+      ]
+    },
+    {
+      "id": "route-biskita-k1",
+      "type": "brt",
+      "indicative": false,
+      "name": "BISKITA Trans Depok Koridor 1: Terminal Depok – LRT Harjamukti",
+      "path": [
+        [
+          -6.39165,
+          106.82423
+        ],
+        [
+          -6.39485,
+          106.82266
+        ],
+        [
+          -6.39996,
+          106.82522
+        ],
+        [
+          -6.40184,
+          106.83207
+        ],
+        [
+          -6.40384,
+          106.83351
+        ],
+        [
+          -6.40414,
+          106.84067
+        ],
+        [
+          -6.40525,
+          106.85048
+        ],
+        [
+          -6.41008,
+          106.86083
+        ],
+        [
+          -6.4084,
+          106.86207
+        ],
+        [
+          -6.39069,
+          106.86618
+        ],
+        [
+          -6.38609,
+          106.8675
+        ],
+        [
+          -6.3832,
+          106.86704
+        ],
+        [
+          -6.38089,
+          106.86761
+        ],
+        [
+          -6.37361,
+          106.89562
+        ]
+      ]
+    }
+  ]
+}

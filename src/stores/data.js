@@ -1,0 +1,508 @@
+import { reactive, computed, watch } from 'vue'
+import { api } from '@/lib/api'
+import { ui, toast } from './ui'
+import { useAuth } from './auth'
+import { t } from '@/lib/i18n'
+import { regionOf } from '@/config/districts'
+import { FACILITY_TYPE_MAP } from '@/config/categories'
+import { toMillis } from '@/utils/time'
+import facilitiesData from '@/data/depokFacilities.json'
+
+/* ---------- Data dasar fasilitas (Layer 2) — digabung reaktif dengan Firestore/demo ---------- */
+export const BASE_FACILITIES = facilitiesData.facilities.map((f) => ({
+  ...f,
+  group: FACILITY_TYPE_MAP[f.type]?.group || 'transport',
+  region: regionOf(f.district),
+  active: true,
+  deleted: false,
+  source: 'builtin',
+}))
+const BASE_FACILITY_IDS = new Set(BASE_FACILITIES.map((f) => f.id))
+
+export const facilities = reactive(BASE_FACILITIES.map((f) => ({ ...f })))
+export const routes = facilitiesData.routes
+export const facilitiesMeta = facilitiesData.meta
+
+/* ---------- Data dinamis (Layer 1, Event, Fasilitas, Teks Berjalan, Log Admin) ---------- */
+export const store = reactive({
+  reports: [],
+  pulse: {},
+  customFacilities: [],
+  events: [],
+  ticker: { enabled: false, speed: 'normal', items: [] },
+  adminLogs: [],
+  loading: true,
+  loadingMore: false,
+  hasMore: false,
+  error: null,
+  pulseError: null,
+  lastSyncedAt: null,
+  facilitiesSyncedAt: null,
+  serverCounts: null,
+  myReportIds: [],
+  confirmedIds: [],
+  resolvedIds: [],
+  myEventRsvpIds: [],
+})
+
+function mergeFacilityRecord(prev, custom) {
+  const lat = Number.isFinite(Number(custom.lat)) ? Number(custom.lat) : prev?.lat
+  const lng = Number.isFinite(Number(custom.lng)) ? Number(custom.lng) : prev?.lng
+  const hasCustomMaps = Number.isFinite(Number(custom.mapsLat)) && Number.isFinite(Number(custom.mapsLng))
+  const coordsChanged = prev && (lat !== prev.lat || lng !== prev.lng)
+  const mapsLat = hasCustomMaps ? Number(custom.mapsLat) : coordsChanged ? lat : (prev?.mapsLat ?? lat)
+  const mapsLng = hasCustomMaps ? Number(custom.mapsLng) : coordsChanged ? lng : (prev?.mapsLng ?? lng)
+
+  return {
+    ...(prev || {}),
+    ...custom,
+    lat,
+    lng,
+    mapsLat,
+    mapsLng,
+    info: custom.info && (custom.info.id || custom.info.en) ? custom.info : prev?.info || { id: '', en: '' },
+    a11y: { ...(prev?.a11y || {}), ...(custom.a11y || {}) },
+    group: FACILITY_TYPE_MAP[custom.type]?.group || prev?.group || 'transport',
+    region: regionOf(custom.district || prev?.district),
+    source: prev ? 'overridden' : 'custom',
+  }
+}
+
+function rebuildFacilities() {
+  const byId = new Map()
+  for (const b of BASE_FACILITIES) {
+    byId.set(b.id, { ...b })
+  }
+  for (const custom of store.customFacilities) {
+    const prev = byId.get(custom.id)
+    byId.set(custom.id, mergeFacilityRecord(prev, custom))
+  }
+  const activeList = [...byId.values()].filter((f) => !f.deleted && f.active !== false)
+  facilities.splice(0, facilities.length, ...activeList)
+}
+
+/** Seluruh daftar fasilitas (termasuk yang disembunyikan/diarsip) untuk Dashboard Admin */
+export const allFacilitiesForAdmin = computed(() => {
+  const byId = new Map()
+  for (const b of BASE_FACILITIES) {
+    byId.set(b.id, { ...b })
+  }
+  for (const custom of store.customFacilities) {
+    const prev = byId.get(custom.id)
+    byId.set(custom.id, {
+      ...mergeFacilityRecord(prev, custom),
+      isBuiltin: BASE_FACILITY_IDS.has(custom.id),
+    })
+  }
+  return [...byId.values()]
+})
+
+export function isBuiltinFacilityId(id) {
+  return BASE_FACILITY_IDS.has(id)
+}
+
+let liveItems = []
+let olderItems = []
+let headLastDoc = null
+let tailLastDoc = null
+let started = false
+let initialLoaded = false
+let unsubReports = null
+let unsubPulse = null
+let unsubMyReports = null
+let unsubFacilities = null
+let unsubEvents = null
+let unsubMyEventRsvps = null
+let unsubTicker = null
+let unsubAdminLogs = null
+let authWatcherBound = false
+const knownIds = new Set()
+
+function mergeReports() {
+  const byId = new Map()
+  for (const r of liveItems) byId.set(r.id, r)
+  for (const r of olderItems) {
+    if (!byId.has(r.id)) byId.set(r.id, r)
+  }
+  store.reports = sortByNewest([...byId.values()])
+}
+
+export async function refreshCounts() {
+  try {
+    if (typeof api.getReportCounts === 'function') {
+      store.serverCounts = await api.getReportCounts()
+    }
+  } catch (err) {
+    console.warn('[counts] gagal mengambil total server:', err)
+  }
+}
+
+export async function syncEventRsvpsForUser(uid) {
+  if (!uid || !store.events.length || typeof api.getEventRsvpStatus !== 'function') return
+  try {
+    const checks = await Promise.all(
+      store.events.map(async (ev) => ({
+        id: ev.id,
+        joined: await api.getEventRsvpStatus(ev.id, uid),
+      })),
+    )
+    store.myEventRsvpIds = checks.filter((c) => c.joined).map((c) => c.id)
+  } catch (err) {
+    console.warn('[eventRsvps]', err)
+  }
+}
+
+function bindAuthSubscriptions() {
+  if (authWatcherBound) return
+  authWatcherBound = true
+  const { state } = useAuth()
+  watch(
+    () => [state.user?.uid, state.isAdmin],
+    ([uid, isAdmin]) => {
+      if (unsubMyReports) {
+        unsubMyReports()
+        unsubMyReports = null
+      }
+      if (unsubMyEventRsvps) {
+        unsubMyEventRsvps()
+        unsubMyEventRsvps = null
+      }
+      if (unsubAdminLogs) {
+        unsubAdminLogs()
+        unsubAdminLogs = null
+      }
+
+      store.myReportIds = []
+      store.confirmedIds = []
+      store.resolvedIds = []
+      store.myEventRsvpIds = []
+      store.adminLogs = []
+
+      if (uid && typeof api.subscribeMyReportIds === 'function') {
+        unsubMyReports = api.subscribeMyReportIds(
+          uid,
+          (idSet) => {
+            store.myReportIds = [...idSet]
+          },
+          (err) => console.warn('[myReports]', err),
+        )
+      }
+      if (uid && typeof api.subscribeMyEventRsvps === 'function') {
+        unsubMyEventRsvps = api.subscribeMyEventRsvps(
+          uid,
+          (idSet) => {
+            store.myEventRsvpIds = [...idSet]
+          },
+          (err) => console.warn('[myEventRsvps]', err),
+        )
+        syncEventRsvpsForUser(uid)
+      }
+      if (uid && isAdmin && typeof api.subscribeAdminLogs === 'function') {
+        unsubAdminLogs = api.subscribeAdminLogs(
+          (logs) => {
+            store.adminLogs = logs
+          },
+          (err) => console.warn('[adminLogs]', err),
+        )
+      }
+    },
+    { immediate: true },
+  )
+}
+
+function attachListeners() {
+  if (unsubReports) unsubReports()
+  if (unsubPulse) unsubPulse()
+  if (unsubFacilities) unsubFacilities()
+  if (unsubEvents) unsubEvents()
+  if (unsubTicker) unsubTicker()
+
+  store.loading = true
+  unsubReports = api.subscribeReports(
+    (payload) => {
+      const list = Array.isArray(payload) ? payload : payload.items || []
+      const mySet = new Set(store.myReportIds)
+
+      if (initialLoaded) {
+        for (const r of list) {
+          if (!knownIds.has(r.id) && !mySet.has(r.id)) {
+            toast(t('toast.newReport', { title: r.title }), 'info', 5000)
+          }
+        }
+      }
+      knownIds.clear()
+      list.forEach((r) => knownIds.add(r.id))
+      initialLoaded = true
+
+      liveItems = list
+      headLastDoc = payload?.lastDoc || null
+      if (!olderItems.length) {
+        tailLastDoc = headLastDoc
+        store.hasMore = Boolean(payload?.hasMore)
+      }
+      mergeReports()
+      store.error = null
+      store.loading = false
+      store.lastSyncedAt = Date.now()
+      refreshCounts()
+    },
+    (err) => {
+      console.error('[sync:reports]', err)
+      const msg = err?.message || String(err)
+      if (!store.error) {
+        toast(t('sync.errorToast'), 'error', 5000)
+      }
+      store.error = msg
+      store.loading = false
+    },
+  )
+
+  unsubPulse = api.subscribePulse(
+    (map) => {
+      store.pulse = map
+      store.pulseError = null
+      store.lastSyncedAt = Date.now()
+    },
+    (err) => {
+      console.error('[sync:pulse]', err)
+      store.pulseError = err?.message || String(err)
+    },
+  )
+
+  if (typeof api.subscribeFacilities === 'function') {
+    unsubFacilities = api.subscribeFacilities(
+      (list) => {
+        store.customFacilities = list || []
+        rebuildFacilities()
+        const now = Date.now()
+        store.facilitiesSyncedAt = now
+        store.lastSyncedAt = now
+      },
+      (err) => console.warn('[sync:facilities]', err),
+    )
+  }
+
+  if (typeof api.subscribeEvents === 'function') {
+    unsubEvents = api.subscribeEvents(
+      (list) => {
+        store.events = list || []
+        const { state } = useAuth()
+        if (state.user?.uid) syncEventRsvpsForUser(state.user.uid)
+      },
+      (err) => console.warn('[sync:events]', err),
+    )
+  }
+
+  if (typeof api.subscribeTicker === 'function') {
+    unsubTicker = api.subscribeTicker(
+      (cfg) => {
+        store.ticker = cfg || { enabled: false, speed: 'normal', items: [] }
+      },
+      (err) => console.warn('[sync:ticker]', err),
+    )
+  }
+}
+
+export function startDataSync() {
+  if (started) return
+  started = true
+  bindAuthSubscriptions()
+  attachListeners()
+}
+
+export function retryDataSync() {
+  store.error = null
+  store.pulseError = null
+  olderItems = []
+  tailLastDoc = null
+  attachListeners()
+}
+
+export async function loadMoreReports() {
+  const cursor = tailLastDoc || headLastDoc
+  if (!cursor || store.loadingMore || !store.hasMore || typeof api.fetchMoreReports !== 'function') return
+  store.loadingMore = true
+  try {
+    const page = await api.fetchMoreReports(cursor)
+    if (page.items?.length) {
+      olderItems = [...olderItems, ...page.items]
+      mergeReports()
+    }
+    tailLastDoc = page.lastDoc
+    store.hasMore = Boolean(page.hasMore)
+  } catch (err) {
+    console.error('[pagination]', err)
+    toast(`${t('toast.actionFail')}: ${err?.message || err}`, 'error')
+  } finally {
+    store.loadingMore = false
+  }
+}
+
+export async function ensureReportVoteState(reportId) {
+  const { state } = useAuth()
+  const uid = state.user?.uid
+  if (!uid || !reportId || typeof api.getUserReportVotes !== 'function') return
+  try {
+    const res = await api.getUserReportVotes(reportId, uid)
+    if (res.confirmed && !store.confirmedIds.includes(reportId)) {
+      store.confirmedIds = [...store.confirmedIds, reportId]
+    }
+    if (res.resolved && !store.resolvedIds.includes(reportId)) {
+      store.resolvedIds = [...store.resolvedIds, reportId]
+    }
+  } catch (err) {
+    console.warn('[votes]', err)
+  }
+}
+
+export function findReport(id) {
+  return store.reports.find((r) => r.id === id)
+}
+
+export function findFacility(id) {
+  return facilities.find((f) => f.id === id)
+}
+
+export function findEvent(id) {
+  return store.events.find((e) => e.id === id)
+}
+
+function matchesSearch(text, q) {
+  return text.toLowerCase().includes(q)
+}
+
+/** Laporan setelah filter kategori / status / kecamatan / pencarian */
+export const filteredReports = computed(() => {
+  const f = ui.filters
+  const q = ui.search.trim().toLowerCase()
+  const mySet = new Set(store.myReportIds)
+  return store.reports.filter((r) => {
+    if (!f.categories.includes(r.category)) return false
+    if (f.status !== 'semua' && r.status !== f.status) return false
+    if (f.verifiedOnly && !r.verified) return false
+    if (f.district && r.district !== f.district) return false
+    if (f.mine && !mySet.has(r.id)) return false
+    if (q && !matchesSearch(`${r.title} ${r.description || ''} ${r.district} ${r.category}`, q)) return false
+    return true
+  })
+})
+
+/** Fasilitas setelah filter layer / aksesibilitas / kecamatan / pencarian */
+export const filteredFacilities = computed(() => {
+  const f = ui.filters
+  const q = ui.search.trim().toLowerCase()
+  return facilities.filter((fac) => {
+    if (!ui.layers[fac.group]) return false
+    if (f.district && fac.district !== f.district) return false
+    if (f.a11y.length && !f.a11y.every((k) => fac.a11y?.[k])) return false
+    if (q && !matchesSearch(`${fac.name} ${fac.district} ${fac.type} ${fac.address || ''} ${(fac.lines || []).join(' ')}`, q)) return false
+    return true
+  })
+})
+
+/** Event aktif/akan datang di peta setelah filter layer / kecamatan / pencarian */
+export const filteredMapEvents = computed(() => {
+  if (!ui.layers.events) return []
+  const f = ui.filters
+  const q = ui.search.trim().toLowerCase()
+  return store.events.filter((ev) => {
+    if (ev.status === 'cancelled' || ev.status === 'completed') return false
+    if (f.district && ev.district !== f.district) return false
+    if (q && !matchesSearch(`${ev.title} ${ev.locationName} ${ev.district} ${ev.category}`, q)) return false
+    return true
+  })
+})
+
+export const kpi = computed(() => {
+  if (store.serverCounts) {
+    return store.serverCounts
+  }
+  const r = store.reports
+  return {
+    total: r.length,
+    unverified: r.filter((x) => !x.verified).length,
+    active: r.filter((x) => x.status === 'aktif').length,
+    done: r.filter((x) => x.status === 'selesai').length,
+  }
+})
+
+export const loadedCoverage = computed(() => {
+  const loaded = store.reports.length
+  const total = Math.max(loaded, kpi.value.total)
+  return {
+    loaded,
+    total,
+    truncated: store.hasMore || loaded < total,
+  }
+})
+
+/* ---------- Aksi warga (butuh login) ---------- */
+function requireUser() {
+  const { state } = useAuth()
+  if (!state.user) {
+    ui.loginModalOpen = true
+    return null
+  }
+  return state.user
+}
+
+async function run(fn, okMsg) {
+  try {
+    await fn()
+    if (okMsg) toast(okMsg, 'success')
+    return true
+  } catch (e) {
+    console.error(e)
+    toast(`${t('toast.actionFail')}: ${e?.code || e?.message || e}`, 'error')
+    return false
+  }
+}
+
+export async function confirmReport(report) {
+  const user = requireUser()
+  if (!user || store.confirmedIds.includes(report.id)) return
+  const ok = await run(() => api.confirmReport(report.id, user.uid))
+  if (ok && !store.confirmedIds.includes(report.id)) {
+    store.confirmedIds = [...store.confirmedIds, report.id]
+  }
+}
+
+export async function voteResolved(report) {
+  const user = requireUser()
+  if (!user || store.resolvedIds.includes(report.id) || report.status !== 'aktif') return
+  const ok = await run(() => api.voteResolved(report.id, user.uid))
+  if (ok && !store.resolvedIds.includes(report.id)) {
+    store.resolvedIds = [...store.resolvedIds, report.id]
+  }
+}
+
+export async function setPulse(facilityId, status) {
+  const user = requireUser()
+  if (!user) return
+  await run(() => api.setPulse(facilityId, status, user.uid), t('pulse.thanks'))
+}
+
+export async function toggleEventRsvp(ev) {
+  const user = requireUser()
+  if (!user || !ev) return
+  const joined = store.myEventRsvpIds.includes(ev.id)
+  const ok = await run(() => api.toggleEventRsvp(ev.id, user.uid, joined))
+  if (ok) {
+    if (joined) {
+      store.myEventRsvpIds = store.myEventRsvpIds.filter((id) => id !== ev.id)
+    } else {
+      store.myEventRsvpIds = [...store.myEventRsvpIds, ev.id]
+    }
+  }
+}
+
+export async function logAdminAction(action, target = '', detail = '') {
+  if (typeof api.addAdminLog !== 'function') return
+  const { state } = useAuth()
+  const actor = state.user?.displayName || state.user?.email || state.user?.uid || 'admin'
+  await api.addAdminLog({ actor, action, target, detail })
+}
+
+export function sortByNewest(list) {
+  return [...list].sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
+}

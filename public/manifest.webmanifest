@@ -1,0 +1,16 @@
+{
+  "name": "SafeGrid — Smart City Hub",
+  "short_name": "SafeGrid",
+  "description": "Smart City Hub & Peta Pelaporan Masalah Kota (pilot city: Depok)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

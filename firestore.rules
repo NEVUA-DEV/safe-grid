@@ -1,0 +1,390 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasAdminClaim() {
+      return 'admin' in request.auth.token && request.auth.token.admin == true;
+    }
+
+    function hasAdminDoc() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isAdminDocActive() {
+      return !hasAdminDoc()
+        || get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('active', true) != false;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && isAdminDocActive()
+        && (hasAdminClaim() || hasAdminDoc());
+    }
+
+    // Helper ray-casting untuk satu sisi poligon
+    function edgeCross(lat, lng, y1, x1, y2, x2) {
+      return ((y1 > lat) != (y2 > lat)
+        && lng < (x2 - x1) * (lat - y1) / (y2 - y1) + x1) ? 1 : 0;
+    }
+
+    // Partisi 39 sisi poligon OSM Depok berdasarkan pita lintang agar evaluasi
+    // selalu jauh di bawah batas 1.000 ekspresi & kedalaman AST Cloud Firestore.
+    function crossBandSouth(lat, lng) {
+      return (lat >= -6.46187 && lat < -6.436) ? (
+        edgeCross(lat, lng, -6.43904, 106.78755, -6.4388, 106.73837) +
+        edgeCross(lat, lng, -6.44164, 106.79515, -6.43904, 106.78755) +
+        edgeCross(lat, lng, -6.45114, 106.79432, -6.44164, 106.79515) +
+        edgeCross(lat, lng, -6.44439, 106.82325, -6.45114, 106.79432) +
+        edgeCross(lat, lng, -6.46187, 106.82416, -6.44439, 106.82325) +
+        edgeCross(lat, lng, -6.45196, 106.83182, -6.46187, 106.82416) +
+        edgeCross(lat, lng, -6.4511, 106.84141, -6.45196, 106.83182) +
+        edgeCross(lat, lng, -6.43818, 106.84339, -6.4511, 106.84141) +
+        edgeCross(lat, lng, -6.436, 106.85004, -6.43818, 106.84339) +
+        edgeCross(lat, lng, -6.45555, 106.85546, -6.436, 106.85004) +
+        edgeCross(lat, lng, -6.45806, 106.87994, -6.45555, 106.85546)
+      ) : 0;
+    }
+
+    function crossBandMid(lat, lng) {
+      return (lat >= -6.42733 && lat < -6.37662) ? (
+        edgeCross(lat, lng, -6.38603, 106.72191, -6.37662, 106.72376) +
+        edgeCross(lat, lng, -6.38595, 106.72802, -6.38603, 106.72191) +
+        edgeCross(lat, lng, -6.40908, 106.91722, -6.42733, 106.8919) +
+        edgeCross(lat, lng, -6.39568, 106.91838, -6.40908, 106.91722) +
+        edgeCross(lat, lng, -6.39604, 106.89773, -6.39568, 106.91838)
+      ) : 0;
+    }
+
+    function crossBandMidNorth(lat, lng) {
+      return (lat >= -6.37662 && lat < -6.36004) ? (
+        edgeCross(lat, lng, -6.36969, 106.71697, -6.36048, 106.72157) +
+        edgeCross(lat, lng, -6.37662, 106.72376, -6.36969, 106.71697) +
+        edgeCross(lat, lng, -6.3612, 106.90761, -6.3655, 106.91427) +
+        edgeCross(lat, lng, -6.37446, 106.90343, -6.3612, 106.90761) +
+        edgeCross(lat, lng, -6.36755, 106.88917, -6.37446, 106.90343) +
+        edgeCross(lat, lng, -6.37238, 106.88272, -6.36755, 106.88917) +
+        edgeCross(lat, lng, -6.36571, 106.88505, -6.37238, 106.88272) +
+        edgeCross(lat, lng, -6.36004, 106.87137, -6.36571, 106.88505) +
+        edgeCross(lat, lng, -6.36048, 106.72157, -6.36195, 106.76942)
+      ) : 0;
+    }
+
+    function crossBandUpper(lat, lng) {
+      return (lat >= -6.36439 && lat < -6.35266) ? (
+        edgeCross(lat, lng, -6.35266, 106.87097, -6.36004, 106.87137) +
+        edgeCross(lat, lng, -6.35785, 106.86308, -6.35266, 106.87097) +
+        edgeCross(lat, lng, -6.3538, 106.85625, -6.35785, 106.86308) +
+        edgeCross(lat, lng, -6.36439, 106.7938, -6.35502, 106.8352)
+      ) : 0;
+    }
+
+    function crossBandNorth(lat, lng) {
+      return (lat >= -6.35502 && lat < -6.31462) ? (
+        edgeCross(lat, lng, -6.33702, 106.84874, -6.3538, 106.85625) +
+        edgeCross(lat, lng, -6.33514, 106.83972, -6.33702, 106.84874) +
+        edgeCross(lat, lng, -6.35502, 106.8352, -6.33514, 106.83972) +
+        edgeCross(lat, lng, -6.31462, 106.80909, -6.34833, 106.79244) +
+        edgeCross(lat, lng, -6.31712, 106.77879, -6.31462, 106.80909)
+      ) : 0;
+    }
+
+    function crossBandSpanSouth(lat, lng) {
+      return (lat >= -6.45806 && lat < -6.3655) ? (
+        edgeCross(lat, lng, -6.4388, 106.73837, -6.38595, 106.72802) +
+        edgeCross(lat, lng, -6.42733, 106.8919, -6.45806, 106.87994) +
+        edgeCross(lat, lng, -6.3655, 106.91427, -6.39604, 106.89773)
+      ) : 0;
+    }
+
+    function crossBandSpanNorth(lat, lng) {
+      return (lat >= -6.36439 && lat < -6.31712) ? (
+        edgeCross(lat, lng, -6.34833, 106.79244, -6.36439, 106.7938) +
+        edgeCross(lat, lng, -6.36195, 106.76942, -6.31712, 106.77879)
+      ) : 0;
+    }
+
+    // Validasi titik koordinat terhadap poligon resmi wilayah Kota Depok (39 simpul OSM)
+    function inDepok(lat, lng) {
+      return lat is number && lng is number
+        && lat >= -6.462 && lat <= -6.314
+        && lng >= 106.716 && lng <= 106.919
+        && ((
+          crossBandSouth(lat, lng) +
+          crossBandMid(lat, lng) +
+          crossBandMidNorth(lat, lng) +
+          crossBandUpper(lat, lng) +
+          crossBandNorth(lat, lng) +
+          crossBandSpanSouth(lat, lng) +
+          crossBandSpanNorth(lat, lng)
+        ) % 2) == 1;
+    }
+
+    function validRegionForDistrict(district, region) {
+      return (region == 'barat' && district in ['Bojongsari', 'Sawangan', 'Limo', 'Cinere'])
+        || (region == 'tengah' && district in ['Beji', 'Pancoran Mas', 'Cipayung'])
+        || (region == 'timur' && district in ['Sukmajaya', 'Cilodong', 'Cimanggis', 'Tapos']);
+    }
+
+    function validImageUrl(url) {
+      return url == null || (
+        url is string
+        && url.size() <= 500
+        && (url == '' || url.matches('^https://res\\.cloudinary\\.com/[a-zA-Z0-9_-]+/.+'))
+      );
+    }
+
+    function validOptionalHttpsUrl(url) {
+      return url == null || (
+        url is string
+        && url.size() <= 500
+        && (url == '' || url.matches('^https?://.+'))
+      );
+    }
+
+    function validDetails(d) {
+      return d is map && d.size() <= 5;
+    }
+
+    function validPublicReportFields(d) {
+      return d.keys().hasOnly([
+          'title', 'description', 'category', 'district', 'region', 'severity',
+          'lat', 'lng', 'anonymous', 'details', 'imageUrl',
+          'upvotes', 'resolveVotes', 'verified', 'status', 'adminNote', 'createdAt'
+        ])
+        && d.title is string && d.title.size() >= 5 && d.title.size() <= 120
+        && d.get('description', '') is string && d.get('description', '').size() <= 600
+        && d.category in ['macet', 'banjir', 'sampah', 'keamanan', 'rth']
+        && validRegionForDistrict(d.district, d.region)
+        && d.severity in ['rendah', 'sedang', 'tinggi']
+        && d.anonymous is bool
+        && (d.category != 'keamanan' || d.anonymous == true)
+        && validDetails(d.get('details', {}))
+        && validImageUrl(d.get('imageUrl', ''))
+        && inDepok(d.lat, d.lng)
+        && d.upvotes is int && d.upvotes >= 0
+        && d.resolveVotes is int && d.resolveVotes >= 0
+        && d.verified is bool
+        && d.status in ['aktif', 'selesai']
+        && d.get('adminNote', '') is string && d.get('adminNote', '').size() <= 500
+        && d.createdAt is timestamp;
+    }
+
+    function validAdminReportUpdate() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return changed.hasOnly([
+          'title', 'description', 'category', 'district', 'region',
+          'severity', 'verified', 'status', 'adminNote', 'updatedAt'
+        ])
+        && (!changed.hasAny(['title']) || (d.title is string && d.title.size() >= 5 && d.title.size() <= 120))
+        && (!changed.hasAny(['description']) || (d.description is string && d.description.size() <= 600))
+        && (!changed.hasAny(['category']) || d.category in ['macet', 'banjir', 'sampah', 'keamanan', 'rth'])
+        && (!changed.hasAny(['district', 'region']) || validRegionForDistrict(d.district, d.region))
+        && (!changed.hasAny(['severity']) || d.severity in ['rendah', 'sedang', 'tinggi'])
+        && (!changed.hasAny(['verified']) || d.verified is bool)
+        && (!changed.hasAny(['status']) || d.status in ['aktif', 'selesai'])
+        && (!changed.hasAny(['adminNote']) || (d.adminNote is string && d.adminNote.size() <= 500))
+        && d.updatedAt == request.time;
+    }
+
+    function validCitizenConfirm(reportId) {
+      return isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes'])
+        && request.resource.data.upvotes is int
+        && request.resource.data.upvotes == resource.data.upvotes + 1
+        && !exists(/databases/$(database)/documents/reports/$(reportId)/confirmations/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/reports/$(reportId)/confirmations/$(request.auth.uid));
+    }
+
+    function validCitizenResolve(reportId) {
+      return isSignedIn()
+        && resource.data.status == 'aktif'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolveVotes'])
+        && request.resource.data.resolveVotes is int
+        && request.resource.data.resolveVotes == resource.data.resolveVotes + 1
+        && !exists(/databases/$(database)/documents/reports/$(reportId)/resolutions/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/reports/$(reportId)/resolutions/$(request.auth.uid));
+    }
+
+    function validFacilityFields(d) {
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 120
+        && d.type in ['krl', 'lrt', 'brt', 'terminal', 'mall', 'pasar', 'supermarket', 'taman', 'rs', 'sekolah']
+        && validRegionForDistrict(d.district, d.region)
+        && d.lat is number && d.lng is number
+        && (
+          (d.get('bordering', false) == true && d.lat >= -6.512 && d.lat <= -6.264 && d.lng >= 106.666 && d.lng <= 106.969)
+          || inDepok(d.lat, d.lng)
+        )
+        && d.get('active', true) is bool
+        && d.get('deleted', false) is bool;
+    }
+
+    function validEventFields(d) {
+      return d.title is string && d.title.size() >= 3 && d.title.size() <= 140
+        && d.get('description', '') is string && d.get('description', '').size() <= 2000
+        && d.category in ['komunitas', 'lingkungan', 'sosial', 'kesehatan', 'pendidikan', 'budaya', 'olahraga', 'umkm']
+        && d.status in ['upcoming', 'ongoing', 'completed', 'cancelled']
+        && validRegionForDistrict(d.district, d.region)
+        && inDepok(d.lat, d.lng)
+        && d.startAt is number && d.endAt is number && d.endAt >= d.startAt
+        && d.locationName is string && d.locationName.size() >= 2 && d.locationName.size() <= 160
+        && d.get('organizer', '') is string && d.get('organizer', '').size() <= 120
+        && d.get('isFree', true) is bool
+        && d.get('featured', false) is bool
+        && d.get('rsvpCount', 0) is int && d.get('rsvpCount', 0) >= 0
+        && validOptionalHttpsUrl(d.get('registrationUrl', ''));
+    }
+
+    function validCitizenEventRsvp(eventId) {
+      return isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rsvpCount'])
+        && request.resource.data.rsvpCount is int
+        && request.resource.data.rsvpCount == resource.data.rsvpCount + 1
+        && !exists(/databases/$(database)/documents/events/$(eventId)/rsvps/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/events/$(eventId)/rsvps/$(request.auth.uid));
+    }
+
+    function validCitizenEventUnrsvp(eventId) {
+      return isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rsvpCount'])
+        && request.resource.data.rsvpCount is int
+        && resource.data.rsvpCount > 0
+        && request.resource.data.rsvpCount == resource.data.rsvpCount - 1
+        && exists(/databases/$(database)/documents/events/$(eventId)/rsvps/$(request.auth.uid))
+        && !existsAfter(/databases/$(database)/documents/events/$(eventId)/rsvps/$(request.auth.uid));
+    }
+
+    // ---------- Koleksi 1: reports (dokumen publik, TANPA authorId/UID) ----------
+    match /reports/{reportId} {
+      // Publik dapat membaca peta & daftar laporan tanpa kebocoran identitas/UID pelapor
+      allow read: if true;
+
+      // Pembuatan laporan warga WAJIB lewat endpoint server `/api/create-report` (Service Account)
+      // setelah verifikasi Turnstile + Firebase ID Token + validasi poligon Depok.
+      // Hanya admin yang dapat create langsung dari klien (mis. laporan resmi dinas).
+      allow create: if isAdmin() && validPublicReportFields(request.resource.data);
+
+      // Update oleh admin (moderasi) ATAU warga untuk konfirmasi / suara teratasi atomik
+      allow update: if (isAdmin() && validAdminReportUpdate())
+        || validCitizenConfirm(reportId)
+        || validCitizenResolve(reportId);
+
+      allow delete: if isAdmin();
+
+      // Subkoleksi privat catatan konfirmasi per UID (mencegah korelasi publik)
+      match /confirmations/{uid} {
+        allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
+        allow create: if isSignedIn()
+          && request.auth.uid == uid
+          && !exists(/databases/$(database)/documents/reports/$(reportId)/confirmations/$(uid))
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.upvotes
+               == get(/databases/$(database)/documents/reports/$(reportId)).data.upvotes + 1;
+        allow update, delete: if false;
+      }
+
+      // Subkoleksi privat suara "sudah teratasi" per UID
+      match /resolutions/{uid} {
+        allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
+        allow create: if isSignedIn()
+          && request.auth.uid == uid
+          && !exists(/databases/$(database)/documents/reports/$(reportId)/resolutions/$(uid))
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/reports/$(reportId)).data.resolveVotes
+               == get(/databases/$(database)/documents/reports/$(reportId)).data.resolveVotes + 1;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- Koleksi 2: Indeks laporan milik pengguna (privat per UID) ----------
+    match /userReports/{uid}/items/{reportId} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // ---------- Koleksi 3: Audit pelapor (hanya admin, ditulis oleh server) ----------
+    match /reportAuthors/{reportId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ---------- Koleksi 4: Rate limit server-side ----------
+    match /userRateLimits/{uid} {
+      allow read, write: if false;
+    }
+
+    // ---------- Koleksi 5: facilityPulse (tanpa UID publik) ----------
+    match /facilityPulse/{facilityId} {
+      allow read: if true;
+      allow create, update: if isSignedIn()
+        && facilityId.size() >= 2 && facilityId.size() <= 64
+        && request.resource.data.keys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['lancar', 'ramai', 'padat', 'banjir']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Koleksi 6: admins (dikelola via /api/admin-accounts) ----------
+    match /admins/{uid} {
+      allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // ---------- Koleksi 7: adminAccounts (kredensial terenkripsi PBKDF2, khusus server) ----------
+    match /adminAccounts/{username} {
+      allow read, write: if false;
+    }
+
+    // ---------- Koleksi 8: facilities (manajemen tempat & fasilitas oleh admin) ----------
+    match /facilities/{facilityId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validFacilityFields(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Koleksi 9: events (acara & agenda kota Depok) ----------
+    match /events/{eventId} {
+      allow read: if true;
+      allow create: if isAdmin() && validEventFields(request.resource.data);
+      allow update: if (isAdmin() && validEventFields(request.resource.data))
+        || validCitizenEventRsvp(eventId)
+        || validCitizenEventUnrsvp(eventId);
+      allow delete: if isAdmin();
+
+      match /rsvps/{uid} {
+        allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
+        allow create: if isSignedIn()
+          && request.auth.uid == uid
+          && !exists(/databases/$(database)/documents/events/$(eventId)/rsvps/$(uid))
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/events/$(eventId)).data.rsvpCount
+               == get(/databases/$(database)/documents/events/$(eventId)).data.rsvpCount + 1;
+        allow delete: if isSignedIn()
+          && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/events/$(eventId)/rsvps/$(uid))
+          && getAfter(/databases/$(database)/documents/events/$(eventId)).data.rsvpCount
+               == get(/databases/$(database)/documents/events/$(eventId)).data.rsvpCount - 1;
+        allow update: if false;
+      }
+    }
+
+    // ---------- Koleksi 10: siteSettings (teks berjalan & konfigurasi publik) ----------
+    match /siteSettings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- Koleksi 11: adminLogs (jejak aktivitas admin) ----------
+    match /adminLogs/{logId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}

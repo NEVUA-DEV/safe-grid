@@ -1,0 +1,345 @@
+/**
+ * Klien REST ringan untuk verifikasi Firebase ID Token & penulisan Firestore
+ * menggunakan Service Account + Web Crypto API (kompatibel Node/Vercel Serverless).
+ */
+
+const tokenCache = new Map()
+
+export function getFirebaseApiKey(env = {}) {
+  return env.FIREBASE_API_KEY || env.VITE_FIREBASE_API_KEY || ''
+}
+
+export function getServiceAccount(env = {}) {
+  if (env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    try {
+      const parsed = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON)
+      if (parsed?.client_email && parsed?.private_key && parsed?.project_id) {
+        return {
+          client_email: parsed.client_email,
+          private_key: String(parsed.private_key).replace(/\\n/g, '\n'),
+          project_id: parsed.project_id,
+        }
+      }
+    } catch {
+      return null
+    }
+  }
+  const client_email = env.FIREBASE_CLIENT_EMAIL?.trim()
+  const private_key = env.FIREBASE_PRIVATE_KEY ? String(env.FIREBASE_PRIVATE_KEY).replace(/\\n/g, '\n') : ''
+  const project_id = (env.FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID || '').trim()
+  if (!client_email || !private_key || !project_id) return null
+  return { client_email, private_key, project_id }
+}
+
+function base64UrlEncode(input) {
+  const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : new Uint8Array(input)
+  let str = ''
+  for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i])
+  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+function pemToArrayBuffer(pem) {
+  const clean = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/g, '')
+    .replace(/-----END PRIVATE KEY-----/g, '')
+    .replace(/\s+/g, '')
+  const binary = atob(clean)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes.buffer
+}
+
+export async function createGoogleAccessToken(
+  sa,
+  fetchImpl = globalThis.fetch,
+  scope = 'https://www.googleapis.com/auth/datastore',
+) {
+  const cacheKey = `${sa.client_email}::${scope}`
+  const cached = tokenCache.get(cacheKey)
+  if (cached && cached.expiresAt > Date.now() + 60_000) {
+    return cached.accessToken
+  }
+
+  const now = Math.floor(Date.now() / 1000)
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
+  const payload = base64UrlEncode(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope,
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: now,
+      exp: now + 3600,
+    }),
+  )
+  const unsigned = `${header}.${payload}`
+
+  const key = await globalThis.crypto.subtle.importKey(
+    'pkcs8',
+    pemToArrayBuffer(sa.private_key),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const sig = await globalThis.crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned))
+  const assertion = `${unsigned}.${base64UrlEncode(sig)}`
+
+  const body = new URLSearchParams()
+  body.append('grant_type', 'urn:ietf:params:oauth:grant-type:jwt-bearer')
+  body.append('assertion', assertion)
+
+  const res = await fetchImpl('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  })
+  const data = await res.json()
+  if (!res.ok || !data.access_token) {
+    throw new Error(data?.error_description || data?.error || 'google-oauth-failed')
+  }
+  tokenCache.set(cacheKey, {
+    accessToken: data.access_token,
+    expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000,
+  })
+  return data.access_token
+}
+
+/**
+ * Buat Firebase Custom Auth Token (RS256 JWT) menggunakan Service Account
+ * agar admin yang lolos verifikasi username/password di server mendapat sesi
+ * Firebase Auth terenkripsi dengan custom claim `admin: true`.
+ */
+export async function createFirebaseCustomToken(sa, uid, claims = {}) {
+  const now = Math.floor(Date.now() / 1000)
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
+  const payload = base64UrlEncode(
+    JSON.stringify({
+      iss: sa.client_email,
+      sub: sa.client_email,
+      aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+      iat: now,
+      exp: now + 3600,
+      uid,
+      claims,
+    }),
+  )
+  const unsigned = `${header}.${payload}`
+  const key = await globalThis.crypto.subtle.importKey(
+    'pkcs8',
+    pemToArrayBuffer(sa.private_key),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const sig = await globalThis.crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned))
+  return `${unsigned}.${base64UrlEncode(sig)}`
+}
+
+export async function verifyFirebaseIdToken(idToken, apiKey, fetchImpl = globalThis.fetch) {
+  if (!idToken || typeof idToken !== 'string') {
+    return { ok: false, status: 401, error: 'missing-auth-token' }
+  }
+  if (!apiKey) {
+    return { ok: false, status: 503, error: 'firebase-api-key-not-configured' }
+  }
+  const res = await fetchImpl(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    },
+  )
+  const data = await res.json().catch(() => ({}))
+  const user = data?.users?.[0]
+  if (!res.ok || !user?.localId) {
+    return { ok: false, status: 401, error: 'invalid-auth-token' }
+  }
+  if (user.disabled) {
+    return { ok: false, status: 403, error: 'user-disabled' }
+  }
+  let customClaims = {}
+  if (typeof user.customAttributes === 'string' && user.customAttributes.trim()) {
+    try {
+      customClaims = JSON.parse(user.customAttributes)
+    } catch {
+      customClaims = {}
+    }
+  }
+  return {
+    ok: true,
+    uid: user.localId,
+    email: user.email || '',
+    displayName: user.displayName || '',
+    customClaims,
+    isAnonymous: !user.email && (!user.providerUserInfo || user.providerUserInfo.length === 0),
+  }
+}
+
+export function fromFirestoreValue(val) {
+  if (!val || typeof val !== 'object') return null
+  if ('nullValue' in val) return null
+  if ('booleanValue' in val) return Boolean(val.booleanValue)
+  if ('integerValue' in val) return Number(val.integerValue)
+  if ('doubleValue' in val) return Number(val.doubleValue)
+  if ('stringValue' in val) return val.stringValue
+  if ('timestampValue' in val) return Date.parse(val.timestampValue)
+  if ('arrayValue' in val) {
+    return Array.isArray(val.arrayValue?.values) ? val.arrayValue.values.map(fromFirestoreValue) : []
+  }
+  if ('mapValue' in val) {
+    const out = {}
+    const fields = val.mapValue?.fields || {}
+    for (const [k, v] of Object.entries(fields)) {
+      out[k] = fromFirestoreValue(v)
+    }
+    return out
+  }
+  return null
+}
+
+export function fromFirestoreDoc(docObj) {
+  if (!docObj?.name) return null
+  const parts = docObj.name.split('/')
+  const id = parts[parts.length - 1]
+  const out = { id }
+  for (const [k, v] of Object.entries(docObj.fields || {})) {
+    out[k] = fromFirestoreValue(v)
+  }
+  return out
+}
+
+export function toFirestoreValue(val, forceDouble = false) {
+  if (val === null || val === undefined) return { nullValue: null }
+  if (typeof val === 'boolean') return { booleanValue: val }
+  if (typeof val === 'number') {
+    if (!forceDouble && Number.isInteger(val)) return { integerValue: String(val) }
+    return { doubleValue: val }
+  }
+  if (typeof val === 'string') return { stringValue: val }
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map((item) => toFirestoreValue(item)) } }
+  }
+  if (typeof val === 'object') {
+    const fields = {}
+    for (const [k, v] of Object.entries(val)) {
+      if (v !== undefined) fields[k] = toFirestoreValue(v)
+    }
+    return { mapValue: { fields } }
+  }
+  return { stringValue: String(val) }
+}
+
+function generateDocId(len = 20) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+  const bytes = new Uint8Array(len)
+  globalThis.crypto.getRandomValues(bytes)
+  let out = ''
+  for (let i = 0; i < len; i++) out += chars[bytes[i] % chars.length]
+  return out
+}
+
+export async function createVerifiedReportInFirestore({
+  projectId,
+  accessToken,
+  uid,
+  reportData,
+  cooldownMs = 15000,
+  fetchImpl = globalThis.fetch,
+}) {
+  const baseDocPath = `projects/${projectId}/databases/(default)/documents`
+  const apiBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
+  const authHeader = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+
+  // 1. Cek rate-limit server-side per user
+  const rateRes = await fetchImpl(`${apiBase}/userRateLimits/${encodeURIComponent(uid)}`, { headers: authHeader })
+  if (rateRes.ok) {
+    const rateDoc = await rateRes.json().catch(() => null)
+    const ts = rateDoc?.fields?.lastReportAt?.timestampValue
+    if (ts) {
+      const elapsed = Date.now() - Date.parse(ts)
+      if (Number.isFinite(elapsed) && elapsed >= 0 && elapsed < cooldownMs) {
+        const retryAfter = Math.ceil((cooldownMs - elapsed) / 1000)
+        return { ok: false, status: 429, error: 'rate-limited', retryAfter }
+      }
+    }
+  }
+
+  // 2. Commit atomik: dokumen publik (tanpa authorId/UID) + jejak privat & konfirmasi awal
+  const reportId = generateDocId()
+  const publicFields = {
+    title: toFirestoreValue(reportData.title),
+    description: toFirestoreValue(reportData.description),
+    category: toFirestoreValue(reportData.category),
+    district: toFirestoreValue(reportData.district),
+    region: toFirestoreValue(reportData.region),
+    severity: toFirestoreValue(reportData.severity),
+    lat: toFirestoreValue(reportData.lat, true),
+    lng: toFirestoreValue(reportData.lng, true),
+    anonymous: toFirestoreValue(reportData.anonymous),
+    details: toFirestoreValue(reportData.details),
+    imageUrl: toFirestoreValue(reportData.imageUrl),
+    upvotes: toFirestoreValue(1),
+    resolveVotes: toFirestoreValue(0),
+    verified: toFirestoreValue(false),
+    status: toFirestoreValue('aktif'),
+    adminNote: toFirestoreValue(''),
+  }
+
+  const writes = [
+    {
+      update: {
+        name: `${baseDocPath}/reports/${reportId}`,
+        fields: publicFields,
+      },
+      updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: false },
+    },
+    {
+      update: {
+        name: `${baseDocPath}/reportAuthors/${reportId}`,
+        fields: {
+          authorId: toFirestoreValue(uid),
+          anonymous: toFirestoreValue(reportData.anonymous),
+        },
+      },
+      updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: false },
+    },
+    {
+      update: {
+        name: `${baseDocPath}/userReports/${uid}/items/${reportId}`,
+        fields: {},
+      },
+      updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: false },
+    },
+    {
+      update: {
+        name: `${baseDocPath}/reports/${reportId}/confirmations/${uid}`,
+        fields: {},
+      },
+      updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: false },
+    },
+    {
+      update: {
+        name: `${baseDocPath}/userRateLimits/${uid}`,
+        fields: {},
+      },
+      updateTransforms: [{ fieldPath: 'lastReportAt', setToServerValue: 'REQUEST_TIME' }],
+    },
+  ]
+
+  const commitRes = await fetchImpl(`https://firestore.googleapis.com/v1/${baseDocPath}:commit`, {
+    method: 'POST',
+    headers: authHeader,
+    body: JSON.stringify({ writes }),
+  })
+  const commitData = await commitRes.json().catch(() => ({}))
+  if (!commitRes.ok) {
+    console.error('[create-report] firestore commit error:', commitData)
+    return { ok: false, status: 502, error: 'firestore-write-failed' }
+  }
+
+  return { ok: true, status: 201, id: reportId }
+}

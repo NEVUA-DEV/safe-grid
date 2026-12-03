@@ -1,0 +1,127 @@
+import {
+  getServiceAccount,
+  createFirebaseCustomToken,
+  createGoogleAccessToken,
+  toFirestoreValue,
+} from './firebaseServerRest.js'
+import { verifyDynamicAdminLogin, normalizeAdminUsername } from './adminAccountsServer.js'
+
+async function ensureRootAdminDoc({ sa, uid, username, fetchImpl }) {
+  try {
+    const accessToken = await createGoogleAccessToken(sa, fetchImpl)
+    const url = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/admins/${encodeURIComponent(uid)}`
+    const now = Date.now()
+    const fields = {
+      username: toFirestoreValue(username),
+      displayName: toFirestoreValue(`${username} (Utama)`),
+      email: toFirestoreValue(''),
+      authType: toFirestoreValue('env-root'),
+      role: toFirestoreValue('superadmin'),
+      active: toFirestoreValue(true),
+      updatedAt: toFirestoreValue(now),
+    }
+    await fetchImpl(url, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ fields }),
+    })
+  } catch (err) {
+    console.warn('[admin-login] gagal sinkronisasi dokumen admins root:', err?.message || err)
+  }
+}
+
+async function sha256Hex(str) {
+  const buf = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(str))
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+function timingSafeEqualStr(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  }
+  return diff === 0
+}
+
+export async function handleAdminLogin({
+  method,
+  body,
+  env = {},
+  fetchImpl = globalThis.fetch,
+  syncAdminDoc = false,
+}) {
+  if (method !== 'POST') {
+    return { status: 405, payload: { success: false, error: 'method-not-allowed' } }
+  }
+
+  const username = typeof body?.username === 'string' ? body.username.trim() : ''
+  const password = typeof body?.password === 'string' ? body.password : ''
+  if (!username || !password || username.length > 64 || password.length > 128) {
+    return { status: 400, payload: { success: false, error: 'missing-credentials' } }
+  }
+
+  const firebaseClientConfigured = Boolean(
+    env.VITE_FIREBASE_API_KEY && (env.VITE_FIREBASE_PROJECT_ID || env.FIREBASE_PROJECT_ID),
+  )
+  const sa = getServiceAccount(env)
+
+  const expectedUsername = typeof env.ADMIN_USERNAME === 'string' ? env.ADMIN_USERNAME.trim() : ''
+  const expectedPassword = typeof env.ADMIN_PASSWORD === 'string' ? env.ADMIN_PASSWORD : ''
+  if ((!expectedUsername || !expectedPassword) && (!firebaseClientConfigured || !sa)) {
+    return { status: 503, payload: { success: false, error: 'admin-credentials-not-configured' } }
+  }
+
+  let matchedRoot = false
+  if (expectedUsername && expectedPassword) {
+    const [expectedHash, givenHash] = await Promise.all([
+      sha256Hex(`${expectedUsername}:${expectedPassword}`),
+      sha256Hex(`${username}:${password}`),
+    ])
+    matchedRoot = timingSafeEqualStr(expectedHash, givenHash)
+  }
+
+  if (matchedRoot) {
+    if (firebaseClientConfigured) {
+      if (!sa) {
+        return { status: 503, payload: { success: false, error: 'server-firebase-admin-not-configured' } }
+      }
+      const norm = normalizeAdminUsername(username) || 'safegrid'
+      const uid = `admin-${norm}`
+      if (syncAdminDoc) {
+        await ensureRootAdminDoc({ sa, uid, username: norm, fetchImpl })
+      }
+      const customToken = await createFirebaseCustomToken(sa, uid, { admin: true, username: norm, role: 'superadmin' })
+      return { status: 200, payload: { success: true, mode: 'firebase', customToken, username, role: 'superadmin' } }
+    }
+    return { status: 200, payload: { success: true, mode: 'demo', username, role: 'superadmin' } }
+  }
+
+  // Periksa akun admin tambahan di koleksi Firestore `adminAccounts`
+  if (firebaseClientConfigured && sa) {
+    const dyn = await verifyDynamicAdminLogin({ username, password, sa, fetchImpl })
+    if (dyn.ok) {
+      const customToken = await createFirebaseCustomToken(sa, dyn.account.uid, {
+        admin: true,
+        username: dyn.account.username,
+        role: dyn.account.role,
+      })
+      return {
+        status: 200,
+        payload: {
+          success: true,
+          mode: 'firebase',
+          customToken,
+          username: dyn.account.username,
+          displayName: dyn.account.displayName,
+          role: dyn.account.role,
+        },
+      }
+    }
+  }
+
+  return { status: 401, payload: { success: false, error: 'invalid-credentials' } }
+}
