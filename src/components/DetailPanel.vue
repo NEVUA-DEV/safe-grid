@@ -3,6 +3,7 @@ import { computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { ui, clearSelection, selectItem, openReportModal, toast } from '@/stores/ui'
 import {
   store,
+  publicReports,
   facilitiesMeta,
   findReport,
   findFacility,
@@ -91,7 +92,7 @@ const canReportAtFacility = computed(() => {
 
 const nearbyIssues = computed(() => {
   if (!facility.value) return []
-  return store.reports
+  return publicReports.value
     .filter((r) => r.status === 'aktif')
     .map((r) => ({ ...r, distKm: haversine(facility.value.lat, facility.value.lng, r.lat, r.lng) }))
     .filter((r) => r.distKm <= 0.5)
@@ -101,7 +102,7 @@ const nearbyIssues = computed(() => {
 
 const nearbyRthReviews = computed(() => {
   if (!facility.value || facility.value.type !== 'taman') return []
-  return store.reports
+  return publicReports.value
     .filter((r) => r.category === 'rth')
     .map((r) => ({ ...r, distKm: haversine(facility.value.lat, facility.value.lng, r.lat, r.lng) }))
     .filter((r) => r.distKm <= 0.8)
@@ -215,6 +216,9 @@ function primaryTelHref(rawPhone) {
             <span v-if="report.verified" class="badge badge-sm badge-primary gap-1">
               <CheckCircle2 class="w-3 h-3" />
               {{ t('status.verified') }}
+            </span>
+            <span v-else class="badge badge-sm badge-warning badge-outline gap-1">
+              {{ t('status.pendingVerification') }}
             </span>
             <span class="badge badge-sm badge-outline">
               {{ t(`severity.${report.severity || 'sedang'}`) }}
@@ -330,8 +334,14 @@ function primaryTelHref(rawPhone) {
           <p class="leading-relaxed">{{ report.adminNote }}</p>
         </div>
 
+        <!-- Status menunggu verifikasi (hanya terlihat saat admin meninjau) -->
+        <div v-if="!report.verified" role="note" class="alert alert-warning py-2 px-3 text-xs">
+          <Info class="w-4 h-4 shrink-0" />
+          <span>{{ t('detail.pendingAdminReview') }}</span>
+        </div>
+
         <!-- Tombol Konfirmasi (+1) & Sudah Teratasi -->
-        <div class="space-y-2 pt-1">
+        <div v-else class="space-y-2 pt-1">
           <div class="grid grid-cols-2 gap-2">
             <button
               type="button"

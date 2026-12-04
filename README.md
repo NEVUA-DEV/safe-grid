@@ -20,8 +20,10 @@ SafeGrid menggabungkan pelaporan **5 kategori isu perkotaan**, peta jaringan tra
    - Pembaruan kondisi keramaian fasilitas: **Lancar**, **Ramai**, **Padat**, atau **Akses Banjir** yang otomatis kedaluwarsa setelah 3 jam.
 4. **Tag Aksesibilitas Inklusif & Mode Daftar Aksesibel**
    - Filter fasilitas berdasarkan **Ada Lift**, **Ramah Kursi Roda**, **Terhubung KRL/BISKITA**, dan **Parkir Luas** (dengan label bahwa tag merupakan data awal yang perlu verifikasi lapangan), serta navigasi keyboard penuh & kontras WCAG AA.
-5. **Keamanan, Privasi & Anti-Bot Server-Side**
-   - Pembuatan laporan di produksi wajib melalui `POST /api/create-report` yang memverifikasi **Firebase ID Token**, **Cloudflare Turnstile**, *rate limit*, dan **poligon 39 simpul Kota Depok** sebelum menulis ke Firestore via Service Account.
+5. **Keamanan, Privasi, Pre-Moderasi & Anti-Bot Server-Side**
+   - Login akun warga (`POST /api/verify-turnstile`), login admin (`POST /api/admin-login`), dan pembuatan laporan warga (`POST /api/create-report`) seluruhnya dilindungi **Cloudflare Turnstile** yang diverifikasi di server.
+   - Pembuatan laporan warga wajib melalui `POST /api/create-report` yang memverifikasi **Firebase ID Token**, **Cloudflare Turnstile**, *rate limit*, dan **poligon 39 simpul Kota Depok** sebelum menulis ke Firestore via Service Account.
+   - **Pre-Moderasi Anti-Spam/Jahil:** Laporan warga baru masuk antrean **Menunggu Verifikasi** dan hanya muncul di peta publik setelah diverifikasi admin di `/admin` (ditegakkan hingga level `firestore.rules`).
    - Dokumen publik `/reports/{id}` tidak menyimpan `authorId` ataupun array UID pemilih; catatan kepemilikan & suara disimpan di koleksi privat.
 6. **Dashboard Admin (`/admin`), Statistik (`/stats`) & Pagination**
    - Pagination kursor Firestore (`startAfter`) + agregasi jumlah total server (`getCountFromServer`), moderasi laporan, grafik deskriptif per wilayah dengan konteks populasi BPS & penjelasan keterbatasan metodologi, serta **Export CSV 1-klik**.
@@ -47,12 +49,10 @@ npm install
 npm run dev
 ```
 
-Tanpa file `.env.local`, aplikasi berjalan otomatis dalam **MODE DEMO** (`localStorage` browser lokal saja, tidak dibagikan ke pengguna lain). Untuk menjalankan linting, unit test, dan build:
+Pastikan file `.env.local` telah diisi konfigurasi Firebase, Service Account, kredensial Admin, dan Cloudflare Turnstile (lihat [SETUP_DEPLOY.md](./SETUP_DEPLOY.md)). Untuk menjalankan linting, unit test, dan build:
 
 ```bash
 npm run lint
 npm run test
 npm run build
 ```
-
-Untuk mengaktifkan Firebase, Service Account server, dan Cloudflare Turnstile sungguhan, ikuti panduan lengkap di [SETUP_DEPLOY.md](./SETUP_DEPLOY.md).

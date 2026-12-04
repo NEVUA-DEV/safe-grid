@@ -1,41 +1,31 @@
 /**
- * Lapisan data tunggal yang dipakai seluruh komponen.
- * Otomatis memilih Firebase (production) atau localStorage (MODE DEMO).
+ * Lapisan data tunggal yang dipakai seluruh komponen (Firebase Auth & Firestore).
  */
-import { firebaseEnabled } from './firebase'
 import { firebaseDb } from './firebaseDb'
-import { localDb } from './localDb'
 
-export const isDemo = !firebaseEnabled
-export const api = firebaseEnabled ? firebaseDb : localDb
+export const api = firebaseDb
 
-/** Site key Turnstile — jika kosong, pakai test key resmi Cloudflare */
+/** Site key Cloudflare Turnstile (diambil dari VITE_TURNSTILE_SITE_KEY) */
 export const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '1x00000000000000000000AA'
 export const turnstileIsTestKey = !import.meta.env.VITE_TURNSTILE_SITE_KEY
 
 /**
- * Verifikasi token Turnstile di server: POST /api/verify-turnstile
- * (dipakai khusus Mode Demo untuk menguji alur anti-bot; di produksi,
- * `/api/create-report` memverifikasi Turnstile + auth secara atomik di server).
+ * Verifikasi token Cloudflare Turnstile di server: POST /api/verify-turnstile
+ * Dipakai untuk verifikasi akun sebelum autentikasi Google, sedangkan
+ * `/api/create-report` dan `/api/admin-login` memverifikasi Turnstile secara atomik di server.
  */
-export async function verifyTurnstile(token) {
+export async function verifyTurnstile(token, action = 'verify_account') {
+  if (!token || typeof token !== 'string') return false
   try {
     const res = await fetch('/api/verify-turnstile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, action }),
     })
-    if ((res.status === 404 || res.status === 503) && isDemo && turnstileIsTestKey) {
-      console.warn('[demo] /api/verify-turnstile tidak tersedia — dilewati di mode demo.')
-      return true
-    }
     const data = await res.json().catch(() => ({}))
-    return Boolean(data.success)
+    return Boolean(res.ok && data?.success)
   } catch (e) {
-    if (isDemo && turnstileIsTestKey) {
-      console.warn('[demo] verifikasi Turnstile dilewati:', e)
-      return true
-    }
+    console.error('[turnstile] verifikasi gagal:', e)
     return false
   }
 }

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { ui, selectItem } from '@/stores/ui'
-import { store, filteredReports, filteredFacilities, sortByNewest, loadedCoverage, loadMoreReports } from '@/stores/data'
+import { store, publicReports, filteredReports, filteredFacilities, sortByNewest, publicLoadedCoverage, loadMoreReports } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORY_MAP, FACILITY_TYPE_MAP, A11Y_TAGS, isPulseStale, isReportStale } from '@/config/categories'
 import { haversine, formatDistance } from '@/utils/haversine'
@@ -148,14 +148,14 @@ function viewOnMap(kind, item) {
         aria-labelledby="tab-list-reports"
         class="space-y-4"
       >
-        <div v-if="store.loading && !store.reports.length" class="text-center py-12 text-base-content/80 text-sm">
+        <div v-if="store.loading && !publicReports.length" class="text-center py-12 text-base-content/80 text-sm">
           {{ t('sync.loadingReports') }}
         </div>
-        <div v-else-if="store.error && !store.reports.length" role="alert" class="text-center py-12 text-error text-sm">
+        <div v-else-if="store.error && !publicReports.length" role="alert" class="text-center py-12 text-error text-sm">
           {{ t('sync.errorReports', { msg: store.error }) }}
         </div>
         <div v-else-if="!sortedReports.length" class="text-center py-12 text-base-content/80 text-sm">
-          {{ store.reports.length ? t('app.noFilteredData') : t('app.noData') }}
+          {{ publicReports.length ? t('app.noFilteredData') : t('app.noData') }}
         </div>
 
         <template v-else>
@@ -224,8 +224,8 @@ function viewOnMap(kind, item) {
             </article>
           </div>
 
-          <div v-if="store.hasMore || loadedCoverage.truncated" class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-base-content/80">
-            <span>{{ t('pagination.showing', loadedCoverage) }}</span>
+          <div v-if="store.hasMore || publicLoadedCoverage.truncated" class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-base-content/80">
+            <span>{{ t('pagination.showing', publicLoadedCoverage) }}</span>
             <button
               v-if="store.hasMore"
               type="button"

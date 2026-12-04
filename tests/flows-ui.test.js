@@ -2,17 +2,19 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 
-vi.mock('@/lib/firebase', () => ({
-  firebaseEnabled: false,
-  app: null,
-  auth: null,
-  db: null,
-  googleProvider: null,
-}))
+vi.mock('@/lib/api', async () => {
+  const { createMockApi } = await import('./helpers/mockApi.js')
+  return {
+    api: createMockApi(),
+    TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+    turnstileIsTestKey: false,
+    verifyTurnstile: vi.fn(async (token) => token === 'stub-token'),
+  }
+})
 
-import { localDb } from '@/lib/localDb'
+import { api, verifyTurnstile } from '@/lib/api'
 import { useAuth } from '@/stores/auth'
-import { store, facilities, startDataSync, retryDataSync, loadMoreReports } from '@/stores/data'
+import { store, publicReports, filteredReports, facilities, startDataSync, retryDataSync, loadMoreReports } from '@/stores/data'
 import {
   ui,
   resetFilters,
@@ -32,6 +34,7 @@ import ReportList from '@/components/ReportList.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import NearbyRadar from '@/components/NearbyRadar.vue'
 import EventsView from '@/views/EventsView.vue'
+import DashboardView from '@/views/DashboardView.vue'
 import AdminView from '@/views/AdminView.vue'
 import AdminCharts from '@/components/AdminCharts.vue'
 
@@ -44,12 +47,13 @@ vi.mock('vue-router', () => ({
 
 vi.mock('vue-turnstile', () => ({
   default: defineComponent({
-    props: ['modelValue'],
+    props: ['modelValue', 'action'],
     emits: ['update:modelValue'],
     methods: {
       reset() {},
     },
-    template: '<div data-testid="turnstile-stub"><button type="button" @click="$emit(\'update:modelValue\', \'stub-token\')">Solve</button></div>',
+    template:
+      '<div data-testid="turnstile-stub" :data-action="action"><button type="button" @click="$emit(\'update:modelValue\', \'stub-token\')">Solve</button></div>',
   }),
 }))
 
@@ -59,7 +63,7 @@ vi.mock('vue-chartjs', () => ({
   Line: defineComponent({ template: '<canvas data-testid="chart-line" />' }),
 }))
 
-describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination & Accessibility', () => {
+describe('End-to-end flows: Turnstile Auth & Reports, Pre-Moderation, Sync Alerts, Pagination & Accessibility', () => {
   beforeEach(async () => {
     localStorage.clear()
     resetFilters()
@@ -70,8 +74,9 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     ui.radar.active = false
     ui.radarPickMode = false
     routerPushMock.mockClear()
-    localDb.resetDemo()
-    await localDb.signOut()
+    verifyTurnstile.mockClear()
+    api.reset()
+    await api.signOut()
     store.error = null
     store.pulseError = null
     startDataSync()
@@ -79,7 +84,7 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     await flushPromises()
   })
 
-  it('hides admin navigation from the main site and removes anonymous sign-in', async () => {
+  it('hides admin navigation, removes all Demo Mode UI, and requires Turnstile for account verification in LoginModal', async () => {
     const header = mount(AppHeader, {
       global: {
         stubs: {
@@ -94,22 +99,40 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     const navHrefs = header.findAll('a').map((a) => a.attributes('to') || a.attributes('href'))
     expect(navHrefs).not.toContain('/cctv')
     expect(navHrefs).not.toContain('/admin')
-    expect(header.html()).not.toContain('/cctv')
-    expect(header.html()).not.toContain('/admin')
-    expect(header.text()).not.toContain('CCTV Depok')
+    expect(header.text()).not.toContain('MODE DEMO')
+    expect(header.text()).not.toContain('DEMO')
     expect(header.text()).not.toContain('Admin')
     header.unmount()
 
+    const auth = useAuth()
     ui.loginModalOpen = true
     const loginModal = mount(LoginModal, { attachTo: document.body })
     await flushPromises()
+    expect(loginModal.text()).not.toContain('Mode Demo')
     expect(loginModal.text()).not.toContain('Anonim')
-    expect(loginModal.text()).not.toContain('anonymously')
+    const turnstile = loginModal.find('[data-testid="turnstile-stub"]')
+    expect(turnstile.exists()).toBe(true)
+    expect(turnstile.attributes('data-action')).toBe('verify_account')
+
+    // Clicking login before solving Turnstile must be blocked with an alert
+    const googleBtn = loginModal.find('button.btn-primary')
+    await googleBtn.trigger('click')
+    await flushPromises()
+    expect(auth.state.user).toBeNull()
+    expect(loginModal.find('[role="alert"]').exists()).toBe(true)
+
+    // Solve Turnstile -> verifyTurnstile called with verify_account -> login succeeds
+    await turnstile.find('button').trigger('click')
+    await flushPromises()
+    await googleBtn.trigger('click')
+    await flushPromises()
+    expect(verifyTurnstile).toHaveBeenCalledWith('stub-token', 'verify_account')
+    expect(auth.state.user).toBeTruthy()
     loginModal.unmount()
     ui.loginModalOpen = false
   })
 
-  it('supports login, report creation in Demo Mode with clear warning, and private myReportIds tracking', async () => {
+  it('requires Turnstile for report submission and holds new citizen reports in pre-moderation until admin verifies', async () => {
     const auth = useAuth()
     expect(auth.state.user).toBeNull()
 
@@ -117,15 +140,19 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     const wrapper = mount(ReportModal, { attachTo: document.body })
     await flushPromises()
 
-    // Demo Mode warning must be visible & no anonymous sign-in button
-    expect(wrapper.text()).toContain('Mode Demo')
-    expect(wrapper.text()).toContain('localStorage')
-    expect(wrapper.text()).not.toContain('Masuk Anonim')
+    // No Demo Mode warning in ReportModal, and login gate has Turnstile
+    expect(wrapper.text()).not.toContain('Mode Demo')
+    expect(wrapper.text()).not.toContain('localStorage')
+    expect(wrapper.find('[data-testid="turnstile-stub"]').attributes('data-action')).toBe('verify_account')
 
-    // Log in as citizen
-    await auth.loginGoogle()
+    // Solve login gate Turnstile & sign in
+    await wrapper.find('[data-testid="turnstile-stub"] button').trigger('click')
+    await wrapper.find('button.btn-primary').trigger('click')
     await flushPromises()
     expect(auth.state.user).toBeTruthy()
+
+    // Pre-moderation notice is shown in report form
+    expect(wrapper.text()).toContain('diverifikasi admin terlebih dahulu')
 
     // Attempt submit with short title -> shows validation error
     await wrapper.find('#sg-report-title').setValue('Abc')
@@ -133,68 +160,88 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     await flushPromises()
     expect(wrapper.find('[role="alert"]').text()).toBeTruthy()
 
-    // Fill valid location inside Depok + valid title + Turnstile token
+    // Fill valid location inside Depok + valid title + report Turnstile token
     ui.draft = { lat: -6.372, lng: 106.819 }
     await flushPromises()
     await wrapper.find('#sg-report-title').setValue('Genangan air di Beji Timur')
-    await wrapper.find('[data-testid="turnstile-stub"] button').trigger('click')
+    const reportTurnstile = wrapper.find('[data-testid="turnstile-stub"]')
+    expect(reportTurnstile.attributes('data-action')).toBe('create_report')
+    await reportTurnstile.find('button').trigger('click')
     await flushPromises()
 
-    // Mock /api/verify-turnstile returning 404 (demo fallback)
-    globalThis.fetch = vi.fn(async () => new Response('', { status: 404 }))
-
     await wrapper.find('form').trigger('submit.prevent')
-    const created = await vi.waitFor(() => {
-      const hit = store.reports.find((r) => r.title === 'Genangan air di Beji Timur')
-      expect(hit).toBeTruthy()
-      return hit
-    }, { timeout: 2000 })
-    expect(created.authorId).toBeUndefined()
-    expect(store.myReportIds).toContain(created.id)
+    await new Promise((r) => setTimeout(r, 80))
+    await flushPromises()
+
+    // Report exists in backend as unverified, NOT visible publicly on map/list (anti-troll pre-moderation!)
+    const rawCreated = api.getAllReportsRaw().find((r) => r.title === 'Genangan air di Beji Timur')
+    expect(rawCreated).toBeTruthy()
+    expect(rawCreated.verified).toBe(false)
+    expect(rawCreated.authorId).toBeUndefined()
+    expect(store.myReportIds).toContain(rawCreated.id)
+    expect(publicReports.value.some((r) => r.id === rawCreated.id)).toBe(false)
+    expect(filteredReports.value.some((r) => r.id === rawCreated.id)).toBe(false)
     wrapper.unmount()
   })
 
-  it('supports admin username/password login and moderation flow (verify, mark resolved)', async () => {
+  it('requires Turnstile for admin login and publishes pending reports to public map only after admin verifies', async () => {
     const auth = useAuth()
+    // Public user cannot see the pending report fixture
+    expect(publicReports.value.some((r) => r.id === 'rep-pending-1')).toBe(false)
+
     const wrapper = mount(AdminView)
     await flushPromises()
 
-    // Mock /api/admin-login returning 404 so localDb uses offline demo credentials in unit test
-    globalThis.fetch = vi.fn(async () => new Response('', { status: 404 }))
+    const adminTurnstile = wrapper.find('[data-testid="turnstile-stub"]')
+    expect(adminTurnstile.exists()).toBe(true)
+    expect(adminTurnstile.attributes('data-action')).toBe('admin_login')
 
-    // Wrong password shows error alert
-    await wrapper.find('#sg-admin-user').setValue('demo-admin')
-    await wrapper.find('#sg-admin-pass').setValue('wrongpass')
+    // Submit without solving Turnstile -> rejected before hitting credentials
+    await wrapper.find('#sg-admin-user').setValue('test-admin')
+    await wrapper.find('#sg-admin-pass').setValue('test-admin-pass')
     await wrapper.find('form').trigger('submit.prevent')
-    await new Promise((r) => setTimeout(r, 100))
     await flushPromises()
     expect(auth.state.isAdmin).toBe(false)
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
 
-    // Correct offline demo username & password unlocks dashboard
-    await wrapper.find('#sg-admin-pass').setValue('demo-safegrid')
+    // Solve Turnstile + wrong password -> rejected
+    await adminTurnstile.find('button').trigger('click')
+    await wrapper.find('#sg-admin-pass').setValue('wrongpass')
+    await wrapper.find('form').trigger('submit.prevent')
+    await new Promise((r) => setTimeout(r, 80))
+    await flushPromises()
+    expect(auth.state.isAdmin).toBe(false)
+
+    // Solve Turnstile + correct password -> unlocks dashboard & loads pending reports
+    await wrapper.find('[data-testid="turnstile-stub"] button').trigger('click')
+    await wrapper.find('#sg-admin-pass').setValue('test-admin-pass')
     await wrapper.find('form').trigger('submit.prevent')
     await new Promise((r) => setTimeout(r, 120))
     await flushPromises()
     expect(auth.state.isAdmin).toBe(true)
 
-    const target = store.reports.find((r) => !r.verified)
+    const target = store.reports.find((r) => r.id === 'rep-pending-1')
     expect(target).toBeTruthy()
+    expect(target.verified).toBe(false)
 
     const rows = wrapper.findAll('tbody tr')
     const targetRow = rows.find((row) => row.text().includes(target.title))
     expect(targetRow).toBeTruthy()
+    expect(targetRow.text()).toContain('Menunggu Verifikasi')
 
+    // Admin verifies -> report becomes visible publicly!
     const verifyBtn = targetRow.findAll('button').find((b) => b.text().includes('Verifikasi'))
     await verifyBtn.trigger('click')
-    await new Promise((r) => setTimeout(r, 100))
+    await new Promise((r) => setTimeout(r, 80))
     await flushPromises()
 
     expect(store.reports.find((r) => r.id === target.id)?.verified).toBe(true)
+    expect(publicReports.value.some((r) => r.id === target.id)).toBe(true)
 
+    // Admin marks resolved
     const statusBtn = targetRow.findAll('button').find((b) => b.text().includes('Selesai'))
     await statusBtn.trigger('click')
-    await new Promise((r) => setTimeout(r, 100))
+    await new Promise((r) => setTimeout(r, 80))
     await flushPromises()
 
     expect(store.reports.find((r) => r.id === target.id)?.status).toBe('selesai')
@@ -217,8 +264,7 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     banner.unmount()
   })
 
-  it('supports pagination beyond 100 reports in Demo Mode', async () => {
-    const existing = JSON.parse(localStorage.getItem('sg_demo_reports_v2') || '[]')
+  it('supports pagination beyond 100 verified reports', async () => {
     const extra = Array.from({ length: 110 }, (_, idx) => ({
       id: `bulk-${idx}`,
       title: `Laporan antrean ${idx}`,
@@ -231,13 +277,13 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
       lng: 106.819,
       upvotes: 1,
       resolveVotes: 0,
-      verified: false,
+      verified: true,
       status: 'aktif',
       anonymous: false,
       adminNote: '',
       createdAt: Date.now() - (idx + 200) * 60_000,
     }))
-    localStorage.setItem('sg_demo_reports_v2', JSON.stringify([...existing, ...extra]))
+    api.seedReportsList(extra)
     retryDataSync()
     await new Promise((r) => setTimeout(r, 70))
     await flushPromises()
@@ -247,11 +293,11 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
 
     await loadMoreReports()
     await flushPromises()
-    expect(store.reports.length).toBe(existing.length + 110)
+    expect(store.reports.length).toBe(110)
     expect(store.hasMore).toBe(false)
   })
 
-  it('separates fresh Radar alerts (<= 72h) from older active reports (> 72h)', async () => {
+  it('separates fresh Radar alerts (<= 72h) from older active reports (> 72h) and only shows verified alerts', async () => {
     ui.radar.active = true
     ui.radar.lat = -6.3738
     ui.radar.lng = 106.833
@@ -260,8 +306,8 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     const wrapper = mount(NearbyRadar)
     await flushPromises()
 
-    // seedReports has Margonda traffic 2h ago (fresh) and 9h ago (fresh), plus RSUI / hospitals & schools nearby
     expect(wrapper.text()).toContain('Macet kronis Margonda depan Margo City')
+    expect(wrapper.text()).not.toContain('Tumpukan sampah belum diverifikasi')
     expect(wrapper.text()).toContain('RS Universitas Indonesia (RSUI)')
     expect(wrapper.text()).toContain('SMP Negeri 5 Depok')
     expect(wrapper.text()).toContain('72')
@@ -272,7 +318,6 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     const listWrapper = mount(ReportList)
     await flushPromises()
 
-    // Check WAI-ARIA tab switching via ArrowRight
     const firstTab = listWrapper.find('#tab-list-reports')
     const secondTab = listWrapper.find('#tab-list-facilities')
     expect(firstTab.attributes('aria-selected')).toBe('true')
@@ -280,12 +325,11 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     await flushPromises()
     expect(secondTab.attributes('aria-selected')).toBe('true')
 
-    // Cards must use native <button> controls (no non-focusable clickable <article>)
     const cardButtons = listWrapper.findAll('article button')
     expect(cardButtons.length).toBeGreaterThan(0)
     listWrapper.unmount()
 
-    const chartsWrapper = mount(AdminCharts, { props: { reports: store.reports } })
+    const chartsWrapper = mount(AdminCharts, { props: { reports: publicReports.value } })
     await flushPromises()
     expect(chartsWrapper.text()).toContain('Metodologi')
     expect(chartsWrapper.text()).toContain('BPS')
@@ -295,7 +339,6 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
   it('provides an interactive onboarding tutorial, persists dismissal, and launches the guided tour', async () => {
     expect(hasSeenOnboarding()).toBe(false)
 
-    // Header button opens interactive onboarding anytime
     const header = mount(AppHeader, {
       global: {
         stubs: {
@@ -315,7 +358,6 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     const onboarding = mount(OnboardingModal, { attachTo: document.body })
     await flushPromises()
 
-    // Step 1: toggle interactive layer playground syncs with ui.layers
     expect(onboarding.find('[data-testid="onboarding-step-0"]').exists()).toBe(true)
     await onboarding.find('[data-testid="onboarding-toggle-reports"]').trigger('click')
     await flushPromises()
@@ -324,7 +366,6 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     await flushPromises()
     expect(ui.layers.reports).toBe(true)
 
-    // Step 2: filter sandbox applies selected categories to ui.filters
     await onboarding.find('[data-testid="onboarding-next"]').trigger('click')
     await flushPromises()
     expect(onboarding.find('[data-testid="onboarding-step-1"]').exists()).toBe(true)
@@ -332,7 +373,6 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     await flushPromises()
     expect(onboarding.text()).toContain('Filter diterapkan ke peta!')
 
-    // Step 3: radar radius preview & Margonda activation
     await onboarding.find('[data-testid="onboarding-next"]').trigger('click')
     await flushPromises()
     expect(onboarding.find('[data-testid="onboarding-step-2"]').exists()).toBe(true)
@@ -345,11 +385,10 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     expect(ui.onboardingOpen).toBe(false)
     expect(hasSeenOnboarding()).toBe(true)
 
-    // Reopen at Step 4: community confirm sandbox + launch Guided Tour
     openOnboarding(3)
     await flushPromises()
     expect(onboarding.find('[data-testid="onboarding-step-3"]').exists()).toBe(true)
-    await onboarding.find('[data-testid="onboarding-demo-confirm"]').trigger('click')
+    await onboarding.find('[data-testid="onboarding-preview-confirm"]').trigger('click')
     await flushPromises()
     expect(onboarding.text()).toContain('Terkonfirmasi! (15 warga)')
 
@@ -366,13 +405,11 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     await flushPromises()
     expect(tour.text()).toContain('Titik 2 / 5')
 
-    // Escape closes guided tour cleanly
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     expect(ui.tourOpen).toBe(false)
     tour.unmount()
 
-    // Ensure closeOnboarding(false) does not set sg_onboarding_done when cleared
     localStorage.clear()
     openOnboarding(0)
     closeOnboarding(false)
@@ -383,7 +420,6 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     const wrapper = mount(NearbyRadar)
     await flushPromises()
 
-    // Simulate at Sawangan (Depok Barat)
     await wrapper.find('[data-testid="radar-preset-select"]').setValue('sawangan')
     await wrapper.find('[data-testid="radar-simulate-btn"]').trigger('click')
     await flushPromises()
@@ -395,20 +431,16 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     expect(wrapper.text()).toContain('Genangan depan simpang Sawangan')
     expect(wrapper.text()).toContain('RSUD Khidmat Sehat Afiat')
     expect(wrapper.text()).toContain('RS Permata Depok')
-    expect(wrapper.text()).not.toContain('CCTV Depok')
 
-    // Random spot simulation switches location
     await wrapper.find('[data-testid="radar-random-btn"]').trigger('click')
     await flushPromises()
     expect(ui.radar.active).toBe(true)
     expect(ui.radar.presetId).not.toBe('sawangan')
 
-    // Map pick mode button turns on radarPickMode
     await wrapper.find('[data-testid="radar-pick-map-btn"]').trigger('click')
     await flushPromises()
     expect(ui.radarPickMode).toBe(true)
 
-    // Custom coordinate simulation at GDC Cilodong
     activateRadarSimulation({ lat: -6.43979, lng: 106.82603, label: 'Alun-Alun GDC' }, 2)
     await flushPromises()
     expect(ui.radarPickMode).toBe(false)
@@ -434,8 +466,7 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     expect(links).not.toContain('/admin')
     header.unmount()
 
-    // AnnouncementTicker displays active messages and sanitizes javascript: links
-    await localDb.adminSaveTicker({
+    await api.adminSaveTicker({
       enabled: true,
       speed: 'fast',
       items: [
@@ -450,14 +481,13 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     expect(ticker.text()).toContain('Info Penting Banjir Sawangan')
     expect(ticker.html()).not.toContain('javascript:alert')
 
-    await localDb.adminSaveTicker({ enabled: false, speed: 'normal', items: [] })
+    await api.adminSaveTicker({ enabled: false, speed: 'normal', items: [] })
     await flushPromises()
     expect(ticker.find('[data-testid="announcement-ticker"]').exists()).toBe(false)
     ticker.unmount()
 
-    // EventsView filtering, detail modal nearby watch, and RSVP toggle
     const auth = useAuth()
-    await auth.loginGoogle()
+    await auth.loginGoogle('stub-token')
     await flushPromises()
 
     const evView = mount(EventsView, { attachTo: document.body })
@@ -471,7 +501,6 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     expect(gridText).toContain('Festival Kuliner')
     expect(gridText).not.toContain('Car Free Day')
 
-    // Open event detail modal and check nearby SafeGrid report/facilities integration
     const detailBtn = evView.find('[data-testid="events-grid"]').findAll('button').find((b) => b.text().trim() === 'Detail')
     await detailBtn.trigger('click')
     await flushPromises()
@@ -486,30 +515,29 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     evView.unmount()
   })
 
-  it('removes Seed Data from AdminView and supports multi-admin, ticker, events, and facility management', async () => {
-    globalThis.fetch = vi.fn(async () => new Response('', { status: 404 }))
+  it('supports multi-admin, ticker, events, and facility management without any Demo Mode remnants', async () => {
     const auth = useAuth()
     const wrapper = mount(AdminView, { attachTo: document.body })
     await flushPromises()
 
-    await wrapper.find('#sg-admin-user').setValue('demo-admin')
-    await wrapper.find('#sg-admin-pass').setValue('demo-safegrid')
+    await wrapper.find('#sg-admin-user').setValue('test-admin')
+    await wrapper.find('#sg-admin-pass').setValue('test-admin-pass')
+    await wrapper.find('[data-testid="turnstile-stub"] button').trigger('click')
     await wrapper.find('form').trigger('submit.prevent')
     await new Promise((r) => setTimeout(r, 120))
     await flushPromises()
     expect(auth.state.isAdmin).toBe(true)
+    expect(wrapper.find('[data-testid="admin-command-bar"]').exists()).toBe(true)
 
-    // Seed Data button must be completely removed
     expect(wrapper.text()).not.toContain('Isi Seed Data')
     expect(wrapper.text()).not.toContain('Reset Demo')
 
-    // 1. Add a new facility (RS) via Facility Management API / tab and verify reactive facilities store updates
     await wrapper.find('[data-testid="admin-tab-facilities"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Manajemen Tempat & Fasilitas Kota')
 
     const beforeFacCount = facilities.length
-    const facId = await localDb.adminSaveFacility(null, {
+    const facId = await api.adminSaveFacility(null, {
       name: 'RS Baru Aman Depok',
       type: 'rs',
       district: 'Beji',
@@ -523,11 +551,10 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     expect(facilities.length).toBe(beforeFacCount + 1)
     expect(facilities.some((f) => f.id === facId && f.name === 'RS Baru Aman Depok')).toBe(true)
 
-    // 2. Add a new Event via Event Management tab
     await wrapper.find('[data-testid="admin-tab-events"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Manajemen Event & Agenda Kota')
-    await localDb.adminCreateEvent({
+    await api.adminCreateEvent({
       title: 'Senam Pagi Balai Kota',
       category: 'olahraga',
       status: 'upcoming',
@@ -541,12 +568,11 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     await flushPromises()
     expect(store.events.some((e) => e.title === 'Senam Pagi Balai Kota')).toBe(true)
 
-    // 3. Add a new Admin account in Admin Team tab and sign in with the newly added admin
     await wrapper.find('[data-testid="admin-tab-admins"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Tambah Admin Baru')
 
-    await localDb.createAdminAccount({
+    await api.createAdminAccount({
       mode: 'credentials',
       username: 'petugas-limo',
       displayName: 'Petugas Limo',
@@ -557,12 +583,133 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     await flushPromises()
     expect(auth.state.isAdmin).toBe(false)
 
-    const okSub = await auth.loginAdmin('petugas-limo', 'limo-password-1')
+    const okSub = await auth.loginAdmin('petugas-limo', 'limo-password-1', 'stub-token')
     await flushPromises()
     expect(okSub).toBe(true)
     expect(auth.state.isAdmin).toBe(true)
     expect(auth.state.user.displayName).toBe('Petugas Limo')
 
     wrapper.unmount()
+  })
+
+  it('provides a dedicated Google User Dashboard showing pending/verified reports, admin replies, and joined events', async () => {
+    const auth = useAuth()
+
+    // Logged out: AppHeader hides /dashboard link and DashboardView shows Turnstile + Google login gate
+    const headerLoggedOut = mount(AppHeader, {
+      global: {
+        stubs: {
+          RouterLink: defineComponent({
+            props: { to: { type: String, default: '/' } },
+            template: '<a :href="to"><slot /></a>',
+          }),
+        },
+      },
+    })
+    await flushPromises()
+    expect(headerLoggedOut.find('[data-testid="nav-dashboard-link"]').exists()).toBe(false)
+    headerLoggedOut.unmount()
+
+    const dash = mount(DashboardView, {
+      global: {
+        stubs: {
+          RouterLink: defineComponent({
+            props: { to: { type: String, default: '/' } },
+            template: '<a :href="to"><slot /></a>',
+          }),
+        },
+      },
+    })
+    await flushPromises()
+    expect(dash.find('[data-testid="dashboard-login-gate"]').exists()).toBe(true)
+    expect(dash.find('[data-testid="turnstile-stub"]').attributes('data-action')).toBe('verify_account')
+
+    // Solve Turnstile & sign in with Google right from Dashboard gate
+    await dash.find('[data-testid="turnstile-stub"] button').trigger('click')
+    await dash.find('[data-testid="dashboard-google-login-btn"]').trigger('click')
+    await new Promise((r) => setTimeout(r, 80))
+    await flushPromises()
+
+    expect(auth.state.user?.email).toBe('warga@depok.id')
+    expect(dash.find('[data-testid="dashboard-login-gate"]').exists()).toBe(false)
+    expect(dash.text()).toContain('Warga Depok')
+    expect(dash.text()).toContain('warga@depok.id')
+    expect(dash.find('[data-testid="dashboard-rank-badge"]').exists()).toBe(true)
+    expect(dash.find('[data-testid="dashboard-district-monitor"]').exists()).toBe(true)
+
+    // Clicking "Lapor Baru" opens ReportModal RIGHT on Dashboard without navigating to map ('/')
+    routerPushMock.mockClear()
+    ui.reportModalOpen = false
+    await dash.find('[data-testid="dashboard-new-report-btn"]').trigger('click')
+    await flushPromises()
+    expect(ui.reportModalOpen).toBe(true)
+    expect(routerPushMock).not.toHaveBeenCalled()
+    ui.reportModalOpen = false
+
+    // AppHeader now exposes /dashboard link for the logged-in Google user
+    const headerLoggedIn = mount(AppHeader, {
+      global: {
+        stubs: {
+          RouterLink: defineComponent({
+            props: { to: { type: String, default: '/' } },
+            template: '<a :href="to"><slot /></a>',
+          }),
+        },
+      },
+    })
+    await flushPromises()
+    expect(headerLoggedIn.find('[data-testid="nav-dashboard-link"]').exists()).toBe(true)
+    headerLoggedIn.unmount()
+
+    // Submit a new report -> appears immediately in user dashboard as "Menunggu Verifikasi"
+    const repId = await api.createReport(
+      {
+        title: 'Lampu jalan mati di Beji Utara',
+        description: 'Gelap saat malam hari.',
+        category: 'keamanan',
+        district: 'Beji',
+        severity: 'tinggi',
+        lat: -6.372,
+        lng: 106.819,
+        anonymous: true,
+        details: { incidentType: 'minim_lampu', timeOfDay: 'malam' },
+      },
+      auth.state.user,
+      'stub-token',
+    )
+    await new Promise((r) => setTimeout(r, 80))
+    await flushPromises()
+
+    expect(dash.find('[data-testid="kpi-my-total"]').text()).toBe('1')
+    expect(dash.find('[data-testid="kpi-my-pending"]').text()).toBe('1')
+    expect(dash.find('[data-testid="kpi-my-verified"]').text()).toBe('0')
+    expect(dash.find('[data-testid="dashboard-reports-list"]').text()).toContain('Lampu jalan mati di Beji Utara')
+    expect(dash.find('[data-testid="dashboard-reports-list"]').text()).toContain('Menunggu Verifikasi')
+
+    // Admin verifies the report and adds an official note -> Dashboard updates live to Verified + shows note
+    await api.adminUpdateReport(repId, {
+      verified: true,
+      adminNote: 'Tim Dishub sedang menjadwalkan perbaikan lampu.',
+    })
+    await new Promise((r) => setTimeout(r, 80))
+    await flushPromises()
+
+    expect(dash.find('[data-testid="kpi-my-pending"]').text()).toBe('0')
+    expect(dash.find('[data-testid="kpi-my-verified"]').text()).toBe('1')
+    expect(dash.find('[data-testid="dashboard-reports-list"]').text()).toContain(
+      'Tim Dishub sedang menjadwalkan perbaikan lampu.',
+    )
+
+    // RSVP to an event and check "Event Diikuti" tab
+    await api.toggleEventRsvp('evt-cfd', auth.state.user.uid, false)
+    store.myEventRsvpIds = ['evt-cfd']
+    await flushPromises()
+
+    expect(dash.find('[data-testid="kpi-my-events"]').text()).toBe('1')
+    await dash.find('[data-testid="dashboard-tab-events"]').trigger('click')
+    await flushPromises()
+    expect(dash.find('[data-testid="dashboard-events-list"]').text()).toContain('Car Free Day Margonda')
+
+    dash.unmount()
   })
 })

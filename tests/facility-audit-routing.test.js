@@ -1,18 +1,24 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
-vi.mock('@/lib/firebase', () => ({
-  firebaseEnabled: false,
-  app: null,
-  auth: null,
-  db: null,
-  googleProvider: null,
-}))
+const { mockApi } = vi.hoisted(() => ({ mockApi: null }))
+void mockApi
+
+vi.mock('@/lib/api', async () => {
+  const { createMockApi } = await import('./helpers/mockApi.js')
+  const instance = createMockApi()
+  return {
+    api: instance,
+    TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+    turnstileIsTestKey: true,
+    verifyTurnstile: vi.fn(async (token) => Boolean(token)),
+  }
+})
 
 import facilitiesData from '@/data/depokFacilities.json'
 import { DEPOK_BOUNDS, validateAndSanitizeFacility } from '../shared/depokBoundary.js'
 import { inDepok, directionsUrl, facilityDirectionsUrl, resolveNavCoords, osmUrl } from '@/utils/geo'
-import { localDb } from '@/lib/localDb'
+import { api } from '@/lib/api'
 import { store, startDataSync, findFacility } from '@/stores/data'
 import { ui, selectItem, clearSelection } from '@/stores/ui'
 import DetailPanel from '@/components/DetailPanel.vue'
@@ -130,7 +136,7 @@ describe('DetailPanel field-audit sync and Google Maps directions button', () =>
   beforeEach(async () => {
     localStorage.clear()
     clearSelection()
-    localDb.resetDemo()
+    api.reset()
     store.error = null
     startDataSync()
     await new Promise((r) => setTimeout(r, 60))
@@ -151,7 +157,7 @@ describe('DetailPanel field-audit sync and Google Maps directions button', () =>
 
     // Live sync: admin updates RS Meilia Cibubur field audit + Maps entrance coordinates
     const current = findFacility('rs-meilia-cibubur')
-    await localDb.adminSaveFacility('rs-meilia-cibubur', {
+    await api.adminSaveFacility('rs-meilia-cibubur', {
       ...current,
       coordSource: 'admin_verified',
       mapsLat: -6.37612,

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { describe, it, expect, vi } from 'vitest'
 import { verifyTurnstileToken } from '../shared/turnstileServer.js'
+import { handleVerifyTurnstile } from '../api/verify-turnstile.js'
 import { handleCreateReport } from '../api/create-report.js'
 import { handleAdminLogin } from '../shared/adminAuthServer.js'
 import {
@@ -43,6 +44,34 @@ describe('Turnstile & /api/create-report server security', () => {
     expect(res.success).toBe(false)
     expect(res.status).toBe(503)
     expect(res.errors).toContain('turnstile-secret-not-configured')
+  })
+
+  it('verifies account Turnstile tokens via /api/verify-turnstile and rejects invalid actions', async () => {
+    const badAction = await handleVerifyTurnstile({
+      method: 'POST',
+      body: { token: 'ok-tok', action: 'evil_action' },
+      env: { TURNSTILE_SECRET_KEY: 'real-secret' },
+    })
+    expect(badAction.status).toBe(400)
+    expect(badAction.payload.errors).toContain('invalid-action')
+
+    const okRes = await handleVerifyTurnstile({
+      method: 'POST',
+      body: { token: 'ok-tok', action: 'verify_account' },
+      env: { TURNSTILE_SECRET_KEY: 'real-secret' },
+      fetchImpl: async () => new Response(JSON.stringify({ success: true, action: 'verify_account' }), { status: 200 }),
+    })
+    expect(okRes.status).toBe(200)
+    expect(okRes.payload.success).toBe(true)
+
+    const mismatch = await handleVerifyTurnstile({
+      method: 'POST',
+      body: { token: 'ok-tok', action: 'verify_account' },
+      env: { TURNSTILE_SECRET_KEY: 'real-secret' },
+      fetchImpl: async () => new Response(JSON.stringify({ success: true, action: 'create_report' }), { status: 200 }),
+    })
+    expect(mismatch.status).toBe(403)
+    expect(mismatch.payload.errors).toContain('action-mismatch')
   })
 
   it('rejects unauthenticated report creation (401)', async () => {
@@ -191,6 +220,9 @@ describe('Turnstile & /api/create-report server security', () => {
 
     const myIdxWrite = capturedCommit.writes.find((w) => w.update.name.includes('/userReports/uid-secret-999/items/'))
     expect(myIdxWrite).toBeTruthy()
+    expect(myIdxWrite.update.fields.title.stringValue).toBe('Begal dini hari Jl. Juanda')
+    expect(myIdxWrite.update.fields.category.stringValue).toBe('keamanan')
+    expect(myIdxWrite.update.fields.district.stringValue).toBe('Sukmajaya')
   })
 
   it('enforces server-side rate limiting (429) within 15s cooldown', async () => {
@@ -258,12 +290,17 @@ describe('Turnstile & /api/create-report server security', () => {
 describe('firestore.rules structural security invariants', () => {
   const rules = fs.readFileSync('firestore.rules', 'utf8')
 
-  it('blocks non-admin direct create on /reports so Turnstile cannot be bypassed', () => {
+  it('enforces pre-moderation (verified == true) for public report reads & votes and blocks non-admin direct create', () => {
     const reportsStart = rules.indexOf('match /reports/{reportId}')
     const subStart = rules.indexOf('match /confirmations/{uid}')
     const reportsBlock = rules.slice(reportsStart, subStart)
+    expect(reportsBlock).toContain('allow read: if resource.data.verified == true || isAdmin();')
     expect(reportsBlock).toContain('allow create: if isAdmin() && validPublicReportFields(request.resource.data);')
     expect(reportsBlock).not.toMatch(/allow create:\s*if\s+isSignedIn\(\)/)
+    expect(rules).toContain('resource.data.verified == true')
+    expect(fs.existsSync('src/lib/localDb.js')).toBe(false)
+    expect(fs.existsSync('src/data/demoDefaults.js')).toBe(false)
+    expect(fs.existsSync('src/data/seedReports.js')).toBe(false)
   })
 
   it('prevents storing authorId, confirmedBy, or resolvedBy on public reports and protects private collections', () => {
@@ -292,47 +329,94 @@ describe('firestore.rules structural security invariants', () => {
   })
 })
 
-describe('/api/admin-login server credential verification', () => {
-  it('fails closed with 503 when ADMIN_USERNAME or ADMIN_PASSWORD is not configured', async () => {
-    const res = await handleAdminLogin({
+describe('/api/admin-login server credential & Turnstile verification', () => {
+  const okTurnstileFetch = async (url) => {
+    if (String(url).includes('challenges.cloudflare.com/turnstile')) {
+      return new Response(JSON.stringify({ success: true, action: 'admin_login' }), { status: 200 })
+    }
+    throw new Error('Unexpected fetch: ' + url)
+  }
+
+  it('rejects admin login when Turnstile token is missing or fails verification', async () => {
+    const missing = await handleAdminLogin({
       method: 'POST',
       body: { username: 'test-admin', password: 'test-password' },
-      env: {},
+      env: { TURNSTILE_SECRET_KEY: 'real-secret' },
     })
-    expect(res.status).toBe(503)
-    expect(res.payload.error).toBe('admin-credentials-not-configured')
+    expect(missing.status).toBe(400)
+    expect(missing.payload.error).toBe('turnstile-failed')
+
+    const failed = await handleAdminLogin({
+      method: 'POST',
+      body: { username: 'test-admin', password: 'test-password', turnstileToken: 'bad-tok' },
+      env: { TURNSTILE_SECRET_KEY: 'real-secret' },
+      fetchImpl: async () => new Response(JSON.stringify({ success: false, 'error-codes': ['invalid-input-response'] }), { status: 200 }),
+    })
+    expect(failed.status).toBe(403)
+    expect(failed.payload.error).toBe('turnstile-failed')
   })
 
-  it('rejects invalid admin credentials with 401', async () => {
-    const res = await handleAdminLogin({
+  it('fails closed with 503 when ADMIN_USERNAME/PASSWORD or Firebase Service Account is not configured (no Demo Mode)', async () => {
+    const noCreds = await handleAdminLogin({
       method: 'POST',
-      body: { username: 'test-admin', password: 'wrong-password' },
-      env: { ADMIN_USERNAME: 'test-admin', ADMIN_PASSWORD: 'test-secret-password' },
+      body: { username: 'test-admin', password: 'test-password', turnstileToken: 'ok-tok' },
+      env: { TURNSTILE_SECRET_KEY: 'real-secret' },
+      fetchImpl: okTurnstileFetch,
     })
-    expect(res.status).toBe(401)
-    expect(res.payload.error).toBe('invalid-credentials')
-  })
+    expect(noCreds.status).toBe(503)
+    expect(noCreds.payload.error).toBe('admin-credentials-not-configured')
 
-  it('authenticates configured admin credentials in Demo Mode and issues custom token in Firebase Mode', async () => {
-    const demoRes = await handleAdminLogin({
+    const noFirebase = await handleAdminLogin({
       method: 'POST',
-      body: { username: 'test-admin', password: 'test-secret-password' },
-      env: { ADMIN_USERNAME: 'test-admin', ADMIN_PASSWORD: 'test-secret-password' },
-    })
-    expect(demoRes.status).toBe(200)
-    expect(demoRes.payload.mode).toBe('demo')
-
-    const sa = await generateTestServiceAccount()
-    const fbRes = await handleAdminLogin({
-      method: 'POST',
-      body: { username: 'test-admin', password: 'test-secret-password' },
+      body: { username: 'test-admin', password: 'test-secret-password', turnstileToken: 'ok-tok' },
       env: {
         ADMIN_USERNAME: 'test-admin',
         ADMIN_PASSWORD: 'test-secret-password',
-        VITE_FIREBASE_API_KEY: 'api-key',
-        VITE_FIREBASE_PROJECT_ID: 'safegrid-test',
-        FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(sa),
+        TURNSTILE_SECRET_KEY: 'real-secret',
       },
+      fetchImpl: okTurnstileFetch,
+    })
+    expect(noFirebase.status).toBe(503)
+    expect(noFirebase.payload.error).toBe('server-firebase-admin-not-configured')
+  })
+
+  it('rejects invalid admin credentials with 401 and issues Firebase custom token for valid credentials', async () => {
+    const sa = await generateTestServiceAccount()
+    const env = {
+      ADMIN_USERNAME: 'test-admin',
+      ADMIN_PASSWORD: 'test-secret-password',
+      TURNSTILE_SECRET_KEY: 'real-secret',
+      VITE_FIREBASE_API_KEY: 'api-key',
+      VITE_FIREBASE_PROJECT_ID: 'safegrid-test',
+      FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(sa),
+    }
+
+    const wrongRes = await handleAdminLogin({
+      method: 'POST',
+      body: { username: 'test-admin', password: 'wrong-password', turnstileToken: 'ok-tok' },
+      env,
+      fetchImpl: async (url) => {
+        const u = String(url)
+        if (u.includes('challenges.cloudflare.com/turnstile')) {
+          return new Response(JSON.stringify({ success: true, action: 'admin_login' }), { status: 200 })
+        }
+        if (u.includes('oauth2.googleapis.com/token')) {
+          return new Response(JSON.stringify({ access_token: 'goog-tok', expires_in: 3600 }), { status: 200 })
+        }
+        if (u.includes('/documents/adminAccounts/')) {
+          return new Response(JSON.stringify({ error: { status: 'NOT_FOUND' } }), { status: 404 })
+        }
+        throw new Error('Unexpected fetch: ' + u)
+      },
+    })
+    expect(wrongRes.status).toBe(401)
+    expect(wrongRes.payload.error).toBe('invalid-credentials')
+
+    const fbRes = await handleAdminLogin({
+      method: 'POST',
+      body: { username: 'test-admin', password: 'test-secret-password', turnstileToken: 'ok-tok' },
+      env,
+      fetchImpl: okTurnstileFetch,
     })
     expect(fbRes.status).toBe(200)
     expect(fbRes.payload.mode).toBe('firebase')
@@ -370,6 +454,9 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
 
     const mockFetch = vi.fn(async (url, opts = {}) => {
       const u = String(url)
+      if (u.includes('challenges.cloudflare.com/turnstile')) {
+        return new Response(JSON.stringify({ success: true, action: 'admin_login' }), { status: 200 })
+      }
       if (u.includes('identitytoolkit.googleapis.com/v1/accounts:lookup')) {
         const body = JSON.parse(opts.body)
         if (body.idToken === 'citizen-token') {
@@ -452,8 +539,8 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
     // New sub-admin can now log in via handleAdminLogin
     const subLogin = await handleAdminLogin({
       method: 'POST',
-      body: { username: 'petugas-beji', password: 'beji-pass-999' },
-      env,
+      body: { username: 'petugas-beji', password: 'beji-pass-999', turnstileToken: 'ok-tok' },
+      env: { ...env, TURNSTILE_SECRET_KEY: 'real-secret' },
       fetchImpl: mockFetch,
     })
     expect(subLogin.status).toBe(200)
@@ -478,6 +565,9 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
     const patchedPaths = []
     const mockFetch = vi.fn(async (url, opts = {}) => {
       const u = String(url)
+      if (u.includes('challenges.cloudflare.com/turnstile')) {
+        return new Response(JSON.stringify({ success: true, action: 'admin_login' }), { status: 200 })
+      }
       if (u.includes('oauth2.googleapis.com/token')) {
         return new Response(JSON.stringify({ access_token: 'goog-tok', expires_in: 3600 }), { status: 200 })
       }
@@ -490,10 +580,11 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
 
     const res = await handleAdminLogin({
       method: 'POST',
-      body: { username: 'root', password: 'root-password-123' },
+      body: { username: 'root', password: 'root-password-123', turnstileToken: 'ok-tok' },
       env: {
         ADMIN_USERNAME: 'root',
         ADMIN_PASSWORD: 'root-password-123',
+        TURNSTILE_SECRET_KEY: 'real-secret',
         VITE_FIREBASE_API_KEY: 'api-key',
         VITE_FIREBASE_PROJECT_ID: 'safegrid-test',
         FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(sa),
@@ -513,6 +604,9 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
     const commits = []
     const mockFetch = vi.fn(async (url, opts = {}) => {
       const u = String(url)
+      if (u.includes('challenges.cloudflare.com/turnstile')) {
+        return new Response(JSON.stringify({ success: true, action: 'admin_login' }), { status: 200 })
+      }
       if (u.includes('identitytoolkit.googleapis.com/v1/accounts:lookup')) {
         const body = JSON.parse(opts.body)
         if (body.idToken === 'citizen-token') {

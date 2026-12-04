@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { ui, resetFilters, hasActiveFilters } from '@/stores/ui'
-import { store, facilities } from '@/stores/data'
+import { store, publicReports, facilities } from '@/stores/data'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES, FACILITY_TYPES, A11Y_TAGS, RADAR_ALERT_CATEGORIES, isReportStale } from '@/config/categories'
@@ -52,7 +52,7 @@ function toggleA11y(tag) {
 
 const catCounts = computed(() => {
   const map = {}
-  for (const r of store.reports) {
+  for (const r of publicReports.value) {
     if (ui.filters.status !== 'semua' && r.status !== ui.filters.status) continue
     map[r.category] = (map[r.category] || 0) + 1
   }
@@ -69,7 +69,7 @@ const groupCounts = computed(() => {
 
 const alertCount = computed(() => {
   if (!ui.radar.active || ui.radar.lat == null) return 0
-  return store.reports.filter(
+  return publicReports.value.filter(
     (r) =>
       r.status === 'aktif' &&
       !isReportStale(r) &&

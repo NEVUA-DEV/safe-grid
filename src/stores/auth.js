@@ -1,5 +1,5 @@
 import { reactive, readonly } from 'vue'
-import { api } from '@/lib/api'
+import { api, verifyTurnstile } from '@/lib/api'
 import { toast } from './ui'
 import { t } from '@/lib/i18n'
 
@@ -52,9 +52,26 @@ export function useAuth() {
   start()
   return {
     state: readonly(state),
-    loginGoogle: () => wrap(() => api.signInGoogle(), t('toast.loginOk')),
-    loginAdmin: async (username, password) => {
-      const ok = await wrap(() => api.signInAdmin(username, password), t('toast.loginOk'), false)
+    loginGoogle: async (turnstileToken) => {
+      state.lastError = ''
+      if (!turnstileToken) {
+        state.lastError = 'turnstile-missing'
+        return false
+      }
+      const verified = await verifyTurnstile(turnstileToken, 'verify_account')
+      if (!verified) {
+        state.lastError = 'turnstile-failed'
+        return false
+      }
+      return wrap(() => api.signInGoogle(), t('toast.loginOk'))
+    },
+    loginAdmin: async (username, password, turnstileToken) => {
+      state.lastError = ''
+      if (!turnstileToken) {
+        state.lastError = 'turnstile-missing'
+        return false
+      }
+      const ok = await wrap(() => api.signInAdmin(username, password, turnstileToken), t('toast.loginOk'), false)
       if (ok) {
         const currentUser = api.getCurrentUser?.() || state.user
         if (currentUser) {

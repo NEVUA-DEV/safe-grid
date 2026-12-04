@@ -1,7 +1,6 @@
 /**
  * Inisialisasi Firebase (Auth & Firestore).
- * Jika variabel VITE_FIREBASE_* belum diisi, `firebaseEnabled = false`
- * dan aplikasi otomatis memakai MODE DEMO (src/lib/localDb.js).
+ * Variabel environment VITE_FIREBASE_* wajib dikonfigurasi di .env.local / Vercel.
  */
 import { initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'

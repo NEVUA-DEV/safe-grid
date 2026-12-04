@@ -2,16 +2,14 @@
 import { watch, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ui, openReportModal, selectItem, flyTo } from '@/stores/ui'
-import { store, filteredReports, filteredFacilities, findReport, findFacility, findEvent, kpi } from '@/stores/data'
-import { isDemo } from '@/lib/api'
+import { store, publicReports, filteredReports, filteredFacilities, findReport, findFacility, findEvent, publicKpi } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import LayerSidebar from '@/components/LayerSidebar.vue'
 import DepokMap from '@/components/DepokMap.vue'
 import ReportList from '@/components/ReportList.vue'
 import DetailPanel from '@/components/DetailPanel.vue'
-import ReportModal from '@/components/ReportModal.vue'
 import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
-import { Map, List, SlidersHorizontal, Radar, Plus, Info } from 'lucide-vue-next'
+import { Map, List, SlidersHorizontal, Radar, Plus } from 'lucide-vue-next'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -106,7 +104,7 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
       <div class="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono text-base-content/75 ml-auto">
         <span>
           <strong class="text-base-content">{{ filteredReports.length }}</strong>
-          <template v-if="store.hasMore && kpi.total > store.reports.length"> / {{ kpi.total }}</template>
+          <template v-if="store.hasMore && publicKpi.total > publicReports.length"> / {{ publicKpi.total }}</template>
           {{ t('home.activeReports') }}
         </span>
         <span class="hidden sm:inline" aria-hidden="true">·</span>
@@ -202,20 +200,12 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
             <span class="inline-flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-primary animate-pulse" />
               <strong class="text-base-content">{{ filteredReports.length }}</strong>
-              <template v-if="store.hasMore && kpi.total > store.reports.length"> / {{ kpi.total }}</template>
+              <template v-if="store.hasMore && publicKpi.total > publicReports.length"> / {{ publicKpi.total }}</template>
               {{ t('home.activeReports') }}
             </span>
             <span class="opacity-30" aria-hidden="true">·</span>
             <span>
               <strong class="text-base-content">{{ filteredFacilities.length }}</strong> {{ t('home.facilities') }}
-            </span>
-            <span
-              v-if="isDemo"
-              class="inline-flex items-center gap-1 text-warning font-semibold pl-1 border-l border-base-300"
-              :title="t('home.demoBannerDesc')"
-            >
-              <Info class="w-3.5 h-3.5" />
-              {{ t('app.demoMode') }}
             </span>
           </div>
         </div>
@@ -239,7 +229,5 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
 
       <DetailPanel />
     </div>
-
-    <ReportModal />
   </div>
 </template>

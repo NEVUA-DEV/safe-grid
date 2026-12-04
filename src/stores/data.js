@@ -8,7 +8,7 @@ import { FACILITY_TYPE_MAP } from '@/config/categories'
 import { toMillis } from '@/utils/time'
 import facilitiesData from '@/data/depokFacilities.json'
 
-/* ---------- Data dasar fasilitas (Layer 2) — digabung reaktif dengan Firestore/demo ---------- */
+/* ---------- Data dasar fasilitas (Layer 2) — digabung reaktif dengan Firestore ---------- */
 export const BASE_FACILITIES = facilitiesData.facilities.map((f) => ({
   ...f,
   group: FACILITY_TYPE_MAP[f.type]?.group || 'transport',
@@ -40,6 +40,7 @@ export const store = reactive({
   facilitiesSyncedAt: null,
   serverCounts: null,
   myReportIds: [],
+  myReportItems: [],
   confirmedIds: [],
   resolvedIds: [],
   myEventRsvpIds: [],
@@ -116,6 +117,7 @@ let unsubMyEventRsvps = null
 let unsubTicker = null
 let unsubAdminLogs = null
 let authWatcherBound = false
+let currentReportsIncludeUnverified = false
 const knownIds = new Set()
 
 function mergeReports() {
@@ -127,14 +129,77 @@ function mergeReports() {
   store.reports = sortByNewest([...byId.values()])
 }
 
-export async function refreshCounts() {
+export async function refreshCounts(forceIncludeUnverified) {
   try {
     if (typeof api.getReportCounts === 'function') {
-      store.serverCounts = await api.getReportCounts()
+      const { state } = useAuth()
+      const includeUnverified =
+        typeof forceIncludeUnverified === 'boolean' ? forceIncludeUnverified : Boolean(state.isAdmin)
+      const counts = await api.getReportCounts({ includeUnverified })
+      store.serverCounts = counts ? { ...counts, includeUnverified } : null
     }
   } catch (err) {
+    store.serverCounts = null
     console.warn('[counts] gagal mengambil total server:', err)
   }
+}
+
+function attachReportsListener(includeUnverified = false) {
+  if (unsubReports) {
+    unsubReports()
+    unsubReports = null
+  }
+  currentReportsIncludeUnverified = Boolean(includeUnverified)
+  liveItems = []
+  olderItems = []
+  headLastDoc = null
+  tailLastDoc = null
+  knownIds.clear()
+  initialLoaded = false
+  store.loading = true
+  store.hasMore = false
+  store.serverCounts = null
+
+  unsubReports = api.subscribeReports(
+    (payload) => {
+      const list = Array.isArray(payload) ? payload : payload.items || []
+      const mySet = new Set(store.myReportIds)
+
+      if (initialLoaded) {
+        for (const r of list) {
+          if (r.verified && !knownIds.has(r.id) && !mySet.has(r.id)) {
+            toast(t('toast.newReport', { title: r.title }), 'info', 5000)
+          }
+        }
+      }
+      knownIds.clear()
+      list.forEach((r) => knownIds.add(r.id))
+      initialLoaded = true
+
+      liveItems = list
+      headLastDoc = payload?.lastDoc || null
+      if (!olderItems.length) {
+        tailLastDoc = headLastDoc
+        store.hasMore = Boolean(payload?.hasMore)
+      }
+      mergeReports()
+      store.error = null
+      store.loading = false
+      store.lastSyncedAt = Date.now()
+      refreshCounts(currentReportsIncludeUnverified)
+    },
+    (err) => {
+      console.error('[sync:reports]', err)
+      const msg = err?.message || String(err)
+      if (!store.error) {
+        toast(t('sync.errorToast'), 'error', 5000)
+      }
+      store.error = msg
+      store.loading = false
+    },
+    undefined,
+    { includeUnverified: currentReportsIncludeUnverified },
+  )
 }
 
 export async function syncEventRsvpsForUser(uid) {
@@ -173,16 +238,27 @@ function bindAuthSubscriptions() {
       }
 
       store.myReportIds = []
+      store.myReportItems = []
       store.confirmedIds = []
       store.resolvedIds = []
       store.myEventRsvpIds = []
       store.adminLogs = []
 
-      if (uid && typeof api.subscribeMyReportIds === 'function') {
+      if (uid && typeof api.subscribeMyReports === 'function') {
+        unsubMyReports = api.subscribeMyReports(
+          uid,
+          (items) => {
+            store.myReportItems = Array.isArray(items) ? items : []
+            store.myReportIds = store.myReportItems.map((it) => it.id)
+          },
+          (err) => console.warn('[myReports]', err),
+        )
+      } else if (uid && typeof api.subscribeMyReportIds === 'function') {
         unsubMyReports = api.subscribeMyReportIds(
           uid,
           (idSet) => {
             store.myReportIds = [...idSet]
+            store.myReportItems = store.myReportIds.map((id) => ({ id }))
           },
           (err) => console.warn('[myReports]', err),
         )
@@ -205,57 +281,22 @@ function bindAuthSubscriptions() {
           (err) => console.warn('[adminLogs]', err),
         )
       }
+      if (started && Boolean(isAdmin) !== currentReportsIncludeUnverified) {
+        attachReportsListener(Boolean(isAdmin))
+      }
     },
     { immediate: true },
   )
 }
 
 function attachListeners() {
-  if (unsubReports) unsubReports()
   if (unsubPulse) unsubPulse()
   if (unsubFacilities) unsubFacilities()
   if (unsubEvents) unsubEvents()
   if (unsubTicker) unsubTicker()
 
-  store.loading = true
-  unsubReports = api.subscribeReports(
-    (payload) => {
-      const list = Array.isArray(payload) ? payload : payload.items || []
-      const mySet = new Set(store.myReportIds)
-
-      if (initialLoaded) {
-        for (const r of list) {
-          if (!knownIds.has(r.id) && !mySet.has(r.id)) {
-            toast(t('toast.newReport', { title: r.title }), 'info', 5000)
-          }
-        }
-      }
-      knownIds.clear()
-      list.forEach((r) => knownIds.add(r.id))
-      initialLoaded = true
-
-      liveItems = list
-      headLastDoc = payload?.lastDoc || null
-      if (!olderItems.length) {
-        tailLastDoc = headLastDoc
-        store.hasMore = Boolean(payload?.hasMore)
-      }
-      mergeReports()
-      store.error = null
-      store.loading = false
-      store.lastSyncedAt = Date.now()
-      refreshCounts()
-    },
-    (err) => {
-      console.error('[sync:reports]', err)
-      const msg = err?.message || String(err)
-      if (!store.error) {
-        toast(t('sync.errorToast'), 'error', 5000)
-      }
-      store.error = msg
-      store.loading = false
-    },
-  )
+  const { state } = useAuth()
+  attachReportsListener(Boolean(state.isAdmin))
 
   unsubPulse = api.subscribePulse(
     (map) => {
@@ -323,7 +364,9 @@ export async function loadMoreReports() {
   if (!cursor || store.loadingMore || !store.hasMore || typeof api.fetchMoreReports !== 'function') return
   store.loadingMore = true
   try {
-    const page = await api.fetchMoreReports(cursor)
+    const page = await api.fetchMoreReports(cursor, undefined, {
+      includeUnverified: currentReportsIncludeUnverified,
+    })
     if (page.items?.length) {
       olderItems = [...olderItems, ...page.items]
       mergeReports()
@@ -371,12 +414,56 @@ function matchesSearch(text, q) {
   return text.toLowerCase().includes(q)
 }
 
-/** Laporan setelah filter kategori / status / kecamatan / pencarian */
+/** Hanya laporan yang sudah diverifikasi admin untuk tampilan publik (anti-spam/jahil) */
+export const publicReports = computed(() => store.reports.filter((r) => Boolean(r.verified)))
+
+/** Laporan milik pengguna yang sedang login (gabungan snapshot pribadi + status live terverifikasi) */
+export const myReports = computed(() => {
+  const liveById = new Map(store.reports.map((r) => [r.id, r]))
+  const merged = store.myReportItems.map((item) => {
+    const live = liveById.get(item.id)
+    if (live) {
+      return {
+        ...item,
+        ...live,
+        moderationState: live.verified ? (live.status === 'selesai' ? 'resolved' : 'verified') : 'pending',
+      }
+    }
+    return {
+      title: '',
+      description: '',
+      category: 'macet',
+      district: '',
+      region: '',
+      severity: 'sedang',
+      anonymous: false,
+      imageUrl: '',
+      ...item,
+      verified: false,
+      status: 'aktif',
+      upvotes: 1,
+      resolveVotes: 0,
+      adminNote: '',
+      moderationState: 'pending',
+    }
+  })
+  return sortByNewest(merged)
+})
+
+/** Event Kota yang sedang diikuti (RSVP) oleh pengguna yang login */
+export const myEvents = computed(() => {
+  const rsvpSet = new Set(store.myEventRsvpIds)
+  return store.events
+    .filter((ev) => rsvpSet.has(ev.id))
+    .sort((a, b) => (a.startAt || 0) - (b.startAt || 0))
+})
+
+/** Laporan publik setelah filter kategori / status / kecamatan / pencarian */
 export const filteredReports = computed(() => {
   const f = ui.filters
   const q = ui.search.trim().toLowerCase()
   const mySet = new Set(store.myReportIds)
-  return store.reports.filter((r) => {
+  return publicReports.value.filter((r) => {
     if (!f.categories.includes(r.category)) return false
     if (f.status !== 'semua' && r.status !== f.status) return false
     if (f.verifiedOnly && !r.verified) return false
@@ -414,7 +501,7 @@ export const filteredMapEvents = computed(() => {
 })
 
 export const kpi = computed(() => {
-  if (store.serverCounts) {
+  if (store.serverCounts && store.serverCounts.includeUnverified) {
     return store.serverCounts
   }
   const r = store.reports
@@ -426,9 +513,32 @@ export const kpi = computed(() => {
   }
 })
 
+export const publicKpi = computed(() => {
+  if (store.serverCounts && !store.serverCounts.includeUnverified) {
+    return store.serverCounts
+  }
+  const r = publicReports.value
+  return {
+    total: r.length,
+    unverified: 0,
+    active: r.filter((x) => x.status === 'aktif').length,
+    done: r.filter((x) => x.status === 'selesai').length,
+  }
+})
+
 export const loadedCoverage = computed(() => {
   const loaded = store.reports.length
   const total = Math.max(loaded, kpi.value.total)
+  return {
+    loaded,
+    total,
+    truncated: store.hasMore || loaded < total,
+  }
+})
+
+export const publicLoadedCoverage = computed(() => {
+  const loaded = publicReports.value.length
+  const total = Math.max(loaded, publicKpi.value.total)
   return {
     loaded,
     total,

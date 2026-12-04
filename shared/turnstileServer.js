@@ -4,6 +4,7 @@
  * agar test dummy secret tidak pernah lolos diam-diam.
  */
 export const DUMMY_TEST_SECRET = '1x0000000000000000000000000000000AA'
+export const ALLOWED_TURNSTILE_ACTIONS = ['verify_account', 'admin_login', 'create_report']
 
 export function isProductionEnv(env = {}) {
   return (

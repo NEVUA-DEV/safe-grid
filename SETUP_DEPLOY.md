@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan langkah lengkap dari nol sampai website **SafeGrid** live online **100% gratis (tanpa kartu kredit)**.
 
-> Tanpa konfigurasi apa pun, website berjalan dalam **MODE DEMO** memakai `localStorage` browser masing-masing (data tidak bersama dan tidak tersimpan ke server).
+> Pastikan `.env.local` (lokal) dan Environment Variables di Vercel (produksi) sudah diisi lengkap dengan konfigurasi Firebase, Service Account, kredensial Admin, dan Cloudflare Turnstile.
 
 ---
 
@@ -25,8 +25,8 @@ Seluruh warna website (tema terang, tema gelap, warna pin laporan, warna fasilit
 ### Langkah 2.3 — Pasang Firestore Database & Security Rules
 1. Buka **Build → Firestore Database → Create database** (lokasi `asia-southeast2` Jakarta, pilih *production mode*).
 2. Di tab **Rules**, salin seluruh isi **`firestore.rules`** ke editor Rules lalu klik **Publish**.
-   > `firestore.rules` memblokir pembuatan laporan langsung dari klien non-admin agar verifikasi Cloudflare Turnstile tidak dapat dilewati, memeriksa poligon batas wilayah Kota Depok, serta memisahkan `authorId` dan catatan vote dari dokumen publik `/reports`.
-3. Jika ada query index komposit di `firestore.indexes.json`, buat index sesuai file tersebut.
+   > `firestore.rules` memblokir pembuatan laporan langsung dari klien non-admin agar verifikasi Cloudflare Turnstile tidak dapat dilewati, mewajibkan laporan diverifikasi admin (`verified == true`) sebelum tampil ke publik, memeriksa poligon batas wilayah Kota Depok, serta memisahkan `authorId` dan catatan vote dari dokumen publik `/reports`.
+3. Wajib deploy index komposit di `firestore.indexes.json` (termasuk `(verified, createdAt)` dan `(verified, status)` untuk query laporan terverifikasi).
 4. Alternatifnya, deploy rules dan index dari terminal di folder proyek:
    ```bash
    firebase deploy --only firestore --project safe-grid-335aa

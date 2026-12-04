@@ -8,7 +8,7 @@ import {
   activateRadarSimulation,
   toast,
 } from '@/stores/ui'
-import { store, facilities } from '@/stores/data'
+import { publicReports, facilities } from '@/stores/data'
 import { RADAR_PRESETS, RADAR_PRESET_MAP } from '@/config/radarPresets'
 import { useI18n } from '@/lib/i18n'
 import { useModalDialog } from '@/composables/useModalDialog'
@@ -61,8 +61,8 @@ const filterApplied = ref(false)
 const previewRadius = ref(1)
 const previewPresetId = ref('margonda')
 const previewPulse = ref('ramai')
-const demoConfirmed = ref(false)
-const demoConfirmCount = ref(14)
+const previewConfirmed = ref(false)
+const previewConfirmCount = ref(14)
 
 function resetInteractiveState() {
   selectedPin.value = 'macet'
@@ -73,8 +73,8 @@ function resetInteractiveState() {
   previewRadius.value = ui.radar.radiusKm === 2 ? 2 : 1
   previewPresetId.value = ui.radar.presetId || 'margonda'
   previewPulse.value = 'ramai'
-  demoConfirmed.value = false
-  demoConfirmCount.value = 14
+  previewConfirmed.value = false
+  previewConfirmCount.value = 14
 }
 
 watch(
@@ -150,12 +150,12 @@ function togglePreviewA11y(tag) {
 }
 
 const matchingCounts = computed(() => {
-  const reports = store.reports.filter(
+  const reports = publicReports.value.filter(
     (r) => r.status === 'aktif' && previewCategories.value.includes(r.category),
   ).length
   const facCount = facilities.filter((f) => {
     if (!previewA11y.value.length) return true
-    return previewA11y.value.every((tag) => f.a11y?.includes(tag))
+    return previewA11y.value.every((tag) => f.a11y?.[tag])
   }).length
   return { reports, facilities: facCount }
 })
@@ -176,7 +176,7 @@ const onboardingRadarPresets = computed(() =>
 const radarPreviewCounts = computed(() => {
   const rKm = previewRadius.value
   const { lat, lng } = previewPreset.value
-  const alerts = store.reports.filter(
+  const alerts = publicReports.value.filter(
     (r) =>
       r.status === 'aktif' &&
       !isReportStale(r) &&
@@ -192,13 +192,13 @@ function trySelectedRadar() {
   activateRadarSimulation(previewPresetId.value, previewRadius.value)
 }
 
-function toggleDemoConfirm() {
-  if (demoConfirmed.value) {
-    demoConfirmed.value = false
-    demoConfirmCount.value -= 1
+function togglePreviewConfirm() {
+  if (previewConfirmed.value) {
+    previewConfirmed.value = false
+    previewConfirmCount.value -= 1
   } else {
-    demoConfirmed.value = true
-    demoConfirmCount.value += 1
+    previewConfirmed.value = true
+    previewConfirmCount.value += 1
   }
 }
 
@@ -607,24 +607,24 @@ function nextStep() {
           <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl border border-base-300 bg-base-200/60">
             <button
               type="button"
-              data-testid="onboarding-demo-confirm"
+              data-testid="onboarding-preview-confirm"
               class="btn btn-sm gap-1.5"
-              :class="demoConfirmed ? 'btn-success' : 'btn-outline btn-primary'"
-              @click="toggleDemoConfirm"
+              :class="previewConfirmed ? 'btn-success' : 'btn-outline btn-primary'"
+              @click="togglePreviewConfirm"
             >
               <ThumbsUp class="w-3.5 h-3.5" />
               <span>
-                {{ demoConfirmed ? t('onboarding.s4DemoConfirmed', { n: demoConfirmCount }) : t('onboarding.s4DemoConfirm') }}
+                {{ previewConfirmed ? t('onboarding.s4PreviewConfirmed', { n: previewConfirmCount }) : t('onboarding.s4PreviewConfirm') }}
               </span>
             </button>
             <button
-              v-if="demoConfirmed"
+              v-if="previewConfirmed"
               type="button"
               class="btn btn-ghost btn-xs gap-1"
-              @click="toggleDemoConfirm"
+              @click="togglePreviewConfirm"
             >
               <RotateCcw class="w-3 h-3" />
-              <span>{{ t('onboarding.s4DemoReset') }}</span>
+              <span>{{ t('onboarding.s4PreviewReset') }}</span>
             </button>
           </div>
 

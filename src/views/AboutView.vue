@@ -21,7 +21,7 @@ const stackRows = [
   { layer: 'Styling', tech: 'Tailwind CSS + DaisyUI', role: 'WCAG AA contrast themes & centralized tokens in theme.css' },
   { layer: 'Maps & Radar', tech: 'Leaflet + MarkerCluster + Haversine', role: 'Clustered 2-layer pins, polygon boundary, 1–2 km radar' },
   { layer: 'Data & Auth', tech: 'depokFacilities.json + Firebase Firestore & Auth', role: 'Field-audited & synced facilities + paginated citizen reports & Crowd Pulse' },
-  { layer: 'Anti-Bot & API', tech: 'Cloudflare Turnstile + /api/create-report', role: 'Server-verified Turnstile, Firebase ID Token & Depok polygon check' },
+  { layer: 'Anti-Bot & API', tech: 'Cloudflare Turnstile + /api/verify-turnstile, /api/admin-login & /api/create-report', role: 'Server-verified Turnstile (account & report), Firebase ID Token, Depok polygon & pre-moderation' },
   { layer: 'Charts & Photos', tech: 'Chart.js (vue-chartjs) + Cloudinary', role: 'Descriptive regional analytics & optional compressed photo upload' },
 ]
 </script>

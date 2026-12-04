@@ -2,12 +2,23 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, reactive } from 'vue'
 
-vi.mock('@/lib/firebase', () => ({
-  firebaseEnabled: false,
-  app: null,
-  auth: null,
-  db: null,
-  googleProvider: null,
+vi.mock('@/lib/api', async () => {
+  const { createMockApi } = await import('./helpers/mockApi.js')
+  return {
+    api: createMockApi(),
+    TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+    turnstileIsTestKey: true,
+    verifyTurnstile: vi.fn(async (token) => Boolean(token)),
+  }
+})
+
+vi.mock('vue-turnstile', () => ({
+  default: defineComponent({
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+    methods: { reset() {} },
+    template: '<div data-testid="turnstile-stub" />',
+  }),
 }))
 
 const mockRoute = reactive({ name: 'home', fullPath: '/', query: {} })
@@ -28,7 +39,7 @@ vi.mock('@/components/DepokMap.vue', () => ({
 import { ui, resetFilters } from '@/stores/ui'
 import { store } from '@/stores/data'
 import { useAuth } from '@/stores/auth'
-import { localDb } from '@/lib/localDb'
+import { api } from '@/lib/api'
 import AppHeader from '@/components/AppHeader.vue'
 import HomeView from '@/views/HomeView.vue'
 import DetailPanel from '@/components/DetailPanel.vue'
@@ -36,8 +47,8 @@ import DetailPanel from '@/components/DetailPanel.vue'
 describe('Mobile menu, add button, and responsive drawer positioning', () => {
   beforeEach(async () => {
     localStorage.clear()
-    localDb.resetDemo()
-    await localDb.signOut()
+    api.reset()
+    await api.signOut()
     resetFilters()
     mockRoute.name = 'home'
     mockRoute.fullPath = '/'
@@ -106,7 +117,7 @@ describe('Mobile menu, add button, and responsive drawer positioning', () => {
 
   it('closes account dropdown cleanly on outside click and logout', async () => {
     const auth = useAuth()
-    await auth.loginGoogle()
+    await auth.loginGoogle('stub-turnstile-token')
 
     const header = mount(AppHeader, { attachTo: document.body })
     await flushPromises()
@@ -163,6 +174,7 @@ describe('Mobile menu, add button, and responsive drawer positioning', () => {
         category: 'banjir',
         district: 'Beji',
         status: 'aktif',
+        verified: true,
         lat: -6.372,
         lng: 106.832,
         createdAt: Date.now(),

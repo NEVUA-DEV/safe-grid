@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { ui, selectItem, activateRadarSimulation, startRadarPickMode } from '@/stores/ui'
-import { store, facilities } from '@/stores/data'
+import { store, publicReports, facilities } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { haversine, formatDistance } from '@/utils/haversine'
 import { getCurrentPosition, inDepok, guessDistrict } from '@/utils/geo'
@@ -117,7 +117,7 @@ function clearRadar() {
 
 const allNearbyActiveAlerts = computed(() => {
   if (!ui.radar.active || ui.radar.lat == null) return []
-  return store.reports
+  return publicReports.value
     .filter((r) => r.status === 'aktif' && RADAR_ALERT_CATEGORIES.includes(r.category))
     .map((r) => ({
       ...r,

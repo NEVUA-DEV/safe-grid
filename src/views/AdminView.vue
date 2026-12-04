@@ -1,9 +1,14 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { RouterLink } from 'vue-router'
+import VueTurnstile from 'vue-turnstile'
 import { store, kpi, facilities } from '@/stores/data'
 import { useAuth } from '@/stores/auth'
+import { TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
+import { DISTRICT_NAMES } from '@/config/districts'
+import { isPulseStale } from '@/config/categories'
+import { exportReportsCsv } from '@/utils/csv'
 import AdminCharts from '@/components/AdminCharts.vue'
 import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
 import AdminReportsPanel from '@/components/admin/AdminReportsPanel.vue'
@@ -25,18 +30,27 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Flame,
+  Activity,
+  Download,
+  CheckCircle2,
 } from 'lucide-vue-next'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const { state: authState, loginAdmin } = useAuth()
 
 const username = ref('')
 const password = ref('')
 const showPassword = ref(false)
+const turnstileRef = ref(null)
+const turnstileToken = ref('')
 const loginBusy = ref(false)
 const loginErr = ref('')
 
 const activeTab = ref('reports') // 'reports' | 'ticker' | 'events' | 'facilities' | 'admins' | 'analytics'
+const isDarkTheme = computed(() => document.documentElement.getAttribute('data-theme') === 'safegrid-dark')
+
+const pendingVerificationCount = computed(() => kpi.value.unverified || 0)
 
 const pendingCitizenResolvedCount = computed(
   () => store.reports.filter((r) => r.status === 'aktif' && (r.resolveVotes || 0) > 0).length,
@@ -46,21 +60,67 @@ const activeTickerCount = computed(() =>
   store.ticker?.enabled ? (store.ticker.items || []).filter((i) => i.active !== false).length : 0,
 )
 
+const highSeverityActiveCount = computed(
+  () => store.reports.filter((r) => r.status === 'aktif' && r.severity === 'tinggi').length,
+)
+
+const livePulseCount = computed(() => {
+  const now = Date.now()
+  return Object.values(store.pulse || {}).filter((p) => p && !isPulseStale(p, now)).length
+})
+
+const verificationRate = computed(() => {
+  const total = kpi.value.total || 0
+  if (!total) return 0
+  const verified = Math.max(0, total - (kpi.value.unverified || 0))
+  return Math.round((verified / total) * 100)
+})
+
+const resolutionRate = computed(() => {
+  const total = kpi.value.total || 0
+  if (!total) return 0
+  return Math.round(((kpi.value.done || 0) / total) * 100)
+})
+
+const topHotspots = computed(() =>
+  DISTRICT_NAMES.map((name) => {
+    const active = store.reports.filter((r) => r.district === name && r.status === 'aktif')
+    return {
+      name,
+      active: active.length,
+      high: active.filter((r) => r.severity === 'tinggi').length,
+    }
+  })
+    .filter((d) => d.active > 0)
+    .sort((a, b) => b.active - a.active)
+    .slice(0, 3),
+)
+
 async function submitAdminLogin() {
   loginErr.value = ''
+  if (!turnstileToken.value) {
+    loginErr.value = t('auth.errCaptcha')
+    return
+  }
   loginBusy.value = true
   try {
-    const ok = await loginAdmin(username.value.trim(), password.value)
+    const ok = await loginAdmin(username.value.trim(), password.value, turnstileToken.value)
     if (!ok) {
-      if (authState.lastError === 'admin-credentials-not-configured') {
+      if (authState.lastError === 'turnstile-failed' || authState.lastError === 'turnstile-missing') {
+        loginErr.value = t('auth.errCaptchaFail')
+      } else if (authState.lastError === 'admin-credentials-not-configured') {
         loginErr.value = t('admin.errNotConfigured')
       } else if (authState.lastError === 'server-firebase-admin-not-configured') {
         loginErr.value = t('report.errServerAdmin')
       } else {
         loginErr.value = t('admin.errCredentials')
       }
+      turnstileToken.value = ''
+      turnstileRef.value?.reset?.()
     } else {
       password.value = ''
+      turnstileToken.value = ''
+      turnstileRef.value?.reset?.()
     }
   } finally {
     loginBusy.value = false
@@ -118,6 +178,24 @@ async function submitAdminLogin() {
               <EyeOff v-if="showPassword" class="w-4 h-4" />
               <Eye v-else class="w-4 h-4" />
             </button>
+          </div>
+        </div>
+
+        <!-- Cloudflare Turnstile untuk Login Admin -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono uppercase text-base-content/80">{{ t('auth.captcha') }}</span>
+            <span v-if="turnstileIsTestKey" class="badge badge-xs badge-ghost font-mono">Test Key</span>
+          </div>
+          <div class="overflow-x-auto max-w-full">
+            <VueTurnstile
+              ref="turnstileRef"
+              v-model="turnstileToken"
+              :site-key="TURNSTILE_SITE_KEY"
+              :theme="isDarkTheme ? 'dark' : 'light'"
+              :language="lang"
+              action="admin_login"
+            />
           </div>
         </div>
 
@@ -190,6 +268,97 @@ async function submitAdminLogin() {
         </div>
       </div>
 
+      <!-- Bar Situasi & Aksi Cepat Admin -->
+      <section data-testid="admin-command-bar" class="grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs">
+        <!-- Progres Moderasi & Penanganan -->
+        <div class="lg:col-span-4 card bg-base-100 border border-base-300 p-4 space-y-3">
+          <div class="font-display font-bold text-sm flex items-center gap-1.5">
+            <CheckCircle2 class="w-4 h-4 text-primary" />
+            <span>{{ t('admin.healthTitle') }}</span>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span class="text-base-content/80">{{ t('admin.verificationRateLabel') }}</span>
+              <span class="font-mono font-bold text-primary">{{ verificationRate }}%</span>
+            </div>
+            <progress class="progress progress-primary w-full h-2" :value="verificationRate" max="100" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span class="text-base-content/80">{{ t('admin.resolutionRateLabel') }}</span>
+              <span class="font-mono font-bold text-success">{{ resolutionRate }}%</span>
+            </div>
+            <progress class="progress progress-success w-full h-2" :value="resolutionRate" max="100" />
+          </div>
+        </div>
+
+        <!-- Sinyal Prioritas Real-Time -->
+        <div class="lg:col-span-4 card bg-base-100 border border-base-300 p-4 space-y-2.5">
+          <div class="font-display font-bold text-sm flex items-center gap-1.5">
+            <Activity class="w-4 h-4 text-warning" />
+            <span>{{ t('admin.liveSignalsTitle') }}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              class="rounded-xl border border-base-300 bg-base-200/50 p-2.5 text-left hover:border-error transition-colors"
+              @click="activeTab = 'reports'"
+            >
+              <div class="text-[11px] text-base-content/75 truncate">{{ t('admin.queueHighSeverity') }}</div>
+              <div class="text-lg font-display font-bold text-error font-mono mt-0.5">{{ highSeverityActiveCount }}</div>
+            </button>
+            <button
+              type="button"
+              class="rounded-xl border border-base-300 bg-base-200/50 p-2.5 text-left hover:border-info transition-colors"
+              @click="activeTab = 'reports'"
+            >
+              <div class="text-[11px] text-base-content/75 truncate">{{ t('admin.citizenClaimsShort') }}</div>
+              <div class="text-lg font-display font-bold text-info font-mono mt-0.5">{{ pendingCitizenResolvedCount }}</div>
+            </button>
+            <button
+              type="button"
+              class="rounded-xl border border-base-300 bg-base-200/50 p-2.5 text-left hover:border-secondary transition-colors"
+              @click="activeTab = 'facilities'"
+            >
+              <div class="text-[11px] text-base-content/75 truncate">{{ t('admin.livePulseShort') }}</div>
+              <div class="text-lg font-display font-bold text-secondary font-mono mt-0.5">{{ livePulseCount }}</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Top 3 Hotspot Kecamatan + Export Cepat -->
+        <div class="lg:col-span-4 card bg-base-100 border border-base-300 p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-display font-bold text-sm flex items-center gap-1.5">
+              <Flame class="w-4 h-4 text-warning" />
+              <span>{{ t('admin.topHotspotsShort') }}</span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-xs btn-outline gap-1"
+              @click="exportReportsCsv(store.reports)"
+            >
+              <Download class="w-3 h-3" />
+              <span>CSV</span>
+            </button>
+          </div>
+          <p v-if="!topHotspots.length" class="text-base-content/70 py-2">{{ t('app.noData') }}</p>
+          <div v-else class="space-y-1.5">
+            <div
+              v-for="h in topHotspots"
+              :key="h.name"
+              class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-base-200/60"
+            >
+              <span class="font-semibold truncate">{{ h.name }}</span>
+              <div class="flex items-center gap-1 font-mono shrink-0">
+                <span v-if="h.high" class="badge badge-xs badge-error">{{ h.high }}!</span>
+                <span class="badge badge-xs badge-warning font-bold">{{ h.active }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Navigasi Tab Fitur Admin -->
       <nav class="bg-base-100 border border-base-300 rounded-box p-1.5 flex flex-wrap gap-1" aria-label="Admin sections">
         <button
@@ -201,7 +370,12 @@ async function submitAdminLogin() {
         >
           <ClipboardList class="w-4 h-4" />
           <span>{{ t('admin.tabs.reports') }}</span>
-          <span v-if="pendingCitizenResolvedCount" class="badge badge-xs badge-info font-mono">{{ pendingCitizenResolvedCount }}</span>
+          <span v-if="pendingVerificationCount" class="badge badge-xs badge-warning font-mono" :title="t('admin.unverified')">
+            {{ pendingVerificationCount }}
+          </span>
+          <span v-else-if="pendingCitizenResolvedCount" class="badge badge-xs badge-info font-mono">
+            {{ pendingCitizenResolvedCount }}
+          </span>
         </button>
 
         <button

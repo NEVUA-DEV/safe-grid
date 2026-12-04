@@ -3,14 +3,11 @@
  * Foto dikompres di browser dulu agar hemat kuota & cepat.
  * Hanya `imageUrl` yang disimpan di Firestore.
  */
-import { isDemo } from './api'
-
 const CLOUD = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
 const PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
 
 export const cloudinaryEnabled = Boolean(CLOUD && PRESET)
-/** Di mode demo foto tetap bisa (disimpan sebagai data URL kecil di localStorage) */
-export const photoEnabled = cloudinaryEnabled || isDemo
+export const photoEnabled = cloudinaryEnabled
 
 export function compressImage(file, maxSize = 1280, quality = 0.75) {
   return new Promise((resolve, reject) => {
@@ -33,32 +30,17 @@ export function compressImage(file, maxSize = 1280, quality = 0.75) {
   })
 }
 
-function blobToDataUrl(blob) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(r.result)
-    r.onerror = reject
-    r.readAsDataURL(blob)
-  })
-}
-
 export async function uploadImage(file) {
   if (!file) return ''
   if (file.size > 5 * 1024 * 1024) throw new Error('Foto maksimal 5 MB')
-  if (cloudinaryEnabled) {
-    const blob = await compressImage(file)
-    const form = new FormData()
-    form.append('file', blob, 'laporan.jpg')
-    form.append('upload_preset', PRESET)
-    form.append('folder', 'safegrid')
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/image/upload`, { method: 'POST', body: form })
-    const data = await res.json()
-    if (!res.ok) throw new Error(data?.error?.message || 'Upload gagal')
-    return data.secure_url
-  }
-  if (isDemo) {
-    const blob = await compressImage(file, 640, 0.6)
-    return blobToDataUrl(blob)
-  }
-  return ''
+  if (!cloudinaryEnabled) return ''
+  const blob = await compressImage(file)
+  const form = new FormData()
+  form.append('file', blob, 'laporan.jpg')
+  form.append('upload_preset', PRESET)
+  form.append('folder', 'safegrid')
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/image/upload`, { method: 'POST', body: form })
+  const data = await res.json()
+  if (!res.ok) throw new Error(data?.error?.message || 'Upload gagal')
+  return data.secure_url
 }

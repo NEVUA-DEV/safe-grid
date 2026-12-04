@@ -142,16 +142,16 @@
 }
 
 /* Statistik: batang grafik memantul dari bawah */
-.sg-nav-stats svg.lucide-bar-chart3 {
+.sg-nav-stats svg.lucide-chart-column {
   transform-origin: center bottom;
 }
 
-.sg-nav-stats:hover svg.lucide-bar-chart3,
-.sg-nav-stats:focus-visible svg.lucide-bar-chart3 {
+.sg-nav-stats:hover svg.lucide-chart-column,
+.sg-nav-stats:focus-visible svg.lucide-chart-column {
   animation: sgBarsPulse 0.85s ease-in-out infinite;
 }
 
-.sg-nav-stats[data-sg-animating='1'] svg.lucide-bar-chart3 {
+.sg-nav-stats[data-sg-animating='1'] svg.lucide-chart-column {
   animation: sgBarsPulse 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
 }
 

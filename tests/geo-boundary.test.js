@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import facilitiesData from '@/data/depokFacilities.json'
-import { SEED_REPORTS } from '@/data/seedReports'
 import { DISTRICTS, DISTRICT_NAMES } from '@/config/districts'
 import { RADAR_PRESETS } from '@/config/radarPresets'
 import { inDepok, guessDistrict, blurCoord } from '@/utils/geo'
@@ -17,9 +16,16 @@ describe('Depok official polygon boundary & geo validation', () => {
     expect(totalPop).toBe(2173248)
   })
 
-  it('accepts all 18 seed reports', () => {
-    for (const r of SEED_REPORTS) {
-      expect(inDepok(r.lat, r.lng), `${r.title} should be inside Depok`).toBe(true)
+  it('accepts key sample Depok landmarks inside the official polygon', () => {
+    const samplePoints = [
+      ['Margonda Beji', -6.3728, 106.8342],
+      ['Simpang Sawangan', -6.4025, 106.7685],
+      ['Alun-Alun GDC', -6.43895, 106.82751],
+      ['Terminal Jatijajar Tapos', -6.4105, 106.8669],
+      ['Cinere Bellevue', -6.3274, 106.7834],
+    ]
+    for (const [label, lat, lng] of samplePoints) {
+      expect(inDepok(lat, lng), `${label} should be inside Depok`).toBe(true)
     }
   })
 

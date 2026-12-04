@@ -1,7 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { store, kpi, facilities, loadedCoverage, loadMoreReports } from '@/stores/data'
-import { isDemo } from '@/lib/api'
+import { store, publicReports, publicKpi, facilities, publicLoadedCoverage, loadMoreReports } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { isPulseStale } from '@/config/categories'
 import { toMillis, timeAgo, formatDateTime } from '@/utils/time'
@@ -38,7 +37,7 @@ const livePulses = computed(() => {
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <span class="badge badge-outline gap-1">
             <Info class="w-3.5 h-3.5" />
-            {{ isDemo ? t('trust.demoLocal') : t('trust.liveSync') }}
+            {{ t('trust.liveSync') }}
           </span>
           <span v-if="store.lastSyncedAt" class="badge badge-ghost gap-1 font-mono">
             <Clock class="w-3.5 h-3.5" />
@@ -51,15 +50,15 @@ const livePulses = computed(() => {
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div class="sg-surface-card rounded-2xl p-4 border-t-4 border-t-base-content/30">
           <div class="text-xs font-mono uppercase text-base-content/70">{{ t('admin.total') }}</div>
-          <div class="text-3xl font-display font-bold tabular-nums mt-1">{{ kpi.total }}</div>
+          <div class="text-3xl font-display font-bold tabular-nums mt-1">{{ publicKpi.total }}</div>
         </div>
         <div class="sg-surface-card rounded-2xl p-4 border-t-4 border-t-primary">
           <div class="text-xs font-mono uppercase text-base-content/70">{{ t('admin.active') }}</div>
-          <div class="text-3xl font-display font-bold tabular-nums text-primary mt-1">{{ kpi.active }}</div>
+          <div class="text-3xl font-display font-bold tabular-nums text-primary mt-1">{{ publicKpi.active }}</div>
         </div>
         <div class="sg-surface-card rounded-2xl p-4 border-t-4 border-t-success">
           <div class="text-xs font-mono uppercase text-base-content/70">{{ t('admin.done') }}</div>
-          <div class="text-3xl font-display font-bold tabular-nums text-success mt-1">{{ kpi.done }}</div>
+          <div class="text-3xl font-display font-bold tabular-nums text-success mt-1">{{ publicKpi.done }}</div>
         </div>
         <div class="sg-surface-card rounded-2xl p-4 border-t-4 border-t-secondary">
           <div class="text-xs font-mono uppercase text-base-content/70">{{ t('home.facilities') }}</div>
@@ -68,7 +67,7 @@ const livePulses = computed(() => {
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/80">
-        <span>{{ t('pagination.showing', loadedCoverage) }}</span>
+        <span>{{ t('pagination.showing', publicLoadedCoverage) }}</span>
         <button
           v-if="store.hasMore"
           type="button"
@@ -80,7 +79,7 @@ const livePulses = computed(() => {
         </button>
       </div>
 
-      <AdminCharts :reports="store.reports" />
+      <AdminCharts :reports="publicReports" />
 
       <!-- Ringkasan Crowd Pulse warga aktif (kedaluwarsa 3 jam) -->
       <section class="sg-surface-card rounded-2xl p-4 sm:p-5 space-y-3">

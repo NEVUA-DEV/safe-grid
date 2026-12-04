@@ -3,6 +3,7 @@ import { waitForAuth, useAuth } from '@/stores/auth'
 
 const HomeView = () => import('@/views/HomeView.vue')
 const EventsView = () => import('@/views/EventsView.vue')
+const DashboardView = () => import('@/views/DashboardView.vue')
 const AdminView = () => import('@/views/AdminView.vue')
 const StatsView = () => import('@/views/StatsView.vue')
 const AboutView = () => import('@/views/AboutView.vue')
@@ -33,6 +34,12 @@ const router = createRouter({
       name: 'about',
       component: AboutView,
       meta: { title: 'Tentang — SafeGrid' },
+    },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: DashboardView,
+      meta: { title: 'Dashboard Warga — SafeGrid' },
     },
     {
       path: '/admin',

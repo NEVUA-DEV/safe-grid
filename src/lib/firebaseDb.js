@@ -45,12 +45,14 @@ export const REPORT_PAGE_SIZE = 100
 
 function mapUser(u) {
   if (!u) return null
+  const providerIds = Array.isArray(u.providerData) ? u.providerData.map((p) => p?.providerId).filter(Boolean) : []
   return {
     uid: u.uid,
     displayName: u.displayName || '',
     email: u.email || '',
     photoURL: u.photoURL || '',
     isAnonymous: u.isAnonymous,
+    isGoogleUser: providerIds.includes('google.com') || Boolean(u.email),
   }
 }
 
@@ -143,25 +145,74 @@ async function callAdminAccountsApi(method, payload = null, queryStr = '') {
   return data
 }
 
+function ensureDb() {
+  if (!db) throw createApiError('firebase-not-configured')
+  return db
+}
+
+function ensureAuth() {
+  if (!auth) throw createApiError('firebase-not-configured')
+  return auth
+}
+
 export const firebaseDb = {
-  subscribeReports(cb, onError, pageSize = REPORT_PAGE_SIZE) {
-    const q = query(collection(db, 'reports'), orderBy('createdAt', 'desc'), limit(pageSize))
-    return onSnapshot(
-      q,
-      (snap) => {
-        cb({
-          items: snap.docs.map(mapDoc),
-          lastDoc: snap.docs[snap.docs.length - 1] || null,
-          hasMore: snap.docs.length === pageSize,
-        })
-      },
-      (err) => onError?.(err),
-    )
+  subscribeReports(cb, onError, pageSize = REPORT_PAGE_SIZE, opts = {}) {
+    if (!db) {
+      onError?.(createApiError('firebase-not-configured'))
+      return () => {}
+    }
+    const includeUnverified = Boolean(opts?.includeUnverified)
+    let activeUnsub = () => {}
+    let disposed = false
+
+    const attach = (q, allowFallback) => {
+      activeUnsub = onSnapshot(
+        q,
+        (snap) => {
+          cb({
+            items: snap.docs.map(mapDoc),
+            lastDoc: snap.docs[snap.docs.length - 1] || null,
+            hasMore: snap.docs.length === pageSize,
+          })
+        },
+        (err) => {
+          if (allowFallback && !disposed && err?.code === 'failed-precondition') {
+            console.warn(
+              '[firestore] Indeks komposit (verified, createdAt) belum aktif — menggunakan fallback query terverifikasi. Jalankan `firebase deploy --only firestore:indexes`.',
+            )
+            const fallbackQ = query(collection(db, 'reports'), where('verified', '==', true), limit(pageSize))
+            attach(fallbackQ, false)
+            return
+          }
+          onError?.(err)
+        },
+      )
+    }
+
+    const primaryQ = includeUnverified
+      ? query(collection(db, 'reports'), orderBy('createdAt', 'desc'), limit(pageSize))
+      : query(collection(db, 'reports'), where('verified', '==', true), orderBy('createdAt', 'desc'), limit(pageSize))
+
+    attach(primaryQ, !includeUnverified)
+
+    return () => {
+      disposed = true
+      activeUnsub()
+    }
   },
 
-  async fetchMoreReports(lastDoc, pageSize = REPORT_PAGE_SIZE) {
-    if (!lastDoc) return { items: [], lastDoc: null, hasMore: false }
-    const q = query(collection(db, 'reports'), orderBy('createdAt', 'desc'), startAfter(lastDoc), limit(pageSize))
+  async fetchMoreReports(lastDoc, pageSize = REPORT_PAGE_SIZE, opts = {}) {
+    if (!db || !lastDoc) return { items: [], lastDoc: null, hasMore: false }
+    const includeUnverified = Boolean(opts?.includeUnverified)
+    const q = includeUnverified
+      ? query(collection(db, 'reports'), orderBy('createdAt', 'desc'), startAfter(lastDoc), limit(pageSize))
+      : query(
+          collection(db, 'reports'),
+          where('verified', '==', true),
+          orderBy('createdAt', 'desc'),
+          startAfter(lastDoc),
+          limit(pageSize),
+        )
     const snap = await getDocs(q)
     return {
       items: snap.docs.map(mapDoc),
@@ -170,23 +221,38 @@ export const firebaseDb = {
     }
   },
 
-  async getReportCounts() {
+  async getReportCounts(opts = {}) {
+    if (!db) return null
     const col = collection(db, 'reports')
-    const [totalSnap, activeSnap, doneSnap, unverifiedSnap] = await Promise.all([
-      getCountFromServer(col),
-      getCountFromServer(query(col, where('status', '==', 'aktif'))),
-      getCountFromServer(query(col, where('status', '==', 'selesai'))),
-      getCountFromServer(query(col, where('verified', '==', false))),
+    if (opts?.includeUnverified) {
+      const [totalSnap, activeSnap, doneSnap, unverifiedSnap] = await Promise.all([
+        getCountFromServer(col),
+        getCountFromServer(query(col, where('status', '==', 'aktif'))),
+        getCountFromServer(query(col, where('status', '==', 'selesai'))),
+        getCountFromServer(query(col, where('verified', '==', false))),
+      ])
+      return {
+        total: totalSnap.data().count,
+        active: activeSnap.data().count,
+        done: doneSnap.data().count,
+        unverified: unverifiedSnap.data().count,
+      }
+    }
+    const [totalSnap, activeSnap, doneSnap] = await Promise.all([
+      getCountFromServer(query(col, where('verified', '==', true))),
+      getCountFromServer(query(col, where('verified', '==', true), where('status', '==', 'aktif'))),
+      getCountFromServer(query(col, where('verified', '==', true), where('status', '==', 'selesai'))),
     ])
     return {
       total: totalSnap.data().count,
       active: activeSnap.data().count,
       done: doneSnap.data().count,
-      unverified: unverifiedSnap.data().count,
+      unverified: 0,
     }
   },
 
   subscribeMyReportIds(uid, cb, onError) {
+    if (!db) return () => {}
     return onSnapshot(
       collection(db, 'userReports', uid, 'items'),
       (snap) => cb(new Set(snap.docs.map((d) => d.id))),
@@ -194,7 +260,17 @@ export const firebaseDb = {
     )
   },
 
+  subscribeMyReports(uid, cb, onError) {
+    if (!db) return () => {}
+    return onSnapshot(
+      collection(db, 'userReports', uid, 'items'),
+      (snap) => cb(snap.docs.map(mapDoc)),
+      (err) => onError?.(err),
+    )
+  },
+
   async getUserReportVotes(reportId, uid) {
+    ensureDb()
     const [confSnap, resSnap] = await Promise.all([
       getDoc(doc(db, 'reports', reportId, 'confirmations', uid)),
       getDoc(doc(db, 'reports', reportId, 'resolutions', uid)),
@@ -203,6 +279,10 @@ export const firebaseDb = {
   },
 
   subscribePulse(cb, onError) {
+    if (!db) {
+      onError?.(createApiError('firebase-not-configured'))
+      return () => {}
+    }
     return onSnapshot(
       collection(db, 'facilityPulse'),
       (snap) => {
@@ -215,7 +295,7 @@ export const firebaseDb = {
   },
 
   async createReport(data, _user, turnstileToken) {
-    const currentUser = auth.currentUser
+    const currentUser = ensureAuth().currentUser
     if (!currentUser) throw createApiError('unauthenticated')
     const idToken = await currentUser.getIdToken()
 
@@ -325,6 +405,7 @@ export const firebaseDb = {
 
   // ---------- Fasilitas Kota ----------
   subscribeFacilities(cb, onError) {
+    if (!db) return () => {}
     return onSnapshot(
       collection(db, 'facilities'),
       (snap) => cb(snap.docs.map(mapDoc)),
@@ -377,6 +458,7 @@ export const firebaseDb = {
 
   // ---------- Event Kota ----------
   subscribeEvents(cb, onError) {
+    if (!db) return () => {}
     const q = query(collection(db, 'events'), orderBy('startAt', 'asc'))
     return onSnapshot(
       q,
@@ -460,6 +542,7 @@ export const firebaseDb = {
 
   // ---------- Teks Berjalan (Announcement Ticker) ----------
   subscribeTicker(cb, onError) {
+    if (!db) return () => {}
     return onSnapshot(
       doc(db, 'siteSettings', 'ticker'),
       (snap) => {
@@ -516,6 +599,7 @@ export const firebaseDb = {
 
   // ---------- Log Aktivitas Admin ----------
   subscribeAdminLogs(cb, onError) {
+    if (!db) return () => {}
     const q = query(collection(db, 'adminLogs'), orderBy('createdAt', 'desc'), limit(100))
     return onSnapshot(
       q,
@@ -543,47 +627,54 @@ export const firebaseDb = {
 
   // ---------- Auth ----------
   getCurrentUser() {
-    return mapUser(auth.currentUser)
+    return auth ? mapUser(auth.currentUser) : null
   },
 
   onAuth(cb) {
+    if (!auth) {
+      queueMicrotask(() => cb(null))
+      return () => {}
+    }
     return onAuthStateChanged(auth, (u) => cb(mapUser(u)))
   },
 
   async signInGoogle() {
+    const a = ensureAuth()
     try {
-      await signInWithPopup(auth, googleProvider)
+      await signInWithPopup(a, googleProvider)
     } catch (e) {
       if (e?.code === 'auth/popup-blocked' || e?.code === 'auth/operation-not-supported-in-this-environment') {
-        await signInWithRedirect(auth, googleProvider)
+        await signInWithRedirect(a, googleProvider)
         return
       }
       throw e
     }
   },
 
-  async signInAdmin(username, password) {
+  async signInAdmin(username, password, turnstileToken) {
+    const a = ensureAuth()
     const res = await fetch('/api/admin-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, turnstileToken }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok || !data?.success || !data?.customToken) {
       throw createApiError(data?.error || 'invalid-credentials')
     }
-    const cred = await signInWithCustomToken(auth, data.customToken)
+    const cred = await signInWithCustomToken(a, data.customToken)
     if (cred?.user) {
       await cred.user.getIdToken(true).catch(() => {})
     }
   },
 
   async signOut() {
+    if (!auth) return
     await signOut(auth)
   },
 
   async checkIsAdmin(userId) {
-    if (!userId) return false
+    if (!userId || !db) return false
     let docStatus = null
     try {
       const snap = await getDoc(doc(db, 'admins', userId))

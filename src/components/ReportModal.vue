@@ -1,34 +1,44 @@
 <script setup>
 import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { ui, startPickMode, selectItem, toast } from '@/stores/ui'
 import { useAuth } from '@/stores/auth'
 import { refreshCounts } from '@/stores/data'
-import { api, isDemo, verifyTurnstile, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
+import { api, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { uploadImage, photoEnabled } from '@/lib/cloudinary'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES, SEVERITIES } from '@/config/categories'
 import { DISTRICT_NAMES, regionOf } from '@/config/districts'
 import { inDepok, guessDistrict, blurCoord, getCurrentPosition } from '@/utils/geo'
 import { useModalDialog } from '@/composables/useModalDialog'
+import AdminMapPicker from '@/components/admin/AdminMapPicker.vue'
 import {
   X,
   Crosshair,
   MapPin,
   Camera,
   ShieldAlert,
+  ShieldCheck,
   LogIn,
   Send,
   AlertTriangle,
-  Info,
 } from 'lucide-vue-next'
 
+const route = useRoute()
 const { t, lang } = useI18n()
 const { state: authState, loginGoogle } = useAuth()
+
+const isOnHomeMap = computed(() => route?.name === 'home')
+const inlinePickerOpen = ref(false)
 
 const modalBoxRef = ref(null)
 const turnstileRef = ref(null)
 const turnstileToken = ref('')
+const loginTurnstileRef = ref(null)
+const loginTurnstileToken = ref('')
+const loginBusy = ref(false)
+const loginErrorMsg = ref('')
 const busy = ref(false)
 const locating = ref(false)
 const errorMsg = ref('')
@@ -63,7 +73,22 @@ const isDarkTheme = computed(() => document.documentElement.getAttribute('data-t
 
 function close() {
   ui.reportModalOpen = false
+  inlinePickerOpen.value = false
   ui.draft = null
+}
+
+function handlePickMap() {
+  if (isOnHomeMap.value) {
+    startPickMode()
+  } else {
+    inlinePickerOpen.value = !inlinePickerOpen.value
+  }
+}
+
+function onInlineCoords({ lat, lng }) {
+  form.lat = lat
+  form.lng = lng
+  ui.draft = { lat, lng }
 }
 
 useModalDialog(() => ui.reportModalOpen, modalBoxRef, close)
@@ -73,6 +98,7 @@ watch(
   ([open]) => {
     if (!open) return
     errorMsg.value = ''
+    loginErrorMsg.value = ''
     if (ui.draft && inDepok(ui.draft.lat, ui.draft.lng)) {
       form.lat = ui.draft.lat
       form.lng = ui.draft.lng
@@ -81,6 +107,26 @@ watch(
   },
   { deep: true },
 )
+
+async function handleGateLogin() {
+  loginErrorMsg.value = ''
+  if (!loginTurnstileToken.value) {
+    loginErrorMsg.value = t('auth.errCaptcha')
+    return
+  }
+  loginBusy.value = true
+  const ok = await loginGoogle(loginTurnstileToken.value)
+  loginBusy.value = false
+  if (ok) {
+    loginTurnstileToken.value = ''
+    return
+  }
+  if (authState.lastError === 'turnstile-failed' || authState.lastError === 'turnstile-missing') {
+    loginErrorMsg.value = t('auth.errCaptchaFail')
+  }
+  loginTurnstileToken.value = ''
+  loginTurnstileRef.value?.reset?.()
+}
 
 watch(isSafety, (val) => {
   if (val) form.anonymous = true
@@ -196,16 +242,6 @@ async function submit() {
 
   busy.value = true
   try {
-    if (isDemo) {
-      const verifiedBot = await verifyTurnstile(turnstileToken.value)
-      if (!verifiedBot) {
-        errorMsg.value = t('report.errCaptchaFail')
-        turnstileToken.value = ''
-        turnstileRef.value?.reset?.()
-        return
-      }
-    }
-
     let imageUrl = ''
     if (photoFile.value) {
       imageUrl = await uploadImage(photoFile.value)
@@ -231,10 +267,12 @@ async function submit() {
     const newId = await api.createReport(payload, authState.user, turnstileToken.value)
     lastSubmitAt.value = Date.now()
     refreshCounts()
-    toast(isDemo ? t('report.successDemo') : t('report.success'), 'success')
+    toast(t('report.successPending'), 'success', 6000)
     resetForm()
     ui.reportModalOpen = false
-    selectItem('report', newId, true, { lat, lng })
+    if (authState.isAdmin) {
+      selectItem('report', newId, true, { lat, lng })
+    }
   } catch (e) {
     console.error(e)
     errorMsg.value = mapSubmitError(e)
@@ -271,25 +309,51 @@ async function submit() {
 
       <h3 id="report-modal-title" class="font-display font-bold text-xl mb-2">{{ t('report.title') }}</h3>
 
-      <!-- Peringatan jelas Mode Demo sebelum pengguna melapor -->
-      <div v-if="isDemo" role="alert" class="alert alert-warning py-2.5 px-3 text-xs mb-3">
-        <Info class="w-4 h-4 shrink-0" />
-        <span>{{ t('report.demoWarning') }}</span>
-      </div>
-
-      <!-- Gate Login 1 Klik -->
+      <!-- Gate Login dengan Verifikasi Turnstile -->
       <div v-if="!authState.user" class="py-4 space-y-4">
         <p class="text-sm text-base-content/85 leading-relaxed">
-          {{ isDemo ? t('report.needLoginDemoDesc') : t('report.needLoginDesc') }}
+          {{ t('report.needLoginDesc') }}
         </p>
-        <button type="button" class="btn btn-primary w-full gap-2" @click="loginGoogle">
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono uppercase text-base-content/80 inline-flex items-center gap-1">
+              <ShieldCheck class="w-3.5 h-3.5 text-primary" />
+              {{ t('auth.captcha') }}
+            </span>
+            <span v-if="turnstileIsTestKey" class="badge badge-xs badge-ghost font-mono">Test Key</span>
+          </div>
+          <div class="overflow-x-auto max-w-full">
+            <VueTurnstile
+              v-if="ui.reportModalOpen && !authState.user"
+              ref="loginTurnstileRef"
+              v-model="loginTurnstileToken"
+              :site-key="TURNSTILE_SITE_KEY"
+              :theme="isDarkTheme ? 'dark' : 'light'"
+              :language="lang"
+              action="verify_account"
+            />
+          </div>
+        </div>
+
+        <div v-if="loginErrorMsg" role="alert" class="alert alert-error py-2 px-3 text-xs">
+          <AlertTriangle class="w-4 h-4 shrink-0" />
+          <span>{{ loginErrorMsg }}</span>
+        </div>
+
+        <button type="button" class="btn btn-primary w-full gap-2" :disabled="loginBusy" @click="handleGateLogin">
           <LogIn class="w-4 h-4" />
-          <span>{{ isDemo ? t('nav.loginDemoCitizen') : t('nav.loginGoogle') }}</span>
+          <span>{{ loginBusy ? t('auth.verifying') : t('nav.loginGoogle') }}</span>
         </button>
       </div>
 
       <!-- Form Warga -->
       <form v-else class="space-y-4 mt-2" @submit.prevent="submit">
+        <!-- Info Pre-Moderasi Anti-Spam -->
+        <div role="note" class="alert alert-info py-2 px-3 text-xs bg-info/10 text-info border-info/30">
+          <ShieldCheck class="w-4 h-4 shrink-0" />
+          <span>{{ t('report.moderationNotice') }}</span>
+        </div>
         <!-- Pilih Kategori -->
         <fieldset class="space-y-1.5">
           <legend class="text-xs font-mono uppercase text-base-content/80 block">{{ t('report.category') }}</legend>
@@ -327,11 +391,24 @@ async function submit() {
               <Crosshair class="w-3.5 h-3.5 shrink-0" />
               <span class="truncate">{{ locating ? t('radar.locating') : t('report.useGps') }}</span>
             </button>
-            <button type="button" class="btn btn-sm btn-outline btn-primary gap-1.5" @click="startPickMode">
+            <button
+              type="button"
+              data-testid="report-pick-map-btn"
+              class="btn btn-sm btn-outline btn-primary gap-1.5"
+              @click="handlePickMap"
+            >
               <MapPin class="w-3.5 h-3.5 shrink-0" />
-              <span class="truncate">{{ t('report.pickMap') }}</span>
+              <span class="truncate">{{ inlinePickerOpen && !isOnHomeMap ? t('app.close') : t('report.pickMap') }}</span>
             </button>
           </div>
+          <AdminMapPicker
+            v-if="inlinePickerOpen && !isOnHomeMap && ui.reportModalOpen"
+            data-testid="report-inline-map-picker"
+            :lat="form.lat"
+            :lng="form.lng"
+            @update:coords="onInlineCoords"
+            @detected-district="(d) => { form.district = d }"
+          />
           <div v-if="form.lat != null" class="text-xs font-mono bg-base-200 px-3 py-1.5 rounded-md flex flex-wrap items-center justify-between gap-2">
             <span>{{ form.lat.toFixed(5) }}, {{ form.lng.toFixed(5) }}</span>
             <span class="text-primary font-sans font-semibold">{{ form.district }}</span>

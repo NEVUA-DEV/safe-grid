@@ -6,9 +6,13 @@ import { hasSeenOnboarding, openOnboarding, ui } from '@/stores/ui'
 import AppHeader from '@/components/AppHeader.vue'
 import AnnouncementTicker from '@/components/AnnouncementTicker.vue'
 import LoginModal from '@/components/LoginModal.vue'
+import ReportModal from '@/components/ReportModal.vue'
 import EmergencyModal from '@/components/EmergencyModal.vue'
 import OnboardingModal from '@/components/OnboardingModal.vue'
 import GuidedTour from '@/components/GuidedTour.vue'
+import SplashLoader from '@/components/SplashLoader.vue'
+import ToastContainer  from '@/components/ToastContainer.vue'
+
  
 
 let introSeen = false
@@ -88,6 +92,7 @@ onUnmounted(() => {
     <AnnouncementTicker />
     <RouterView />
     <LoginModal />
+    <ReportModal />
     <EmergencyModal />
     <OnboardingModal />
     <GuidedTour />

@@ -308,7 +308,18 @@ export async function createVerifiedReportInFirestore({
     {
       update: {
         name: `${baseDocPath}/userReports/${uid}/items/${reportId}`,
-        fields: {},
+        fields: {
+          title: toFirestoreValue(reportData.title),
+          description: toFirestoreValue(reportData.description),
+          category: toFirestoreValue(reportData.category),
+          district: toFirestoreValue(reportData.district),
+          region: toFirestoreValue(reportData.region),
+          severity: toFirestoreValue(reportData.severity),
+          lat: toFirestoreValue(reportData.lat, true),
+          lng: toFirestoreValue(reportData.lng, true),
+          anonymous: toFirestoreValue(reportData.anonymous),
+          imageUrl: toFirestoreValue(reportData.imageUrl),
+        },
       },
       updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
       currentDocument: { exists: false },

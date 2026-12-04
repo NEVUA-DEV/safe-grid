@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { store, facilities, toggleEventRsvp, findEvent } from '@/stores/data'
+import { store, publicReports, facilities, toggleEventRsvp, findEvent } from '@/stores/data'
 import { activateRadarSimulation, selectItem, toast } from '@/stores/ui'
 import { useI18n } from '@/lib/i18n'
 import { useModalDialog } from '@/composables/useModalDialog'
@@ -176,7 +176,7 @@ function statusBadgeClass(st) {
 const nearbyReports = computed(() => {
   const ev = selectedEvent.value
   if (!ev) return []
-  return store.reports
+  return publicReports.value
     .filter((r) => r.status === 'aktif')
     .map((r) => ({ ...r, distKm: haversine(ev.lat, ev.lng, r.lat, r.lng) }))
     .filter((r) => r.distKm <= 1.5)

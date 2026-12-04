@@ -1,10 +1,10 @@
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useI18n } from '@/lib/i18n'
 import { useAuth } from '@/stores/auth'
-import { ui, openReportModal, openOnboarding, toast } from '@/stores/ui'
-import { isDemo } from '@/lib/api'
+import { myReports } from '@/stores/data'
+import { ui, openReportModal, openOnboarding } from '@/stores/ui'
 import {
   Map,
   CalendarDays,
@@ -21,6 +21,7 @@ import {
   Menu,
   X,
   HelpCircle,
+  LayoutDashboard,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -32,6 +33,15 @@ const theme = ref('safegrid')
 const headerRef = ref(null)
 const mobileMenuOpen = ref(false)
 const accountMenuOpen = ref(false)
+
+const isGoogleUser = computed(() => {
+  const u = authState.user
+  if (!u) return false
+  if (typeof u.isGoogleUser === 'boolean') return u.isGoogleUser
+  return Boolean(u.email)
+})
+
+const myPendingCount = computed(() => myReports.value.filter((r) => r.moderationState === 'pending').length)
 
 function closeMenus() {
   mobileMenuOpen.value = false
@@ -98,10 +108,6 @@ function userLabel() {
   return u.displayName || u.email || 'Warga'
 }
 
-function explainDemo() {
-  toast(t('app.demoHint'), 'warning', 6000)
-}
-
 async function handleOpenTutorial() {
   closeMenus()
   if (route.name !== 'home') {
@@ -135,17 +141,6 @@ function handleMobileReport() {
             <span class="badge badge-xs bg-primary/10 text-primary border-primary/20 hidden xl:inline-flex font-mono font-semibold shrink-0">
               {{ t('app.pilot') }}
             </span>
-            <button
-              v-if="isDemo"
-              type="button"
-              class="badge badge-xs badge-warning font-mono cursor-pointer shrink-0 font-semibold text-[10px] sm:text-xs px-1.5 sm:px-2"
-              :title="t('app.demoHint')"
-              :aria-label="`${t('app.demoMode')}: ${t('app.demoHint')}`"
-              @click="explainDemo"
-            >
-              <span class="hidden sm:inline">{{ t('app.demoMode') }}</span>
-              <span class="sm:hidden">DEMO</span>
-            </button>
           </div>
           <p class="text-[11px] text-base-content/65 hidden xl:block truncate">{{ t('app.tagline') }}</p>
         </div>
@@ -188,6 +183,17 @@ function handleMobileReport() {
       >
         <Info class="w-3.5 h-3.5" />
         <span>{{ t('nav.about') }}</span>
+      </RouterLink>
+      <RouterLink
+        v-if="isGoogleUser"
+        to="/dashboard"
+        data-testid="nav-dashboard-link"
+        class="btn btn-xs h-7 px-3 rounded-full gap-1.5 border-none transition-all sg-anim-btn"
+        :class="route.name === 'dashboard' ? 'bg-base-100 text-primary shadow-xs font-semibold' : 'btn-ghost text-base-content/75 hover:text-base-content'"
+      >
+        <LayoutDashboard class="w-3.5 h-3.5" />
+        <span>{{ t('nav.dashboard') }}</span>
+        <span v-if="myPendingCount" class="badge badge-xs badge-warning font-mono">{{ myPendingCount }}</span>
       </RouterLink>
     </nav>
 
@@ -272,6 +278,20 @@ function handleMobileReport() {
           >
             <li class="menu-title text-xs">
               <span class="truncate">{{ t('nav.loggedAs') }}: {{ userLabel() }}</span>
+            </li>
+            <li v-if="isGoogleUser">
+              <RouterLink
+                to="/dashboard"
+                data-testid="account-dashboard-link"
+                class="rounded-xl justify-between"
+                @click="closeMenus"
+              >
+                <span class="flex items-center gap-2">
+                  <LayoutDashboard class="w-4 h-4 text-primary" />
+                  <span>{{ t('nav.dashboardFull') }}</span>
+                </span>
+                <span v-if="myReports.length" class="badge badge-xs font-mono">{{ myReports.length }}</span>
+              </RouterLink>
             </li>
             <li>
               <button
@@ -359,6 +379,21 @@ function handleMobileReport() {
                 >
                   <Info class="w-4 h-4 shrink-0" />
                   <span>{{ t('nav.about') }}</span>
+                </RouterLink>
+              </li>
+              <li v-if="isGoogleUser">
+                <RouterLink
+                  to="/dashboard"
+                  data-testid="mobile-dashboard-link"
+                  class="rounded-xl justify-between"
+                  :class="route.name === 'dashboard' ? 'bg-primary text-primary-content font-semibold' : ''"
+                  @click="closeMenus"
+                >
+                  <span class="flex items-center gap-2">
+                    <LayoutDashboard class="w-4 h-4 shrink-0" />
+                    <span>{{ t('nav.dashboardFull') }}</span>
+                  </span>
+                  <span v-if="myPendingCount" class="badge badge-xs badge-warning font-mono">{{ myPendingCount }}</span>
                 </RouterLink>
               </li>
 

@@ -5,6 +5,7 @@ import {
   toFirestoreValue,
 } from './firebaseServerRest.js'
 import { verifyDynamicAdminLogin, normalizeAdminUsername } from './adminAccountsServer.js'
+import { verifyTurnstileToken } from './turnstileServer.js'
 
 async function ensureRootAdminDoc({ sa, uid, username, fetchImpl }) {
   try {
@@ -50,6 +51,7 @@ function timingSafeEqualStr(a, b) {
 export async function handleAdminLogin({
   method,
   body,
+  ip = '',
   env = {},
   fetchImpl = globalThis.fetch,
   syncAdminDoc = false,
@@ -64,15 +66,33 @@ export async function handleAdminLogin({
     return { status: 400, payload: { success: false, error: 'missing-credentials' } }
   }
 
+  const turnstileRes = await verifyTurnstileToken({
+    token: body?.turnstileToken,
+    ip,
+    env,
+    expectedAction: 'admin_login',
+    fetchImpl,
+  })
+  if (!turnstileRes.success) {
+    return {
+      status: turnstileRes.status,
+      payload: { success: false, error: 'turnstile-failed', errors: turnstileRes.errors },
+    }
+  }
+
   const firebaseClientConfigured = Boolean(
     env.VITE_FIREBASE_API_KEY && (env.VITE_FIREBASE_PROJECT_ID || env.FIREBASE_PROJECT_ID),
   )
   const sa = getServiceAccount(env)
-
   const expectedUsername = typeof env.ADMIN_USERNAME === 'string' ? env.ADMIN_USERNAME.trim() : ''
   const expectedPassword = typeof env.ADMIN_PASSWORD === 'string' ? env.ADMIN_PASSWORD : ''
+
   if ((!expectedUsername || !expectedPassword) && (!firebaseClientConfigured || !sa)) {
     return { status: 503, payload: { success: false, error: 'admin-credentials-not-configured' } }
+  }
+
+  if (!firebaseClientConfigured || !sa) {
+    return { status: 503, payload: { success: false, error: 'server-firebase-admin-not-configured' } }
   }
 
   let matchedRoot = false
@@ -85,41 +105,33 @@ export async function handleAdminLogin({
   }
 
   if (matchedRoot) {
-    if (firebaseClientConfigured) {
-      if (!sa) {
-        return { status: 503, payload: { success: false, error: 'server-firebase-admin-not-configured' } }
-      }
-      const norm = normalizeAdminUsername(username) || 'safegrid'
-      const uid = `admin-${norm}`
-      if (syncAdminDoc) {
-        await ensureRootAdminDoc({ sa, uid, username: norm, fetchImpl })
-      }
-      const customToken = await createFirebaseCustomToken(sa, uid, { admin: true, username: norm, role: 'superadmin' })
-      return { status: 200, payload: { success: true, mode: 'firebase', customToken, username, role: 'superadmin' } }
+    const norm = normalizeAdminUsername(username) || 'safegrid'
+    const uid = `admin-${norm}`
+    if (syncAdminDoc) {
+      await ensureRootAdminDoc({ sa, uid, username: norm, fetchImpl })
     }
-    return { status: 200, payload: { success: true, mode: 'demo', username, role: 'superadmin' } }
+    const customToken = await createFirebaseCustomToken(sa, uid, { admin: true, username: norm, role: 'superadmin' })
+    return { status: 200, payload: { success: true, mode: 'firebase', customToken, username, role: 'superadmin' } }
   }
 
   // Periksa akun admin tambahan di koleksi Firestore `adminAccounts`
-  if (firebaseClientConfigured && sa) {
-    const dyn = await verifyDynamicAdminLogin({ username, password, sa, fetchImpl })
-    if (dyn.ok) {
-      const customToken = await createFirebaseCustomToken(sa, dyn.account.uid, {
-        admin: true,
+  const dyn = await verifyDynamicAdminLogin({ username, password, sa, fetchImpl })
+  if (dyn.ok) {
+    const customToken = await createFirebaseCustomToken(sa, dyn.account.uid, {
+      admin: true,
+      username: dyn.account.username,
+      role: dyn.account.role,
+    })
+    return {
+      status: 200,
+      payload: {
+        success: true,
+        mode: 'firebase',
+        customToken,
         username: dyn.account.username,
+        displayName: dyn.account.displayName,
         role: dyn.account.role,
-      })
-      return {
-        status: 200,
-        payload: {
-          success: true,
-          mode: 'firebase',
-          customToken,
-          username: dyn.account.username,
-          displayName: dyn.account.displayName,
-          role: dyn.account.role,
-        },
-      }
+      },
     }
   }
 

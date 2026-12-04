@@ -25,7 +25,7 @@ function findAnimatedTarget(rawTarget) {
   const candidate = rawTarget.closest(CURATED_SELECTOR)
   if (!candidate || isDisabledControl(candidate)) return null
 
-  // Jangan picu animasi logo jika pengguna menekan badge Mode Demo di dalamnya.
+  // Jangan picu animasi container jika pengguna menekan tombol bersarang di dalamnya.
   const innermostInteractive = rawTarget.closest('button, a, [role="tab"]')
   if (
     innermostInteractive &&

@@ -339,12 +339,29 @@ function openOnMap(r) {
       </div>
     </div>
 
+    <!-- Banner Antrean Menunggu Verifikasi (Pre-Moderasi Anti-Jahil) -->
+    <div
+      v-if="queueCounts.unverified > 0"
+      role="status"
+      class="alert alert-warning py-2.5 px-3 text-xs flex flex-wrap items-center justify-between gap-2"
+    >
+      <span>{{ t('admin.pendingModerationAlert', { n: queueCounts.unverified }) }}</span>
+      <button
+        v-if="queueTab !== 'unverified'"
+        type="button"
+        class="btn btn-xs btn-warning"
+        @click="queueTab = 'unverified'"
+      >
+        {{ t('admin.reviewPendingBtn') }}
+      </button>
+    </div>
+
     <!-- Antrean Triase Cepat -->
     <div class="flex flex-wrap gap-1.5">
       <button
         v-for="qt in [
           { id: 'all', label: t('app.all'), count: queueCounts.all },
-          { id: 'unverified', label: t('admin.queueUnverified'), count: queueCounts.unverified },
+          { id: 'unverified', label: t('admin.queueUnverified'), count: queueCounts.unverified, highlight: queueCounts.unverified > 0 },
           { id: 'citizen_resolved', label: t('admin.queueCitizenResolved'), count: queueCounts.citizen_resolved },
           { id: 'high', label: t('admin.queueHighSeverity'), count: queueCounts.high },
           { id: 'aktif', label: t('status.aktif'), count: queueCounts.aktif },
@@ -357,7 +374,7 @@ function openOnMap(r) {
         @click="queueTab = qt.id"
       >
         <span>{{ qt.label }}</span>
-        <span class="badge badge-xs font-mono">{{ qt.count }}</span>
+        <span class="badge badge-xs font-mono" :class="qt.highlight ? 'badge-warning' : ''">{{ qt.count }}</span>
       </button>
     </div>
 
@@ -497,6 +514,7 @@ function openOnMap(r) {
                   {{ t(`status.${r.status}`) }}
                 </span>
                 <span v-if="r.verified" class="badge badge-xs badge-primary">{{ t('status.verified') }}</span>
+                <span v-else class="badge badge-xs badge-warning badge-outline">{{ t('status.pendingVerification') }}</span>
               </div>
             </td>
             <td class="font-mono text-xs">{{ r.upvotes || 0 }}</td>
@@ -532,7 +550,7 @@ function openOnMap(r) {
                 <button
                   type="button"
                   class="btn btn-xs"
-                  :class="r.verified ? 'btn-ghost' : 'btn-outline btn-primary'"
+                  :class="r.verified ? 'btn-ghost' : 'btn-primary'"
                   :disabled="busyId === r.id"
                   @click="toggleVerify(r)"
                 >

@@ -193,6 +193,7 @@ service cloud.firestore {
 
     function validCitizenConfirm(reportId) {
       return isSignedIn()
+        && resource.data.verified == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes'])
         && request.resource.data.upvotes is int
         && request.resource.data.upvotes == resource.data.upvotes + 1
@@ -202,6 +203,7 @@ service cloud.firestore {
 
     function validCitizenResolve(reportId) {
       return isSignedIn()
+        && resource.data.verified == true
         && resource.data.status == 'aktif'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolveVotes'])
         && request.resource.data.resolveVotes is int
@@ -260,8 +262,9 @@ service cloud.firestore {
 
     // ---------- Koleksi 1: reports (dokumen publik, TANPA authorId/UID) ----------
     match /reports/{reportId} {
-      // Publik dapat membaca peta & daftar laporan tanpa kebocoran identitas/UID pelapor
-      allow read: if true;
+      // Pre-moderasi anti-spam: publik HANYA dapat membaca laporan yang sudah diverifikasi admin;
+      // admin dapat membaca seluruh laporan termasuk yang masih menunggu verifikasi.
+      allow read: if resource.data.verified == true || isAdmin();
 
       // Pembuatan laporan warga WAJIB lewat endpoint server `/api/create-report` (Service Account)
       // setelah verifikasi Turnstile + Firebase ID Token + validasi poligon Depok.
@@ -280,6 +283,7 @@ service cloud.firestore {
         allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
         allow create: if isSignedIn()
           && request.auth.uid == uid
+          && get(/databases/$(database)/documents/reports/$(reportId)).data.verified == true
           && !exists(/databases/$(database)/documents/reports/$(reportId)/confirmations/$(uid))
           && request.resource.data.keys().hasOnly(['createdAt'])
           && request.resource.data.createdAt == request.time
@@ -293,6 +297,7 @@ service cloud.firestore {
         allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
         allow create: if isSignedIn()
           && request.auth.uid == uid
+          && get(/databases/$(database)/documents/reports/$(reportId)).data.verified == true
           && !exists(/databases/$(database)/documents/reports/$(reportId)/resolutions/$(uid))
           && request.resource.data.keys().hasOnly(['createdAt'])
           && request.resource.data.createdAt == request.time
