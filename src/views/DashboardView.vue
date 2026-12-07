@@ -3,14 +3,26 @@ import { ref, computed, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { useAuth } from '@/stores/auth'
-import { store, publicReports, myReports, myEvents, facilities, toggleEventRsvp, setPulse } from '@/stores/data'
+import {
+  store,
+  publicReports,
+  myReports,
+  myEvents,
+  myForumThreads,
+  unreadForumCount,
+  isGoogleSession as checkGoogleSession,
+  facilities,
+  toggleEventRsvp,
+  setPulse,
+} from '@/stores/data'
 import { ui, openReportModal, selectItem, activateRadarSimulation, toast } from '@/stores/ui'
 import { TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
-import { CATEGORIES, CATEGORY_MAP, PULSE_STATUSES, isPulseStale } from '@/config/categories'
+import { CATEGORIES, CATEGORY_MAP, FORUM_CATEGORY_MAP, PULSE_STATUSES, isPulseStale } from '@/config/categories'
 import { DISTRICTS, DISTRICT_NAMES } from '@/config/districts'
 import { timeAgo, formatDateTime } from '@/utils/time'
 import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
+import ForumNotificationPanel from '@/components/ForumNotificationPanel.vue'
 import {
   LayoutDashboard,
   ShieldCheck,
@@ -24,6 +36,7 @@ import {
   Hourglass,
   ThumbsUp,
   MessageSquare,
+  MessagesSquare,
   CalendarDays,
   Copy,
   Search,
@@ -31,6 +44,9 @@ import {
   EyeOff,
   ExternalLink,
   HeartOff,
+  Heart,
+  Pin,
+  Lock,
   Award,
   Radar,
   Phone,
@@ -43,7 +59,7 @@ const router = useRouter()
 const { t, lang } = useI18n()
 const { state: authState, loginGoogle, logout } = useAuth()
 
-const activeTab = ref('all') // 'all' | 'pending' | 'verified' | 'resolved' | 'events'
+const activeTab = ref('all') // 'all' | 'pending' | 'verified' | 'resolved' | 'events' | 'forum'
 const search = ref('')
 const catFilter = ref('')
 
@@ -61,12 +77,7 @@ const photoBroken = ref(false)
 
 const isDarkTheme = computed(() => document.documentElement.getAttribute('data-theme') === 'safegrid-dark')
 
-const isGoogleSession = computed(() => {
-  const u = authState.user
-  if (!u) return false
-  if (typeof u.isGoogleUser === 'boolean') return u.isGoogleUser
-  return Boolean(u.email)
-})
+const isGoogleSession = computed(() => checkGoogleSession(authState.user))
 
 watch(
   () => authState.user?.uid,
@@ -113,6 +124,7 @@ const myStats = computed(() => {
     verified: list.filter((r) => r.moderationState === 'verified').length,
     resolved: list.filter((r) => r.moderationState === 'resolved').length,
     events: myEvents.value.length,
+    forum: myForumThreads.value.length,
     totalUpvotes,
   }
 })
@@ -120,7 +132,7 @@ const myStats = computed(() => {
 // Skor & Lencana Kontributor Warga
 const contributorProfile = computed(() => {
   const s = myStats.value
-  const points = s.verified * 25 + s.resolved * 40 + s.pending * 5 + s.totalUpvotes * 3 + s.events * 10
+  const points = s.verified * 25 + s.resolved * 40 + s.pending * 5 + s.totalUpvotes * 3 + s.events * 10 + s.forum * 10
   const tiers = [
     { key: 'newcomer', min: 0, next: 30 },
     { key: 'watcher', min: 30, next: 100 },
@@ -261,6 +273,10 @@ async function copyReportLink(r) {
 
 async function openEventDetail(ev) {
   await router.push({ path: '/events', query: { event: ev.id } })
+}
+
+async function openForumThread(th) {
+  await router.push({ path: '/forum', query: { thread: th.id } })
 }
 
 async function handleLogout() {
@@ -437,7 +453,7 @@ async function handleLogout() {
             </div>
           </div>
 
-          <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-2">
             <button
               type="button"
               class="btn btn-sm h-auto py-2.5 flex-col gap-1 bg-base-100/90 border border-base-300 hover:border-primary text-xs font-medium"
@@ -446,6 +462,20 @@ async function handleLogout() {
               <Plus class="w-4 h-4 text-primary" />
               <span>{{ t('dashboard.newReport') }}</span>
             </button>
+            <RouterLink
+              to="/forum"
+              data-testid="dashboard-forum-shortcut"
+              class="btn btn-sm h-auto py-2.5 flex-col gap-1 bg-base-100/90 border border-base-300 hover:border-primary text-xs font-medium relative"
+            >
+              <MessagesSquare class="w-4 h-4 text-primary" />
+              <span>{{ t('nav.forum') }}</span>
+              <span
+                v-if="unreadForumCount"
+                class="badge badge-xs badge-primary font-mono absolute top-1.5 right-1.5"
+              >
+                {{ unreadForumCount }}
+              </span>
+            </RouterLink>
             <button
               type="button"
               data-testid="dashboard-radar-shortcut"
@@ -465,7 +495,7 @@ async function handleLogout() {
             </button>
             <RouterLink
               to="/events"
-              class="btn btn-sm h-auto py-2.5 flex-col gap-1 bg-base-100/90 border border-base-300 hover:border-primary text-xs font-medium"
+              class="btn btn-sm h-auto py-2.5 flex-col gap-1 bg-base-100/90 border border-base-300 hover:border-primary text-xs font-medium col-span-2 sm:col-span-1"
             >
               <CalendarDays class="w-4 h-4 text-primary" />
               <span>{{ t('nav.events') }}</span>
@@ -531,6 +561,9 @@ async function handleLogout() {
           </div>
         </button>
       </section>
+
+      <!-- Kolom Notifikasi Terbaru dari Forum Warga Depok -->
+      <ForumNotificationPanel :home-district="homeDistrict" />
 
       <!-- Pantauan Kecamatan Saya (Selalu Live & Informatif) -->
       <section data-testid="dashboard-district-monitor" class="sg-surface-card rounded-2xl p-4 sm:p-5 space-y-4">
@@ -678,6 +711,7 @@ async function handleLogout() {
                 { id: 'verified', label: t('dashboard.tabVerified'), count: myStats.verified },
                 { id: 'resolved', label: t('dashboard.tabResolved'), count: myStats.resolved },
                 { id: 'events', label: t('dashboard.tabEvents'), count: myStats.events },
+                { id: 'forum', label: t('dashboard.tabForum'), count: myStats.forum },
               ]"
               :key="tab.id"
               type="button"
@@ -693,7 +727,7 @@ async function handleLogout() {
             </button>
           </div>
 
-          <div v-if="activeTab !== 'events'" class="flex flex-wrap items-center gap-2">
+          <div v-if="activeTab !== 'events' && activeTab !== 'forum'" class="flex flex-wrap items-center gap-2">
             <label class="input input-xs input-bordered rounded-full flex items-center gap-1.5">
               <Search class="w-3.5 h-3.5 text-base-content/65" />
               <input
@@ -716,7 +750,7 @@ async function handleLogout() {
         </div>
 
         <!-- TAB: Daftar Laporan Saya -->
-        <div v-if="activeTab !== 'events'" data-testid="dashboard-reports-list" class="space-y-3">
+        <div v-if="activeTab !== 'events' && activeTab !== 'forum'" data-testid="dashboard-reports-list" class="space-y-3">
           <div v-if="!filteredMyReports.length" class="text-center py-10 space-y-3">
             <p class="text-sm text-base-content/75">
               {{ myStats.total ? t('app.noFilteredData') : t('dashboard.emptyReports') }}
@@ -842,7 +876,7 @@ async function handleLogout() {
         </div>
 
         <!-- TAB: Event Kota yang Diikuti -->
-        <div v-else data-testid="dashboard-events-list" class="space-y-3">
+        <div v-else-if="activeTab === 'events'" data-testid="dashboard-events-list" class="space-y-3">
           <div v-if="!myEvents.length" class="text-center py-10 space-y-3">
             <p class="text-sm text-base-content/75">{{ t('dashboard.emptyEvents') }}</p>
             <RouterLink to="/events" class="btn btn-secondary btn-sm rounded-full gap-1.5">
@@ -891,6 +925,71 @@ async function handleLogout() {
                   @click="openEventDetail(ev)"
                 >
                   <span>{{ t('events.detailBtn') }}</span>
+                  <ExternalLink class="w-3 h-3" />
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- TAB: Topik Forum Saya -->
+        <div v-else data-testid="dashboard-forum-list" class="space-y-3">
+          <div v-if="!myForumThreads.length" class="text-center py-10 space-y-3">
+            <p class="text-sm text-base-content/75">{{ t('dashboard.emptyForum') }}</p>
+            <RouterLink to="/forum" class="btn btn-primary btn-sm rounded-full gap-1.5">
+              <MessagesSquare class="w-4 h-4" />
+              <span>{{ t('dashboard.browseForumCta') }}</span>
+            </RouterLink>
+          </div>
+
+          <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <article
+              v-for="th in myForumThreads"
+              :key="th.id"
+              class="border border-base-300 rounded-2xl p-4 bg-base-100 flex flex-col gap-2.5 hover:border-primary/40 transition-colors"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    class="w-2.5 h-2.5 rounded-full shrink-0"
+                    :style="{ background: `var(${FORUM_CATEGORY_MAP[th.category]?.colorVar || '--color-primary'})` }"
+                  />
+                  <span class="text-xs font-mono font-semibold">{{ t(`forum.cat.${th.category}`) }}</span>
+                  <span class="badge badge-xs badge-ghost">{{ th.district || t('forum.allDepok') }}</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <span v-if="th.pinned" class="badge badge-xs badge-warning gap-0.5">
+                    <Pin class="w-2.5 h-2.5" />
+                    {{ t('forum.pinned') }}
+                  </span>
+                  <span v-if="th.locked" class="badge badge-xs badge-neutral gap-0.5">
+                    <Lock class="w-2.5 h-2.5" />
+                    {{ t('forum.locked') }}
+                  </span>
+                </div>
+              </div>
+
+              <h2 class="font-display font-bold text-base leading-snug">{{ th.title }}</h2>
+              <p class="text-xs text-base-content/80 line-clamp-2 leading-relaxed">{{ th.body }}</p>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 mt-auto border-t border-base-300 text-xs">
+                <div class="flex items-center gap-2.5 text-base-content/75 font-mono">
+                  <span class="inline-flex items-center gap-1">
+                    <Heart class="w-3 h-3 text-secondary" />
+                    {{ th.likeCount || 0 }}
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <MessageSquare class="w-3 h-3 text-primary" />
+                    {{ th.replyCount || 0 }}
+                  </span>
+                  <span class="font-sans">{{ timeAgo(th.lastActivityAt || th.createdAt, lang) }}</span>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-xs btn-outline btn-primary gap-1"
+                  @click="openForumThread(th)"
+                >
+                  <span>{{ t('forum.openBtn') }}</span>
                   <ExternalLink class="w-3 h-3" />
                 </button>
               </div>

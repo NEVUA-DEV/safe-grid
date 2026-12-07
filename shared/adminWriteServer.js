@@ -63,6 +63,28 @@ async function deleteDoc(projectId, accessToken, collectionPath, docId, fetchImp
   }
 }
 
+/** Ambil nama dokumen (full resource name) sebuah subkoleksi, dibatasi `maxDocs` agar aman untuk batch commit */
+async function listSubcollectionDocNames(projectId, accessToken, parentPath, subcollection, fetchImpl, maxDocs = 450) {
+  const names = []
+  let pageToken = ''
+  do {
+    const params = new URLSearchParams({ pageSize: '300', 'mask.fieldPaths': '__name__' })
+    if (pageToken) params.set('pageToken', pageToken)
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${parentPath}/${subcollection}?${params}`
+    const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${accessToken}` } })
+    if (!res.ok) {
+      if (res.status === 404) break
+      throw new Error(`firestore-list-failed-${res.status}`)
+    }
+    const data = await res.json().catch(() => ({}))
+    for (const d of data?.documents || []) {
+      if (d?.name) names.push(d.name)
+    }
+    pageToken = data?.nextPageToken || ''
+  } while (pageToken && names.length < maxDocs)
+  return names.slice(0, maxDocs)
+}
+
 function sanitizeTickerPayload(cfg) {
   return {
     enabled: Boolean(cfg?.enabled),
@@ -326,6 +348,67 @@ export async function handleAdminWriteRequest({
           fetchImpl,
         )
         return { status: 201, payload: { success: true, id: logId } }
+      }
+
+      case 'updateForumThread': {
+        if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        const patch = data && typeof data === 'object' ? data : {}
+        const safePatch = {}
+        if (typeof patch.pinned === 'boolean') safePatch.pinned = patch.pinned
+        if (typeof patch.locked === 'boolean') safePatch.locked = patch.locked
+        if (Object.keys(safePatch).length === 0) {
+          return { status: 400, payload: { success: false, error: 'empty-update-patch' } }
+        }
+        const fields = mapFields(safePatch)
+        const writes = [
+          {
+            update: { name: `${baseDocPath}/forumThreads/${rawId}`, fields },
+            updateMask: { fieldPaths: Object.keys(fields) },
+            updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+            currentDocument: { exists: true },
+          },
+        ]
+        const notify = body?.notify
+        if (
+          notify &&
+          isValidDocId(notify.targetUid) &&
+          notify.targetUid !== caller.uid &&
+          ['thread_pinned', 'thread_locked'].includes(notify.type)
+        ) {
+          writes.push({
+            update: {
+              name: `${baseDocPath}/userForumNotifications/${notify.targetUid}/items/${generateId()}`,
+              fields: mapFields({
+                type: notify.type,
+                threadId: rawId,
+                threadTitle: String(notify.threadTitle || '').slice(0, 140),
+                replyId: '',
+                actorUid: caller.uid,
+                actorName: 'Admin SafeGrid',
+                actorPhoto: '',
+                preview: '',
+                read: false,
+              }),
+            },
+            updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+            currentDocument: { exists: false },
+          })
+        }
+        await commitWrites(sa.project_id, accessToken, writes, fetchImpl)
+        return { status: 200, payload: { success: true, id: rawId } }
+      }
+
+      case 'deleteForumThread': {
+        if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        const parentPath = `forumThreads/${rawId}`
+        const [replyNames, likeNames] = await Promise.all([
+          listSubcollectionDocNames(sa.project_id, accessToken, parentPath, 'replies', fetchImpl),
+          listSubcollectionDocNames(sa.project_id, accessToken, parentPath, 'likes', fetchImpl),
+        ])
+        const writes = [...replyNames, ...likeNames].slice(0, 480).map((name) => ({ delete: name }))
+        writes.push({ delete: `${baseDocPath}/${parentPath}` })
+        await commitWrites(sa.project_id, accessToken, writes, fetchImpl)
+        return { status: 200, payload: { success: true, id: rawId, removed: writes.length - 1 } }
       }
 
       default:

@@ -15,6 +15,7 @@ import AdminReportsPanel from '@/components/admin/AdminReportsPanel.vue'
 import AdminTickerPanel from '@/components/admin/AdminTickerPanel.vue'
 import AdminEventsPanel from '@/components/admin/AdminEventsPanel.vue'
 import AdminFacilitiesPanel from '@/components/admin/AdminFacilitiesPanel.vue'
+import AdminForumPanel from '@/components/admin/AdminForumPanel.vue'
 import AdminAccountsPanel from '@/components/admin/AdminAccountsPanel.vue'
 import AdminLogsPanel from '@/components/admin/AdminLogsPanel.vue'
 import {
@@ -24,6 +25,7 @@ import {
   ClipboardList,
   Megaphone,
   CalendarDays,
+  MessagesSquare,
   Building2,
   Users,
   BarChart3,
@@ -416,6 +418,18 @@ async function submitAdminLogin() {
 
         <button
           type="button"
+          data-testid="admin-tab-forum"
+          class="btn btn-sm gap-1.5"
+          :class="activeTab === 'forum' ? 'btn-primary' : 'btn-ghost'"
+          @click="activeTab = 'forum'"
+        >
+          <MessagesSquare class="w-4 h-4" />
+          <span>{{ t('admin.tabs.forum') }}</span>
+          <span class="badge badge-xs font-mono">{{ store.forumThreads.length }}</span>
+        </button>
+
+        <button
+          type="button"
           data-testid="admin-tab-admins"
           class="btn btn-sm gap-1.5"
           :class="activeTab === 'admins' ? 'btn-primary' : 'btn-ghost'"
@@ -442,6 +456,7 @@ async function submitAdminLogin() {
       <AdminTickerPanel v-else-if="activeTab === 'ticker'" />
       <AdminEventsPanel v-else-if="activeTab === 'events'" />
       <AdminFacilitiesPanel v-else-if="activeTab === 'facilities'" />
+      <AdminForumPanel v-else-if="activeTab === 'forum'" />
       <AdminAccountsPanel v-else-if="activeTab === 'admins'" />
       <div v-else class="space-y-6">
         <AdminCharts :reports="store.reports" />

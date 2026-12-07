@@ -6,6 +6,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Forum Warga Depok: wajib sesi login akun Google (bukan anonim / custom token admin)
+    function isGoogleUser() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
     function hasAdminClaim() {
       return 'admin' in request.auth.token && request.auth.token.admin == true;
     }
@@ -260,6 +266,127 @@ service cloud.firestore {
         && !existsAfter(/databases/$(database)/documents/events/$(eventId)/rsvps/$(request.auth.uid));
     }
 
+    // ---------- Helper Forum Warga Depok ----------
+    function forumThreadPath(threadId) {
+      return /databases/$(database)/documents/forumThreads/$(threadId);
+    }
+
+    function validForumThreadContent(d) {
+      return d.title is string && d.title.size() >= 5 && d.title.size() <= 140
+        && d.body is string && d.body.size() >= 10 && d.body.size() <= 2000
+        && d.category in ['isu', 'lingkungan', 'transportasi', 'rekomendasi', 'tanya', 'obrolan']
+        && ((d.district == '' && d.region == '') || validRegionForDistrict(d.district, d.region))
+        && validImageUrl(d.get('imageUrl', ''));
+    }
+
+    function validForumThreadCreate() {
+      let d = request.resource.data;
+      return isGoogleUser()
+        && d.keys().hasOnly([
+          'title', 'body', 'category', 'district', 'region', 'imageUrl',
+          'authorUid', 'authorName', 'authorPhoto', 'replyCount', 'likeCount',
+          'pinned', 'locked', 'lastReplyByName', 'lastReplyPreview', 'lastActivityAt', 'createdAt'
+        ])
+        && validForumThreadContent(d)
+        && d.authorUid == request.auth.uid
+        && d.authorName is string && d.authorName.size() <= 80
+        && d.get('authorPhoto', '') is string && d.get('authorPhoto', '').size() <= 500
+        && d.replyCount == 0 && d.likeCount == 0
+        && d.pinned == false && d.locked == false
+        && d.get('lastReplyByName', '') == '' && d.get('lastReplyPreview', '') == ''
+        && d.lastActivityAt == request.time
+        && d.createdAt == request.time;
+    }
+
+    function validForumThreadOwnerEdit() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return isGoogleUser()
+        && resource.data.authorUid == request.auth.uid
+        && resource.data.get('locked', false) != true
+        && changed.hasOnly(['title', 'body', 'category', 'district', 'region', 'imageUrl', 'updatedAt'])
+        && validForumThreadContent(d)
+        && d.updatedAt == request.time;
+    }
+
+    function validForumThreadReplyBump() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return isGoogleUser()
+        && resource.data.get('locked', false) != true
+        && changed.hasOnly(['replyCount', 'lastActivityAt', 'lastReplyByName', 'lastReplyPreview'])
+        && d.replyCount is int && d.replyCount == resource.data.replyCount + 1
+        && d.lastActivityAt == request.time
+        && d.lastReplyByName is string && d.lastReplyByName.size() <= 80
+        && d.lastReplyPreview is string && d.lastReplyPreview.size() <= 160;
+    }
+
+    function validForumThreadReplyDrop() {
+      let d = request.resource.data;
+      return (isGoogleUser() || isAdmin())
+        && d.diff(resource.data).affectedKeys().hasOnly(['replyCount'])
+        && resource.data.replyCount > 0
+        && d.replyCount == resource.data.replyCount - 1;
+    }
+
+    function validForumThreadLike(threadId) {
+      return isGoogleUser()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
+        && request.resource.data.likeCount == resource.data.likeCount + 1
+        && !exists(/databases/$(database)/documents/forumThreads/$(threadId)/likes/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/forumThreads/$(threadId)/likes/$(request.auth.uid));
+    }
+
+    function validForumThreadUnlike(threadId) {
+      return isGoogleUser()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
+        && resource.data.likeCount > 0
+        && request.resource.data.likeCount == resource.data.likeCount - 1
+        && exists(/databases/$(database)/documents/forumThreads/$(threadId)/likes/$(request.auth.uid))
+        && !existsAfter(/databases/$(database)/documents/forumThreads/$(threadId)/likes/$(request.auth.uid));
+    }
+
+    function validForumThreadModeration() {
+      let d = request.resource.data;
+      return isAdmin()
+        && d.diff(resource.data).affectedKeys().hasOnly(['pinned', 'locked', 'updatedAt'])
+        && d.pinned is bool && d.locked is bool
+        && d.updatedAt == request.time;
+    }
+
+    function validForumNotifFields(targetUid, d) {
+      return d.keys().hasOnly([
+          'type', 'threadId', 'threadTitle', 'replyId', 'actorUid', 'actorName', 'actorPhoto', 'preview', 'read', 'createdAt'
+        ])
+        && d.type in ['reply_thread', 'reply_comment', 'like_thread', 'thread_pinned', 'thread_locked']
+        && d.threadId is string && d.threadId.size() > 0 && d.threadId.size() <= 128
+        && d.get('threadTitle', '') is string && d.get('threadTitle', '').size() <= 140
+        && d.get('replyId', '') is string && d.get('replyId', '').size() <= 128
+        && d.actorUid == request.auth.uid
+        && targetUid != request.auth.uid
+        && d.get('actorName', '') is string && d.get('actorName', '').size() <= 80
+        && d.get('actorPhoto', '') is string && d.get('actorPhoto', '').size() <= 500
+        && d.get('preview', '') is string && d.get('preview', '').size() <= 160
+        && d.read == false
+        && d.createdAt == request.time
+        && exists(forumThreadPath(d.threadId));
+    }
+
+    // Notifikasi hanya boleh dibuat oleh pelaku aksi nyata (balasan / suka / moderasi) kepada pemilik konten terkait
+    function validForumNotifSource(targetUid, d) {
+      return (d.type == 'reply_thread' && isGoogleUser()
+          && get(forumThreadPath(d.threadId)).data.authorUid == targetUid
+          && get(/databases/$(database)/documents/forumThreads/$(d.threadId)/replies/$(d.replyId)).data.authorUid == request.auth.uid)
+        || (d.type == 'reply_comment' && isGoogleUser()
+          && get(/databases/$(database)/documents/forumThreads/$(d.threadId)/replies/$(d.replyId)).data.authorUid == request.auth.uid
+          && get(/databases/$(database)/documents/forumThreads/$(d.threadId)/replies/$(d.replyId)).data.get('replyToAuthorUid', '') == targetUid)
+        || (d.type == 'like_thread' && isGoogleUser()
+          && get(forumThreadPath(d.threadId)).data.authorUid == targetUid
+          && exists(/databases/$(database)/documents/forumThreads/$(d.threadId)/likes/$(request.auth.uid)))
+        || (d.type in ['thread_pinned', 'thread_locked'] && isAdmin()
+          && get(forumThreadPath(d.threadId)).data.authorUid == targetUid);
+    }
+
     // ---------- Koleksi 1: reports (dokumen publik, TANPA authorId/UID) ----------
     match /reports/{reportId} {
       // Pre-moderasi anti-spam: publik HANYA dapat membaca laporan yang sudah diverifikasi admin;
@@ -390,6 +517,75 @@ service cloud.firestore {
     match /adminLogs/{logId} {
       allow read, create: if isAdmin();
       allow update, delete: if false;
+    }
+
+    // ---------- Koleksi 12: forumThreads (Forum Warga Depok — WAJIB login Google) ----------
+    match /forumThreads/{threadId} {
+      allow read: if isGoogleUser() || isAdmin();
+      allow create: if validForumThreadCreate();
+      allow update: if validForumThreadOwnerEdit()
+        || validForumThreadReplyBump()
+        || validForumThreadReplyDrop()
+        || validForumThreadLike(threadId)
+        || validForumThreadUnlike(threadId)
+        || validForumThreadModeration();
+      allow delete: if (isGoogleUser() && resource.data.authorUid == request.auth.uid) || isAdmin();
+
+      // Balasan / komentar warga pada topik
+      match /replies/{replyId} {
+        allow read: if isGoogleUser() || isAdmin();
+        allow create: if isGoogleUser()
+          && request.resource.data.keys().hasOnly([
+            'body', 'authorUid', 'authorName', 'authorPhoto',
+            'replyToReplyId', 'replyToAuthorUid', 'replyToAuthorName', 'createdAt'
+          ])
+          && request.resource.data.body is string
+          && request.resource.data.body.size() >= 2 && request.resource.data.body.size() <= 1000
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 80
+          && request.resource.data.get('authorPhoto', '') is string && request.resource.data.get('authorPhoto', '').size() <= 500
+          && request.resource.data.get('replyToReplyId', '') is string && request.resource.data.get('replyToReplyId', '').size() <= 128
+          && request.resource.data.get('replyToAuthorUid', '') is string && request.resource.data.get('replyToAuthorUid', '').size() <= 128
+          && request.resource.data.get('replyToAuthorName', '') is string && request.resource.data.get('replyToAuthorName', '').size() <= 80
+          && request.resource.data.createdAt == request.time
+          && get(forumThreadPath(threadId)).data.get('locked', false) != true
+          && getAfter(forumThreadPath(threadId)).data.replyCount == get(forumThreadPath(threadId)).data.replyCount + 1;
+        allow delete: if isAdmin()
+          || (isGoogleUser() && resource.data.authorUid == request.auth.uid)
+          || (isGoogleUser() && get(forumThreadPath(threadId)).data.authorUid == request.auth.uid);
+        allow update: if false;
+      }
+
+      // Catatan suka/dukungan per UID (anti dobel, atomik dengan likeCount)
+      match /likes/{uid} {
+        allow read: if (isSignedIn() && request.auth.uid == uid)
+          || isAdmin()
+          || (isGoogleUser() && get(forumThreadPath(threadId)).data.authorUid == request.auth.uid);
+        allow create: if isGoogleUser()
+          && request.auth.uid == uid
+          && !exists(/databases/$(database)/documents/forumThreads/$(threadId)/likes/$(uid))
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && getAfter(forumThreadPath(threadId)).data.likeCount == get(forumThreadPath(threadId)).data.likeCount + 1;
+        allow delete: if isAdmin()
+          || (isGoogleUser() && !existsAfter(forumThreadPath(threadId))
+            && get(forumThreadPath(threadId)).data.authorUid == request.auth.uid)
+          || (isGoogleUser() && request.auth.uid == uid
+            && getAfter(forumThreadPath(threadId)).data.likeCount == get(forumThreadPath(threadId)).data.likeCount - 1);
+        allow update: if false;
+      }
+    }
+
+    // ---------- Koleksi 13: userForumNotifications (kotak masuk notifikasi forum privat per UID Google) ----------
+    match /userForumNotifications/{targetUid}/items/{notifId} {
+      allow read, delete: if isGoogleUser() && request.auth.uid == targetUid;
+      allow update: if isGoogleUser()
+        && request.auth.uid == targetUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+      allow create: if (isGoogleUser() || isAdmin())
+        && validForumNotifFields(targetUid, request.resource.data)
+        && validForumNotifSource(targetUid, request.resource.data);
     }
   }
 }

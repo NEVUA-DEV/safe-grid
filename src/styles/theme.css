@@ -126,4 +126,12 @@
   --region-barat: #0f766e;
   --region-tengah: #1d4ed8;
   --region-timur: #c2410c;
+
+  /* Kategori Forum Warga Depok (kontras ≥ 4.5:1) */
+  --forum-isu: #b91c1c;
+  --forum-lingkungan: #15803d;
+  --forum-transportasi: #0e7490;
+  --forum-rekomendasi: #be185d;
+  --forum-tanya: #6d28d9;
+  --forum-obrolan: #1d4ed8;
 }

@@ -44,6 +44,17 @@ export const store = reactive({
   confirmedIds: [],
   resolvedIds: [],
   myEventRsvpIds: [],
+
+  /* Forum Warga Depok (hanya aktif untuk sesi Google / admin) */
+  forumThreads: [],
+  forumLoading: false,
+  forumLoadingMore: false,
+  forumHasMore: false,
+  forumError: null,
+  forumReady: false,
+  myForumThreads: [],
+  forumNotifications: [],
+  myForumLikeIds: [],
 })
 
 function mergeFacilityRecord(prev, custom) {
@@ -116,6 +127,13 @@ let unsubEvents = null
 let unsubMyEventRsvps = null
 let unsubTicker = null
 let unsubAdminLogs = null
+let unsubForumThreads = null
+let unsubMyForumThreads = null
+let unsubForumNotifs = null
+let forumLiveItems = []
+let forumOlderItems = []
+let forumTailDoc = null
+let forumHeadDoc = null
 let authWatcherBound = false
 let currentReportsIncludeUnverified = false
 const knownIds = new Set()
@@ -217,10 +235,145 @@ export async function syncEventRsvpsForUser(uid) {
   }
 }
 
+export function isGoogleSession(user) {
+  if (!user) return false
+  if (typeof user.isGoogleUser === 'boolean') return user.isGoogleUser
+  return Boolean(user.email)
+}
+
+function sortForumByActivity(list) {
+  return [...list].sort((a, b) => {
+    const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+    if (pinDiff !== 0) return pinDiff
+    const tB = toMillis(b.lastActivityAt || b.createdAt)
+    const tA = toMillis(a.lastActivityAt || a.createdAt)
+    return tB - tA
+  })
+}
+
+function mergeForumThreads() {
+  const byId = new Map()
+  for (const item of forumLiveItems) byId.set(item.id, item)
+  for (const item of forumOlderItems) {
+    if (!byId.has(item.id)) byId.set(item.id, item)
+  }
+  store.forumThreads = sortForumByActivity([...byId.values()])
+}
+
+function teardownForumListeners() {
+  if (unsubForumThreads) {
+    unsubForumThreads()
+    unsubForumThreads = null
+  }
+  if (unsubMyForumThreads) {
+    unsubMyForumThreads()
+    unsubMyForumThreads = null
+  }
+  if (unsubForumNotifs) {
+    unsubForumNotifs()
+    unsubForumNotifs = null
+  }
+  forumLiveItems = []
+  forumOlderItems = []
+  forumHeadDoc = null
+  forumTailDoc = null
+  store.forumThreads = []
+  store.myForumThreads = []
+  store.forumNotifications = []
+  store.myForumLikeIds = []
+  store.forumLoading = false
+  store.forumLoadingMore = false
+  store.forumHasMore = false
+  store.forumError = null
+  store.forumReady = false
+}
+
+function attachForumListeners(uid, isGoogle, isAdmin) {
+  teardownForumListeners()
+  if (!uid || (!isGoogle && !isAdmin)) return
+
+  if (typeof api.subscribeForumThreads === 'function') {
+    store.forumLoading = true
+    unsubForumThreads = api.subscribeForumThreads(
+      (payload) => {
+        const list = Array.isArray(payload) ? payload : payload?.items || []
+        forumLiveItems = list
+        forumHeadDoc = payload?.lastDoc || null
+        if (!forumOlderItems.length) {
+          forumTailDoc = forumHeadDoc
+          store.forumHasMore = Boolean(payload?.hasMore)
+        }
+        mergeForumThreads()
+        store.forumError = null
+        store.forumLoading = false
+        store.forumReady = true
+      },
+      (err) => {
+        console.error('[sync:forumThreads]', err)
+        store.forumError = err?.code || err?.message || String(err)
+        store.forumLoading = false
+        store.forumReady = true
+      },
+    )
+  }
+
+  if (isGoogle && typeof api.subscribeMyForumThreads === 'function') {
+    unsubMyForumThreads = api.subscribeMyForumThreads(
+      uid,
+      (list) => {
+        store.myForumThreads = sortByNewest(Array.isArray(list) ? list : [])
+      },
+      (err) => console.warn('[sync:myForumThreads]', err),
+    )
+  }
+
+  if (isGoogle && typeof api.subscribeForumNotifications === 'function') {
+    unsubForumNotifs = api.subscribeForumNotifications(
+      uid,
+      (list) => {
+        store.forumNotifications = sortByNewest(Array.isArray(list) ? list : [])
+      },
+      (err) => console.warn('[sync:forumNotifications]', err),
+    )
+  }
+}
+
+export function retryForumSync() {
+  const { state } = useAuth()
+  attachForumListeners(state.user?.uid, isGoogleSession(state.user), Boolean(state.isAdmin))
+}
+
+export async function loadMoreForumThreads() {
+  const cursor = forumTailDoc || forumHeadDoc
+  if (!cursor || store.forumLoadingMore || !store.forumHasMore || typeof api.fetchMoreForumThreads !== 'function') return
+  store.forumLoadingMore = true
+  try {
+    const page = await api.fetchMoreForumThreads(cursor)
+    if (page.items?.length) {
+      forumOlderItems = [...forumOlderItems, ...page.items]
+      mergeForumThreads()
+    }
+    forumTailDoc = page.lastDoc
+    store.forumHasMore = Boolean(page.hasMore)
+  } catch (err) {
+    console.error('[forum:pagination]', err)
+    toast(`${t('toast.actionFail')}: ${err?.message || err}`, 'error')
+  } finally {
+    store.forumLoadingMore = false
+  }
+}
+
 function bindAuthSubscriptions() {
   if (authWatcherBound) return
   authWatcherBound = true
   const { state } = useAuth()
+  watch(
+    () => [state.user?.uid, isGoogleSession(state.user), state.isAdmin],
+    ([uid, isGoogle, isAdmin]) => {
+      attachForumListeners(uid, isGoogle, isAdmin)
+    },
+    { immediate: true },
+  )
   watch(
     () => [state.user?.uid, state.isAdmin],
     ([uid, isAdmin]) => {
@@ -409,6 +562,24 @@ export function findFacility(id) {
 export function findEvent(id) {
   return store.events.find((e) => e.id === id)
 }
+
+export function findForumThread(id) {
+  return store.forumThreads.find((th) => th.id === id) || store.myForumThreads.find((th) => th.id === id)
+}
+
+export const myForumThreads = computed(() => {
+  const { state } = useAuth()
+  const uid = state.user?.uid
+  if (!uid) return []
+  const byId = new Map()
+  for (const th of store.myForumThreads) byId.set(th.id, th)
+  for (const th of store.forumThreads) {
+    if (th.authorUid === uid) byId.set(th.id, th)
+  }
+  return sortByNewest([...byId.values()])
+})
+
+export const unreadForumCount = computed(() => store.forumNotifications.filter((n) => !n.read).length)
 
 function matchesSearch(text, q) {
   return text.toLowerCase().includes(q)
@@ -611,6 +782,128 @@ export async function logAdminAction(action, target = '', detail = '') {
   const { state } = useAuth()
   const actor = state.user?.displayName || state.user?.email || state.user?.uid || 'admin'
   await api.addAdminLog({ actor, action, target, detail })
+}
+
+/* ---------- Aksi Forum Warga Depok (wajib login Google) ---------- */
+function requireGoogleUser() {
+  const { state } = useAuth()
+  if (!state.user) {
+    ui.loginModalOpen = true
+    return null
+  }
+  if (!isGoogleSession(state.user)) {
+    toast(t('forum.googleOnlyToast'), 'error')
+    return null
+  }
+  return state.user
+}
+
+export async function ensureForumLikeState(threadId) {
+  const { state } = useAuth()
+  const uid = state.user?.uid
+  if (!uid || !isGoogleSession(state.user) || !threadId || typeof api.getForumLikeStatus !== 'function') return
+  try {
+    const liked = await api.getForumLikeStatus(threadId, uid)
+    const has = store.myForumLikeIds.includes(threadId)
+    if (liked && !has) {
+      store.myForumLikeIds = [...store.myForumLikeIds, threadId]
+    } else if (!liked && has) {
+      store.myForumLikeIds = store.myForumLikeIds.filter((id) => id !== threadId)
+    }
+  } catch (err) {
+    console.warn('[forum:likes]', err)
+  }
+}
+
+export async function createForumThread(rawData) {
+  const user = requireGoogleUser()
+  if (!user) return null
+  try {
+    const id = await api.createForumThread(rawData, user)
+    toast(t('forum.toastCreated'), 'success')
+    return id
+  } catch (e) {
+    console.error(e)
+    toast(`${t('toast.actionFail')}: ${e?.code || e?.message || e}`, 'error')
+    return null
+  }
+}
+
+export async function updateForumThread(threadId, rawData) {
+  const user = requireGoogleUser()
+  if (!user || !threadId) return false
+  return run(() => api.updateForumThread(threadId, rawData), t('forum.toastUpdated'))
+}
+
+export async function deleteForumThread(threadId) {
+  const { state } = useAuth()
+  if (!state.user || !threadId) return false
+  const ok = await run(() => api.deleteForumThread(threadId), t('forum.toastDeleted'))
+  if (ok) {
+    store.myForumLikeIds = store.myForumLikeIds.filter((id) => id !== threadId)
+  }
+  return ok
+}
+
+export async function replyForumThread(thread, rawData) {
+  const user = requireGoogleUser()
+  if (!user || !thread) return null
+  try {
+    const id = await api.replyForumThread(thread, rawData, user)
+    toast(t('forum.toastReplied'), 'success')
+    return id
+  } catch (e) {
+    console.error(e)
+    toast(`${t('toast.actionFail')}: ${e?.code || e?.message || e}`, 'error')
+    return null
+  }
+}
+
+export async function deleteForumReply(threadId, replyId) {
+  const { state } = useAuth()
+  if (!state.user || !threadId || !replyId) return false
+  return run(() => api.deleteForumReply(threadId, replyId), t('forum.toastReplyDeleted'))
+}
+
+export async function toggleForumLike(thread) {
+  const user = requireGoogleUser()
+  if (!user || !thread) return false
+  const liked = store.myForumLikeIds.includes(thread.id)
+  const ok = await run(() => api.toggleForumLike(thread, user, liked))
+  if (ok) {
+    if (liked) {
+      store.myForumLikeIds = store.myForumLikeIds.filter((id) => id !== thread.id)
+    } else {
+      store.myForumLikeIds = [...store.myForumLikeIds, thread.id]
+    }
+  }
+  return ok
+}
+
+export async function markForumNotificationRead(notif) {
+  const { state } = useAuth()
+  const uid = state.user?.uid
+  if (!uid || !notif?.id || notif.read || typeof api.markForumNotificationRead !== 'function') return
+  try {
+    await api.markForumNotificationRead(uid, notif.id)
+  } catch (err) {
+    console.warn('[forum:notifRead]', err)
+  }
+}
+
+export async function markAllForumNotificationsRead() {
+  const { state } = useAuth()
+  const uid = state.user?.uid
+  const unreadIds = store.forumNotifications.filter((n) => !n.read).map((n) => n.id)
+  if (!uid || !unreadIds.length || typeof api.markAllForumNotificationsRead !== 'function') return false
+  return run(() => api.markAllForumNotificationsRead(uid, unreadIds), t('forum.notifAllReadOk'))
+}
+
+export async function deleteForumNotification(notifId) {
+  const { state } = useAuth()
+  const uid = state.user?.uid
+  if (!uid || !notifId || typeof api.deleteForumNotification !== 'function') return false
+  return run(() => api.deleteForumNotification(uid, notifId))
 }
 
 export function sortByNewest(list) {

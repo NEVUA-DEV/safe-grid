@@ -3,11 +3,12 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useI18n } from '@/lib/i18n'
 import { useAuth } from '@/stores/auth'
-import { myReports } from '@/stores/data'
+import { myReports, unreadForumCount, isGoogleSession } from '@/stores/data'
 import { ui, openReportModal, openOnboarding } from '@/stores/ui'
 import {
   Map,
   CalendarDays,
+  MessagesSquare,
   BarChart3,
   Info,
   Phone,
@@ -34,14 +35,10 @@ const headerRef = ref(null)
 const mobileMenuOpen = ref(false)
 const accountMenuOpen = ref(false)
 
-const isGoogleUser = computed(() => {
-  const u = authState.user
-  if (!u) return false
-  if (typeof u.isGoogleUser === 'boolean') return u.isGoogleUser
-  return Boolean(u.email)
-})
+const isGoogleUser = computed(() => isGoogleSession(authState.user))
 
 const myPendingCount = computed(() => myReports.value.filter((r) => r.moderationState === 'pending').length)
+const accountBadgeCount = computed(() => (isGoogleUser.value ? unreadForumCount.value + myPendingCount.value : 0))
 
 function closeMenus() {
   mobileMenuOpen.value = false
@@ -169,6 +166,17 @@ function handleMobileReport() {
         <span>{{ t('nav.events') }}</span>
       </RouterLink>
       <RouterLink
+        to="/forum"
+        data-testid="nav-forum-link"
+        data-tour="forum-btn"
+        class="btn btn-xs h-7 px-3 rounded-full gap-1.5 border-none transition-all sg-anim-btn sg-nav-forum"
+        :class="route.name === 'forum' ? 'bg-base-100 text-primary shadow-xs font-semibold' : 'btn-ghost text-base-content/75 hover:text-base-content'"
+      >
+        <MessagesSquare class="w-3.5 h-3.5" />
+        <span>{{ t('nav.forum') }}</span>
+        <span v-if="isGoogleUser && unreadForumCount" class="badge badge-xs badge-primary font-mono">{{ unreadForumCount }}</span>
+      </RouterLink>
+      <RouterLink
         to="/stats"
         class="btn btn-xs h-7 px-3 rounded-full gap-1.5 border-none transition-all sg-anim-btn sg-nav-stats"
         :class="route.name === 'stats' ? 'bg-base-100 text-primary shadow-xs font-semibold' : 'btn-ghost text-base-content/75 hover:text-base-content'"
@@ -183,17 +191,6 @@ function handleMobileReport() {
       >
         <Info class="w-3.5 h-3.5" />
         <span>{{ t('nav.about') }}</span>
-      </RouterLink>
-      <RouterLink
-        v-if="isGoogleUser"
-        to="/dashboard"
-        data-testid="nav-dashboard-link"
-        class="btn btn-xs h-7 px-3 rounded-full gap-1.5 border-none transition-all sg-anim-btn"
-        :class="route.name === 'dashboard' ? 'bg-base-100 text-primary shadow-xs font-semibold' : 'btn-ghost text-base-content/75 hover:text-base-content'"
-      >
-        <LayoutDashboard class="w-3.5 h-3.5" />
-        <span>{{ t('nav.dashboard') }}</span>
-        <span v-if="myPendingCount" class="badge badge-xs badge-warning font-mono">{{ myPendingCount }}</span>
       </RouterLink>
     </nav>
 
@@ -262,19 +259,28 @@ function handleMobileReport() {
       <div v-if="authState.user" class="relative">
         <button
           type="button"
+          data-tour="account-btn"
           aria-haspopup="menu"
           :aria-expanded="accountMenuOpen"
-          class="btn btn-sm rounded-full btn-outline border-base-300 gap-1 sm:gap-1.5 max-w-20 sm:max-w-36 px-2 sm:px-3 sg-anim-btn sg-btn-auth"
+          class="btn btn-sm rounded-full btn-outline border-base-300 gap-1 sm:gap-1.5 max-w-28 sm:max-w-44 px-2 sm:px-3 sg-anim-btn sg-btn-auth"
           @click="toggleAccountMenu"
         >
           <User class="w-3.5 h-3.5 shrink-0" />
           <span class="truncate text-xs">{{ userLabel() }}</span>
+          <span
+            v-if="accountBadgeCount"
+            data-testid="account-notif-badge"
+            class="badge badge-xs font-mono shrink-0"
+            :class="unreadForumCount ? 'badge-primary' : 'badge-warning'"
+          >
+            {{ accountBadgeCount }}
+          </span>
         </button>
         <transition name="fade">
           <ul
             v-if="accountMenuOpen"
             role="menu"
-            class="menu bg-base-100 border border-base-300 rounded-2xl z-[1060] w-56 max-w-[calc(100vw-24px)] p-2 shadow-2xl absolute right-0 top-full mt-2"
+            class="menu bg-base-100 border border-base-300 rounded-2xl z-[1060] w-60 max-w-[calc(100vw-24px)] p-2 shadow-2xl absolute right-0 top-full mt-2"
           >
             <li class="menu-title text-xs">
               <span class="truncate">{{ t('nav.loggedAs') }}: {{ userLabel() }}</span>
@@ -290,7 +296,10 @@ function handleMobileReport() {
                   <LayoutDashboard class="w-4 h-4 text-primary" />
                   <span>{{ t('nav.dashboardFull') }}</span>
                 </span>
-                <span v-if="myReports.length" class="badge badge-xs font-mono">{{ myReports.length }}</span>
+                <span v-if="unreadForumCount" class="badge badge-xs badge-primary font-mono">
+                  {{ unreadForumCount }}
+                </span>
+                <span v-else-if="myReports.length" class="badge badge-xs font-mono">{{ myReports.length }}</span>
               </RouterLink>
             </li>
             <li>
@@ -310,6 +319,7 @@ function handleMobileReport() {
       <button
         v-else
         type="button"
+        data-tour="account-btn"
         class="btn btn-sm rounded-full btn-outline border-base-300 gap-1.5 px-2.5 sm:px-3 sg-anim-btn sg-btn-auth"
         @click="closeMenus(); ui.loginModalOpen = true"
       >
@@ -321,6 +331,7 @@ function handleMobileReport() {
       <div class="relative lg:hidden">
         <button
           type="button"
+          data-tour="mobile-menu-btn"
           aria-haspopup="menu"
           :aria-expanded="mobileMenuOpen"
           class="btn btn-ghost btn-sm btn-circle sg-anim-btn sg-btn-menu"
@@ -357,6 +368,21 @@ function handleMobileReport() {
                 >
                   <CalendarDays class="w-4 h-4 shrink-0" />
                   <span>{{ t('nav.events') }}</span>
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink
+                  to="/forum"
+                  data-testid="mobile-forum-link"
+                  class="rounded-xl justify-between sg-anim-btn sg-nav-forum"
+                  :class="route.name === 'forum' ? 'bg-primary text-primary-content font-semibold' : ''"
+                  @click="closeMenus"
+                >
+                  <span class="flex items-center gap-2">
+                    <MessagesSquare class="w-4 h-4 shrink-0" />
+                    <span>{{ t('nav.forum') }}</span>
+                  </span>
+                  <span v-if="isGoogleUser && unreadForumCount" class="badge badge-xs badge-primary font-mono">{{ unreadForumCount }}</span>
                 </RouterLink>
               </li>
               <li>

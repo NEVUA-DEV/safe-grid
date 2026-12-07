@@ -32,6 +32,18 @@ const TOUR_STEPS = [
     descKey: 'tour.steps.reportDesc',
   },
   {
+    id: 'forum',
+    selectors: ['[data-tour="forum-btn"]', '[data-tour="mobile-menu-btn"]'],
+    titleKey: 'tour.steps.forumTitle',
+    descKey: 'tour.steps.forumDesc',
+  },
+  {
+    id: 'account',
+    selectors: ['[data-tour="account-btn"]'],
+    titleKey: 'tour.steps.accountTitle',
+    descKey: 'tour.steps.accountDesc',
+  },
+  {
     id: 'emergency',
     selectors: ['[data-tour="emergency-btn"]'],
     titleKey: 'tour.steps.emergencyTitle',

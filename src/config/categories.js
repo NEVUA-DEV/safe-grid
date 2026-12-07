@@ -4,7 +4,29 @@
  * Warna TIDAK diatur di sini — semua warna ada di `src/styles/theme.css`
  * (variabel `--cat-*`, `--fac-*`, `--pulse-*`, `--region-*`).
  */
-import { Car, Waves, Trash2, ShieldAlert, Trees, TrainFront, TramFront, BusFront, Bus, ShoppingBag, Store, ShoppingCart, TreePine, Hospital, GraduationCap } from 'lucide-vue-next'
+import {
+  Car,
+  Waves,
+  Trash2,
+  ShieldAlert,
+  Trees,
+  TrainFront,
+  TramFront,
+  BusFront,
+  Bus,
+  ShoppingBag,
+  Store,
+  ShoppingCart,
+  TreePine,
+  Hospital,
+  GraduationCap,
+  Megaphone,
+  Sprout,
+  Route,
+  Sparkles,
+  HelpCircle,
+  MessageCircle,
+} from 'lucide-vue-next'
 import { toMillis } from '@/utils/time'
 
 /** 5 kategori laporan warga */
@@ -116,6 +138,18 @@ export const A11Y_TAGS = ['lift', 'wheelchair', 'transit', 'parking']
 /** Kategori & status Event Kota Depok */
 export const EVENT_CATEGORIES = ['komunitas', 'lingkungan', 'sosial', 'kesehatan', 'pendidikan', 'budaya', 'olahraga', 'umkm']
 export const EVENT_STATUSES = ['upcoming', 'ongoing', 'completed', 'cancelled']
+
+/** Kategori diskusi Forum Warga Depok (warna di src/styles/theme.css: --forum-*) */
+export const FORUM_CATEGORIES = [
+  { id: 'isu', icon: Megaphone, colorVar: '--forum-isu' },
+  { id: 'lingkungan', icon: Sprout, colorVar: '--forum-lingkungan' },
+  { id: 'transportasi', icon: Route, colorVar: '--forum-transportasi' },
+  { id: 'rekomendasi', icon: Sparkles, colorVar: '--forum-rekomendasi' },
+  { id: 'tanya', icon: HelpCircle, colorVar: '--forum-tanya' },
+  { id: 'obrolan', icon: MessageCircle, colorVar: '--forum-obrolan' },
+]
+export const FORUM_CATEGORY_IDS = FORUM_CATEGORIES.map((c) => c.id)
+export const FORUM_CATEGORY_MAP = Object.fromEntries(FORUM_CATEGORIES.map((c) => [c.id, c]))
 
 /** Nada & kecepatan Teks Berjalan (Announcement Ticker) */
 export const TICKER_TONES = ['info', 'warning', 'urgent', 'success', 'event']

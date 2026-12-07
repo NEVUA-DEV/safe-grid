@@ -392,6 +392,14 @@ describe('End-to-end flows: Turnstile Auth & Reports, Pre-Moderation, Sync Alert
     await flushPromises()
     expect(onboarding.text()).toContain('Terkonfirmasi! (15 warga)')
 
+    await onboarding.find('[data-testid="onboarding-next"]').trigger('click')
+    await flushPromises()
+    expect(onboarding.find('[data-testid="onboarding-step-4"]').exists()).toBe(true)
+    expect(onboarding.text()).toContain('Forum Warga Depok')
+    expect(onboarding.text()).toContain('Dashboard Saya')
+
+    openOnboarding(3)
+    await flushPromises()
     await onboarding.find('[data-testid="onboarding-start-tour"]').trigger('click')
     await flushPromises()
     expect(ui.onboardingOpen).toBe(false)
@@ -400,10 +408,10 @@ describe('End-to-end flows: Turnstile Auth & Reports, Pre-Moderation, Sync Alert
 
     const tour = mount(GuidedTour, { attachTo: document.body })
     await flushPromises()
-    expect(tour.text()).toContain('Titik 1 / 5')
+    expect(tour.text()).toContain('Titik 1 / 7')
     await tour.find('[data-testid="tour-next"]').trigger('click')
     await flushPromises()
-    expect(tour.text()).toContain('Titik 2 / 5')
+    expect(tour.text()).toContain('Titik 2 / 7')
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
@@ -646,7 +654,7 @@ describe('End-to-end flows: Turnstile Auth & Reports, Pre-Moderation, Sync Alert
     expect(routerPushMock).not.toHaveBeenCalled()
     ui.reportModalOpen = false
 
-    // AppHeader now exposes /dashboard link for the logged-in Google user
+    // AppHeader keeps center navbar clean (no /dashboard pill) and exposes Dashboard inside the Account dropdown
     const headerLoggedIn = mount(AppHeader, {
       global: {
         stubs: {
@@ -658,7 +666,10 @@ describe('End-to-end flows: Turnstile Auth & Reports, Pre-Moderation, Sync Alert
       },
     })
     await flushPromises()
-    expect(headerLoggedIn.find('[data-testid="nav-dashboard-link"]').exists()).toBe(true)
+    expect(headerLoggedIn.find('[data-testid="nav-dashboard-link"]').exists()).toBe(false)
+    await headerLoggedIn.find('.sg-btn-auth').trigger('click')
+    await flushPromises()
+    expect(headerLoggedIn.find('[data-testid="account-dashboard-link"]').exists()).toBe(true)
     headerLoggedIn.unmount()
 
     // Submit a new report -> appears immediately in user dashboard as "Menunggu Verifikasi"

@@ -165,6 +165,15 @@
   animation: sgWobble 0.5s ease-in-out;
 }
 
+.sg-nav-forum:hover svg.lucide-messages-square,
+.sg-nav-forum:focus-visible svg.lucide-messages-square {
+  transform: translateY(-2px) scale(1.14);
+}
+
+.sg-nav-forum[data-sg-animating='1'] svg.lucide-messages-square {
+  animation: sgWobble 0.5s ease-in-out;
+}
+
 /* ---------- 5. Aksi Cepat Navbar (Tutorial, Bahasa, Tema, Akun, Menu) ---------- */
 .sg-btn-help:hover svg.lucide-help-circle,
 .sg-btn-help:focus-visible svg.lucide-help-circle,

@@ -3,6 +3,7 @@ import { waitForAuth, useAuth } from '@/stores/auth'
 
 const HomeView = () => import('@/views/HomeView.vue')
 const EventsView = () => import('@/views/EventsView.vue')
+const ForumView = () => import('@/views/ForumView.vue')
 const DashboardView = () => import('@/views/DashboardView.vue')
 const AdminView = () => import('@/views/AdminView.vue')
 const StatsView = () => import('@/views/StatsView.vue')
@@ -22,6 +23,12 @@ const router = createRouter({
       name: 'events',
       component: EventsView,
       meta: { title: 'Event & Agenda Kota Depok — SafeGrid' },
+    },
+    {
+      path: '/forum',
+      name: 'forum',
+      component: ForumView,
+      meta: { title: 'Forum Warga Depok — SafeGrid' },
     },
     {
       path: '/stats',

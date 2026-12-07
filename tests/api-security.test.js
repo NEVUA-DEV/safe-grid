@@ -744,5 +744,33 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
     const evCommit = commits[commits.length - 1].writes[0]
     expect(evCommit.updateMask.fieldPaths).not.toContain('rsvpCount')
     expect(evCommit.update.fields.lat.doubleValue).toBe(-6.372)
+
+    // 6. Admin pins a forum thread and sends a notification to the author
+    const pinRes = await handleAdminWriteRequest({
+      method: 'POST',
+      headers: { authorization: 'Bearer root-token' },
+      body: {
+        action: 'updateForumThread',
+        id: 'thr-depok-1',
+        data: { pinned: true },
+        notify: { targetUid: 'citizen-google-1', type: 'thread_pinned', threadTitle: 'Info Kerja Bakti' },
+      },
+      env,
+      fetchImpl: mockFetch,
+    })
+    expect(pinRes.status).toBe(200)
+    const pinWrites = commits[commits.length - 1].writes
+    expect(pinWrites.length).toBe(2)
+    expect(pinWrites[0].update.name).toContain('/forumThreads/thr-depok-1')
+    expect(pinWrites[1].update.name).toContain('/userForumNotifications/citizen-google-1/items/')
+  })
+
+  it('enforces Google sign-in provider in firestore.rules for Forum Warga Depok collections', () => {
+    const rules = fs.readFileSync('firestore.rules', 'utf8')
+    expect(rules).toContain("request.auth.token.firebase.sign_in_provider == 'google.com'")
+    expect(rules).toContain('match /forumThreads/{threadId}')
+    expect(rules).toContain('allow read: if isGoogleUser() || isAdmin()')
+    expect(rules).toContain('match /userForumNotifications/{targetUid}/items/{notifId}')
+    expect(rules).toContain('validForumNotifSource(targetUid, request.resource.data)')
   })
 })

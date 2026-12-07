@@ -99,6 +99,20 @@ export const FACILITY_COORD_SOURCES = ['field_audit', 'admin_verified', 'osm_nom
 export const EVENT_CATEGORIES = ['komunitas', 'lingkungan', 'sosial', 'kesehatan', 'pendidikan', 'budaya', 'olahraga', 'umkm']
 export const EVENT_STATUSES = ['upcoming', 'ongoing', 'completed', 'cancelled']
 
+/** Kategori diskusi Forum Warga Depok */
+export const FORUM_CATEGORIES = ['isu', 'lingkungan', 'transportasi', 'rekomendasi', 'tanya', 'obrolan']
+export const FORUM_NOTIFICATION_TYPES = ['reply_thread', 'reply_comment', 'like_thread', 'thread_pinned', 'thread_locked']
+export const FORUM_LIMITS = {
+  titleMin: 5,
+  titleMax: 140,
+  bodyMin: 10,
+  bodyMax: 2000,
+  replyMin: 2,
+  replyMax: 1000,
+  previewMax: 160,
+  nameMax: 80,
+}
+
 export function isValidHttpUrl(url, maxLen = 500) {
   if (url === '' || url == null) return true
   if (typeof url !== 'string' || url.length > maxLen) return false
@@ -415,5 +429,72 @@ export function validateAndSanitizeEvent(raw) {
       registrationUrl,
       imageUrl,
     },
+  }
+}
+
+/** Potong teks menjadi cuplikan satu baris (dipakai untuk pratinjau balasan & notifikasi forum) */
+export function forumPreview(text, max = FORUM_LIMITS.previewMax) {
+  const flat = String(text || '').replace(/\s+/g, ' ').trim()
+  if (flat.length <= max) return flat
+  return `${flat.slice(0, max - 1).trimEnd()}…`
+}
+
+/**
+ * Validasi & sanitasi topik Forum Warga Depok (dipakai client, mock, dan server).
+ * `district` boleh kosong (`''`) yang berarti topik untuk seluruh Kota Depok.
+ */
+export function validateAndSanitizeForumThread(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return { ok: false, error: 'invalid-payload' }
+  }
+  const title = typeof raw.title === 'string' ? raw.title.replace(/\s+/g, ' ').trim() : ''
+  if (title.length < FORUM_LIMITS.titleMin || title.length > FORUM_LIMITS.titleMax) {
+    return { ok: false, error: 'invalid-title' }
+  }
+  const body = typeof raw.body === 'string' ? raw.body.trim() : ''
+  if (body.length < FORUM_LIMITS.bodyMin || body.length > FORUM_LIMITS.bodyMax) {
+    return { ok: false, error: 'invalid-body' }
+  }
+  if (!FORUM_CATEGORIES.includes(raw.category)) {
+    return { ok: false, error: 'invalid-category' }
+  }
+  const district = typeof raw.district === 'string' ? raw.district : ''
+  if (district !== '' && !DISTRICT_NAMES.includes(district)) {
+    return { ok: false, error: 'invalid-district' }
+  }
+  const imageUrl = typeof raw.imageUrl === 'string' ? raw.imageUrl.trim() : ''
+  if (!isValidCloudinaryUrl(imageUrl)) {
+    return { ok: false, error: 'invalid-image-url' }
+  }
+  return {
+    ok: true,
+    data: {
+      title,
+      body,
+      category: raw.category,
+      district,
+      region: district ? regionOf(district) : '',
+      imageUrl,
+    },
+  }
+}
+
+/** Validasi & sanitasi balasan/komentar Forum Warga Depok */
+export function validateAndSanitizeForumReply(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return { ok: false, error: 'invalid-payload' }
+  }
+  const body = typeof raw.body === 'string' ? raw.body.trim() : ''
+  if (body.length < FORUM_LIMITS.replyMin || body.length > FORUM_LIMITS.replyMax) {
+    return { ok: false, error: 'invalid-body' }
+  }
+  const replyTo = raw.replyTo && typeof raw.replyTo === 'object' ? raw.replyTo : null
+  const replyToReplyId = typeof replyTo?.id === 'string' ? replyTo.id.slice(0, 128) : ''
+  const replyToAuthorUid = replyToReplyId && typeof replyTo?.authorUid === 'string' ? replyTo.authorUid.slice(0, 128) : ''
+  const replyToAuthorName =
+    replyToReplyId && typeof replyTo?.authorName === 'string' ? replyTo.authorName.slice(0, FORUM_LIMITS.nameMax) : ''
+  return {
+    ok: true,
+    data: { body, replyToReplyId, replyToAuthorUid, replyToAuthorName },
   }
 }

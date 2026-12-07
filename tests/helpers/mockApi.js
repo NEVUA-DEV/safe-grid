@@ -3,6 +3,9 @@ import {
   validateAndSanitizeReport,
   validateAndSanitizeFacility,
   validateAndSanitizeEvent,
+  validateAndSanitizeForumThread,
+  validateAndSanitizeForumReply,
+  forumPreview,
 } from '../../shared/depokBoundary.js'
 
 const PAGE_SIZE = 100
@@ -117,6 +120,63 @@ function defaultFixtures() {
     ticker: { enabled: false, speed: 'normal', items: [] },
     facilities: [],
     pulse: {},
+    forumThreads: [
+      {
+        id: 'thr-margonda-1',
+        title: 'Jalur alternatif Margonda saat jam pulang kerja?',
+        body: 'Ada rekomendasi rute tikus dari arah UI ke Depok Lama supaya tidak kena macet parah sore hari?',
+        category: 'transportasi',
+        district: 'Beji',
+        region: 'tengah',
+        imageUrl: '',
+        authorUid: 'citizen-google-2',
+        authorName: 'Rina Beji',
+        authorPhoto: '',
+        replyCount: 1,
+        likeCount: 4,
+        pinned: false,
+        locked: false,
+        lastReplyByName: 'Budi Margonda',
+        lastReplyPreview: 'Coba lewat Jalan Nusantara lalu tembus ke Arif Rahman Hakim.',
+        lastActivityAt: now - 30 * 60_000,
+        createdAt: now - 3 * 3600_000,
+      },
+      {
+        id: 'thr-sawangan-1',
+        title: 'Info kerja bakti saluran air RW 05 Sawangan',
+        body: 'Minggu pagi jam 07.00 warga Sawangan kumpul di pos ronda untuk membersihkan drainase jelang musim hujan.',
+        category: 'lingkungan',
+        district: 'Sawangan',
+        region: 'barat',
+        imageUrl: '',
+        authorUid: 'citizen-google-1',
+        authorName: 'Warga Depok',
+        authorPhoto: '',
+        replyCount: 0,
+        likeCount: 2,
+        pinned: false,
+        locked: false,
+        lastReplyByName: '',
+        lastReplyPreview: '',
+        lastActivityAt: now - 2 * 3600_000,
+        createdAt: now - 2 * 3600_000,
+      },
+    ],
+    forumReplies: {
+      'thr-margonda-1': [
+        {
+          id: 'rep-f-1',
+          body: 'Coba lewat Jalan Nusantara lalu tembus ke Arif Rahman Hakim.',
+          authorUid: 'citizen-google-3',
+          authorName: 'Budi Margonda',
+          authorPhoto: '',
+          replyToReplyId: '',
+          replyToAuthorUid: '',
+          replyToAuthorName: '',
+          createdAt: now - 30 * 60_000,
+        },
+      ],
+    },
   }
 }
 
@@ -125,6 +185,8 @@ export function createMockApi() {
   let currentUser = null
   let myReportMap = new Map() // uid -> Map(reportId -> snapshot)
   let rsvpMap = new Map() // eventId -> Set(uid)
+  let forumLikeMap = new Map() // threadId -> Set(uid)
+  let forumNotifMap = new Map() // uid -> Array(notif)
   let adminLogs = []
   let extraAdmins = [] // { uid, username, password, displayName, role, active }
 
@@ -137,6 +199,10 @@ export function createMockApi() {
   const myReportListeners = new Map() // uid -> Set(cb)
   const myReportItemsListeners = new Map() // uid -> Set(cb)
   const adminLogListeners = new Set()
+  const forumThreadListeners = new Set() // { cb, pageSize }
+  const myForumThreadListeners = new Map() // uid -> Set(cb)
+  const forumReplyListeners = new Map() // threadId -> Set(cb)
+  const forumNotifListeners = new Map() // uid -> Set(cb)
 
   function sortedReports(includeUnverified) {
     return [...state.reports]
@@ -173,16 +239,65 @@ export function createMockApi() {
     }
   }
 
+  function sortedForumThreads() {
+    return [...state.forumThreads].sort((a, b) => (b.lastActivityAt || b.createdAt || 0) - (a.lastActivityAt || a.createdAt || 0))
+  }
+
+  function emitForumThreads() {
+    const all = sortedForumThreads()
+    for (const sub of forumThreadListeners) {
+      const items = all.slice(0, sub.pageSize)
+      sub.cb({
+        items,
+        lastDoc: items[items.length - 1] || null,
+        hasMore: all.length > sub.pageSize,
+      })
+    }
+    for (const [uid, cbs] of myForumThreadListeners.entries()) {
+      const mine = state.forumThreads.filter((th) => th.authorUid === uid)
+      for (const cb of cbs) cb(mine)
+    }
+  }
+
+  function emitForumReplies(threadId) {
+    const cbs = forumReplyListeners.get(threadId)
+    if (!cbs) return
+    const list = [...(state.forumReplies[threadId] || [])].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+    for (const cb of cbs) cb(list)
+  }
+
+  function emitForumNotifs(uid) {
+    const cbs = forumNotifListeners.get(uid)
+    if (!cbs) return
+    const list = [...(forumNotifMap.get(uid) || [])].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    for (const cb of cbs) cb(list)
+  }
+
+  function pushForumNotif(targetUid, notif, deterministicId = '') {
+    if (!targetUid) return
+    if (!forumNotifMap.has(targetUid)) forumNotifMap.set(targetUid, [])
+    const list = forumNotifMap.get(targetUid)
+    const id = deterministicId || genId('fntf')
+    const idx = list.findIndex((x) => x.id === id)
+    const item = { id, ...notif, read: false, createdAt: Date.now() }
+    if (idx >= 0) list[idx] = item
+    else list.unshift(item)
+    emitForumNotifs(targetUid)
+  }
+
   const mockApi = {
     reset() {
       state = defaultFixtures()
       currentUser = null
       myReportMap = new Map()
       rsvpMap = new Map()
+      forumLikeMap = new Map()
+      forumNotifMap = new Map()
       adminLogs = []
       extraAdmins = []
       emitAuth()
       emitReports()
+      emitForumThreads()
       for (const cb of pulseListeners) cb({ ...state.pulse })
       for (const cb of facListeners) cb([...state.facilities])
       for (const cb of eventListeners) cb([...state.events])
@@ -488,6 +603,254 @@ export function createMockApi() {
     async addAdminLog(entry) {
       adminLogs.unshift({ id: genId('log'), ...entry, createdAt: Date.now() })
       for (const cb of adminLogListeners) cb([...adminLogs])
+    },
+
+    // ---------- Forum Warga Depok (Mock) ----------
+    subscribeForumThreads(cb, _onError, pageSize = 50) {
+      const sub = { cb, pageSize }
+      forumThreadListeners.add(sub)
+      const all = sortedForumThreads()
+      const items = all.slice(0, pageSize)
+      queueMicrotask(() =>
+        cb({
+          items,
+          lastDoc: items[items.length - 1] || null,
+          hasMore: all.length > pageSize,
+        }),
+      )
+      return () => forumThreadListeners.delete(sub)
+    },
+
+    async fetchMoreForumThreads(lastDoc, pageSize = 50) {
+      const all = sortedForumThreads()
+      const idx = all.findIndex((t) => t.id === lastDoc?.id)
+      const slice = idx >= 0 ? all.slice(idx + 1, idx + 1 + pageSize) : []
+      return {
+        items: slice,
+        lastDoc: slice[slice.length - 1] || lastDoc,
+        hasMore: idx >= 0 && idx + 1 + pageSize < all.length,
+      }
+    },
+
+    subscribeMyForumThreads(uid, cb) {
+      if (!myForumThreadListeners.has(uid)) myForumThreadListeners.set(uid, new Set())
+      myForumThreadListeners.get(uid).add(cb)
+      queueMicrotask(() => cb(state.forumThreads.filter((th) => th.authorUid === uid)))
+      return () => myForumThreadListeners.get(uid)?.delete(cb)
+    },
+
+    async getForumThread(threadId) {
+      return state.forumThreads.find((t) => t.id === threadId) || null
+    },
+
+    subscribeForumReplies(threadId, cb) {
+      if (!forumReplyListeners.has(threadId)) forumReplyListeners.set(threadId, new Set())
+      forumReplyListeners.get(threadId).add(cb)
+      queueMicrotask(() => cb([...(state.forumReplies[threadId] || [])]))
+      return () => forumReplyListeners.get(threadId)?.delete(cb)
+    },
+
+    async createForumThread(rawData, user) {
+      const u = user || currentUser
+      if (!u || !u.isGoogleUser) throw Object.assign(new Error('google-required'), { code: 'permission-denied' })
+      const res = validateAndSanitizeForumThread(rawData)
+      if (!res.ok) throw Object.assign(new Error(res.error), { code: res.error })
+      const now = Date.now()
+      const id = genId('thr')
+      state.forumThreads.unshift({
+        id,
+        ...res.data,
+        authorUid: u.uid,
+        authorName: u.displayName || 'Warga Depok',
+        authorPhoto: u.photoURL || '',
+        replyCount: 0,
+        likeCount: 0,
+        pinned: false,
+        locked: false,
+        lastReplyByName: '',
+        lastReplyPreview: '',
+        lastActivityAt: now,
+        createdAt: now,
+      })
+      emitForumThreads()
+      return id
+    },
+
+    async updateForumThread(threadId, rawData) {
+      const res = validateAndSanitizeForumThread(rawData)
+      if (!res.ok) throw Object.assign(new Error(res.error), { code: res.error })
+      const hit = state.forumThreads.find((t) => t.id === threadId)
+      if (hit) {
+        Object.assign(hit, res.data, { updatedAt: Date.now() })
+        emitForumThreads()
+      }
+    },
+
+    async deleteForumThread(threadId) {
+      state.forumThreads = state.forumThreads.filter((t) => t.id !== threadId)
+      delete state.forumReplies[threadId]
+      forumLikeMap.delete(threadId)
+      emitForumThreads()
+      emitForumReplies(threadId)
+    },
+
+    async replyForumThread(thread, rawData, user) {
+      const u = user || currentUser
+      if (!u || !u.isGoogleUser) throw Object.assign(new Error('google-required'), { code: 'permission-denied' })
+      const hit = state.forumThreads.find((t) => t.id === thread?.id)
+      if (!hit) throw Object.assign(new Error('thread-not-found'), { code: 'thread-not-found' })
+      if (hit.locked) throw Object.assign(new Error('thread-locked'), { code: 'thread-locked' })
+      const res = validateAndSanitizeForumReply(rawData)
+      if (!res.ok) throw Object.assign(new Error(res.error), { code: res.error })
+      const now = Date.now()
+      const replyId = genId('frp')
+      const preview = forumPreview(res.data.body)
+      if (!state.forumReplies[hit.id]) state.forumReplies[hit.id] = []
+      state.forumReplies[hit.id].push({
+        id: replyId,
+        ...res.data,
+        authorUid: u.uid,
+        authorName: u.displayName || 'Warga Depok',
+        authorPhoto: u.photoURL || '',
+        createdAt: now,
+      })
+      hit.replyCount = (hit.replyCount || 0) + 1
+      hit.lastActivityAt = now
+      hit.lastReplyByName = u.displayName || 'Warga Depok'
+      hit.lastReplyPreview = preview
+      emitForumReplies(hit.id)
+      emitForumThreads()
+
+      const base = {
+        threadId: hit.id,
+        threadTitle: hit.title,
+        replyId,
+        actorUid: u.uid,
+        actorName: u.displayName || 'Warga Depok',
+        actorPhoto: u.photoURL || '',
+        preview,
+      }
+      if (res.data.replyToAuthorUid && res.data.replyToAuthorUid !== u.uid) {
+        pushForumNotif(res.data.replyToAuthorUid, { ...base, type: 'reply_comment' })
+      }
+      if (hit.authorUid && hit.authorUid !== u.uid && hit.authorUid !== res.data.replyToAuthorUid) {
+        pushForumNotif(hit.authorUid, { ...base, type: 'reply_thread' })
+      }
+      return replyId
+    },
+
+    async deleteForumReply(threadId, replyId) {
+      const list = state.forumReplies[threadId] || []
+      const next = list.filter((r) => r.id !== replyId)
+      state.forumReplies[threadId] = next
+      const hit = state.forumThreads.find((t) => t.id === threadId)
+      if (hit) hit.replyCount = Math.max(0, (hit.replyCount || 0) - 1)
+      emitForumReplies(threadId)
+      emitForumThreads()
+    },
+
+    async getForumLikeStatus(threadId, uid) {
+      return Boolean(forumLikeMap.get(threadId)?.has(uid))
+    },
+
+    async toggleForumLike(thread, user, currentlyLiked) {
+      const u = user || currentUser
+      if (!u || !u.isGoogleUser) throw Object.assign(new Error('google-required'), { code: 'permission-denied' })
+      if (!forumLikeMap.has(thread.id)) forumLikeMap.set(thread.id, new Set())
+      const hit = state.forumThreads.find((t) => t.id === thread.id)
+      if (currentlyLiked) {
+        forumLikeMap.get(thread.id).delete(u.uid)
+        if (hit) hit.likeCount = Math.max(0, (hit.likeCount || 0) - 1)
+      } else {
+        forumLikeMap.get(thread.id).add(u.uid)
+        if (hit) hit.likeCount = (hit.likeCount || 0) + 1
+        if (hit?.authorUid && hit.authorUid !== u.uid) {
+          pushForumNotif(
+            hit.authorUid,
+            {
+              type: 'like_thread',
+              threadId: hit.id,
+              threadTitle: hit.title,
+              replyId: '',
+              actorUid: u.uid,
+              actorName: u.displayName || 'Warga Depok',
+              actorPhoto: u.photoURL || '',
+              preview: '',
+            },
+            `like-${hit.id}-${u.uid}`,
+          )
+        }
+      }
+      emitForumThreads()
+    },
+
+    subscribeForumNotifications(uid, cb) {
+      if (!forumNotifListeners.has(uid)) forumNotifListeners.set(uid, new Set())
+      forumNotifListeners.get(uid).add(cb)
+      queueMicrotask(() => cb([...(forumNotifMap.get(uid) || [])]))
+      return () => forumNotifListeners.get(uid)?.delete(cb)
+    },
+
+    async markForumNotificationRead(uid, notifId) {
+      const list = forumNotifMap.get(uid) || []
+      const hit = list.find((n) => n.id === notifId)
+      if (hit) {
+        hit.read = true
+        emitForumNotifs(uid)
+      }
+    },
+
+    async markAllForumNotificationsRead(uid, notifIds = []) {
+      const list = forumNotifMap.get(uid) || []
+      const idSet = new Set(notifIds)
+      for (const n of list) {
+        if (!notifIds.length || idSet.has(n.id)) n.read = true
+      }
+      emitForumNotifs(uid)
+    },
+
+    async deleteForumNotification(uid, notifId) {
+      const list = forumNotifMap.get(uid) || []
+      forumNotifMap.set(uid, list.filter((n) => n.id !== notifId))
+      emitForumNotifs(uid)
+    },
+
+    async adminUpdateForumThread(thread, patch = {}) {
+      const hit = state.forumThreads.find((t) => t.id === thread?.id)
+      if (!hit) return
+      if (typeof patch.pinned === 'boolean') hit.pinned = patch.pinned
+      if (typeof patch.locked === 'boolean') hit.locked = patch.locked
+      hit.updatedAt = Date.now()
+      emitForumThreads()
+      const notifyType = patch.pinned === true ? 'thread_pinned' : patch.locked === true ? 'thread_locked' : ''
+      if (notifyType && hit.authorUid && hit.authorUid !== currentUser?.uid) {
+        pushForumNotif(hit.authorUid, {
+          type: notifyType,
+          threadId: hit.id,
+          threadTitle: hit.title,
+          replyId: '',
+          actorUid: currentUser?.uid || 'admin-root',
+          actorName: 'Admin SafeGrid',
+          actorPhoto: '',
+          preview: '',
+        })
+      }
+    },
+
+    async adminDeleteForumThread(threadId) {
+      await mockApi.deleteForumThread(threadId)
+    },
+
+    async signInGoogleAs(profile = {}) {
+      currentUser = {
+        uid: profile.uid || 'citizen-google-1',
+        displayName: profile.displayName || 'Warga Depok',
+        email: profile.email || 'warga@depok.id',
+        photoURL: profile.photoURL || '',
+        isAnonymous: false,
+        isGoogleUser: true,
+      }
+      emitAuth()
     },
 
     getCurrentUser() {
