@@ -223,12 +223,12 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
         <DepokMap v-if="ui.viewMode === 'map'" />
         <ReportList v-else />
 
-        <!-- Tombol Lapor mengambang di HP (di bawah kontrol zoom agar tidak bertumpuk) -->
+        <!-- Tombol Lapor mengambang di HP (di dalam panel peta agar tidak menutup Breaking News) -->
         <button
           v-show="!ui.pickMode && !ui.radarPickMode && !ui.sidebarOpen && !hasSelectedPanel"
           type="button"
           data-tour="report-btn-mobile"
-          class="btn btn-primary h-11 min-h-0 rounded-full px-4 gap-1.5 shadow-xl border-none fixed bottom-7 right-3.5 z-[930] sm:hidden sg-anim-btn sg-btn-report-flip"
+          class="btn btn-primary h-11 min-h-0 rounded-full px-4 gap-1.5 shadow-xl border-none absolute bottom-6 right-3.5 z-[930] sm:hidden sg-anim-btn sg-btn-report-flip"
           :aria-label="t('home.report')"
           @click="openReportModal()"
         >

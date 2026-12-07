@@ -5,6 +5,7 @@ import { store, startDataSync } from '@/stores/data'
 import { hasSeenOnboarding, openOnboarding, ui } from '@/stores/ui'
 import AppHeader from '@/components/AppHeader.vue'
 import AnnouncementTicker from '@/components/AnnouncementTicker.vue'
+import BreakingNewsBar from '@/components/BreakingNewsBar.vue'
 import LoginModal from '@/components/LoginModal.vue'
 import EmergencyModal from '@/components/EmergencyModal.vue'
 import OnboardingModal from '@/components/OnboardingModal.vue'
@@ -89,6 +90,7 @@ onUnmounted(() => {
     <AppHeader />
     <AnnouncementTicker />
     <RouterView />
+    <BreakingNewsBar />
     <LoginModal />
     <EmergencyModal />
     <OnboardingModal />

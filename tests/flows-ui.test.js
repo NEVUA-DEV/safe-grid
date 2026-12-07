@@ -25,6 +25,7 @@ import {
 import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
 import AppHeader from '@/components/AppHeader.vue'
 import AnnouncementTicker from '@/components/AnnouncementTicker.vue'
+import BreakingNewsBar from '@/components/BreakingNewsBar.vue'
 import LoginModal from '@/components/LoginModal.vue'
 import OnboardingModal from '@/components/OnboardingModal.vue'
 import GuidedTour from '@/components/GuidedTour.vue'
@@ -562,6 +563,43 @@ describe('End-to-end flows: Auth, Reporting, Moderation, Sync Alerts, Pagination
     expect(okSub).toBe(true)
     expect(auth.state.isAdmin).toBe(true)
     expect(auth.state.user.displayName).toBe('Petugas Limo')
+
+    wrapper.unmount()
+  })
+
+  it('renders BreakingNewsBar below main panel with live report rotation, drawer, and map jump', async () => {
+    const wrapper = mount(BreakingNewsBar)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="breaking-news-bar"]').exists()).toBe(true)
+    const headlineBtn = wrapper.find('[data-testid="breaking-news-headline"]')
+    expect(headlineBtn.exists()).toBe(true)
+    const firstTitle = headlineBtn.text()
+
+    // Cycle next item
+    await wrapper.find('[data-testid="breaking-news-next"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="breaking-news-headline"]').text()).not.toBe(firstTitle)
+
+    // Expand breaking news drawer
+    await wrapper.find('[data-testid="breaking-news-expand"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="breaking-news-drawer"]').exists()).toBe(true)
+
+    // Clicking headline selects item and switches viewMode to map
+    ui.viewMode = 'list'
+    ui.selected = null
+    await wrapper.find('[data-testid="breaking-news-headline"]').trigger('click')
+    await flushPromises()
+    expect(ui.viewMode).toBe('map')
+
+    // Hide & restore bar
+    await wrapper.find('[data-testid="breaking-news-hide"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="breaking-news-bar"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="breaking-news-restore"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="breaking-news-bar"]').exists()).toBe(true)
 
     wrapper.unmount()
   })
