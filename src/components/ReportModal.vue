@@ -1,12 +1,11 @@
 <script setup>
-import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { ui, startPickMode, selectItem, toast } from '@/stores/ui'
 import { useAuth } from '@/stores/auth'
 import { refreshCounts } from '@/stores/data'
 import { api, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
-import { uploadImage, photoEnabled } from '@/lib/cloudinary'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES, SEVERITIES } from '@/config/categories'
 import { DISTRICT_NAMES, regionOf } from '@/config/districts'
@@ -17,7 +16,6 @@ import {
   X,
   Crosshair,
   MapPin,
-  Camera,
   ShieldAlert,
   ShieldCheck,
   LogIn,
@@ -42,8 +40,6 @@ const loginErrorMsg = ref('')
 const busy = ref(false)
 const locating = ref(false)
 const errorMsg = ref('')
-const photoFile = ref(null)
-const photoPreview = ref('')
 const lastSubmitAt = ref(0)
 
 const form = reactive({
@@ -152,31 +148,6 @@ async function useGpsLocation() {
   }
 }
 
-function revokePhotoPreview() {
-  if (photoPreview.value) {
-    URL.revokeObjectURL(photoPreview.value)
-    photoPreview.value = ''
-  }
-}
-
-onBeforeUnmount(revokePhotoPreview)
-
-function onPhotoChange(e) {
-  const file = e.target.files?.[0]
-  if (!file) {
-    photoFile.value = null
-    revokePhotoPreview()
-    return
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    errorMsg.value = t('report.photoHint')
-    return
-  }
-  revokePhotoPreview()
-  photoFile.value = file
-  photoPreview.value = URL.createObjectURL(file)
-}
-
 function buildCategoryDetails() {
   switch (form.category) {
     case 'macet':
@@ -201,8 +172,6 @@ function resetForm() {
   form.lat = null
   form.lng = null
   form.anonymous = false
-  photoFile.value = null
-  revokePhotoPreview()
   turnstileToken.value = ''
   turnstileRef.value?.reset?.()
   ui.draft = null
@@ -242,11 +211,6 @@ async function submit() {
 
   busy.value = true
   try {
-    let imageUrl = ''
-    if (photoFile.value) {
-      imageUrl = await uploadImage(photoFile.value)
-    }
-
     const lat = isSafety.value ? blurCoord(form.lat) : form.lat
     const lng = isSafety.value ? blurCoord(form.lng) : form.lng
 
@@ -261,7 +225,7 @@ async function submit() {
       lng,
       anonymous: isSafety.value ? true : Boolean(form.anonymous),
       details: buildCategoryDetails(),
-      imageUrl,
+      imageUrl: '',
     }
 
     const newId = await api.createReport(payload, authState.user, turnstileToken.value)
@@ -585,18 +549,9 @@ async function submit() {
           </template>
         </div>
 
-        <!-- Upload Foto Opsional + Opsi Anonim -->
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div v-if="photoEnabled" class="flex items-center gap-2">
-            <label class="btn btn-xs btn-outline gap-1.5 cursor-pointer">
-              <Camera class="w-3.5 h-3.5" />
-              <span>{{ t('report.photo') }}</span>
-              <input type="file" accept="image/*" class="sr-only" @change="onPhotoChange" />
-            </label>
-            <img v-if="photoPreview" :src="photoPreview" alt="Preview foto laporan" class="w-9 h-9 rounded object-cover border border-base-300" />
-          </div>
-
-          <label v-if="!isSafety" class="flex items-center gap-2 text-xs cursor-pointer">
+        <!-- Opsi Anonim -->
+        <div v-if="!isSafety" class="flex flex-wrap items-center justify-end gap-3">
+          <label class="flex items-center gap-2 text-xs cursor-pointer">
             <input v-model="form.anonymous" type="checkbox" class="checkbox checkbox-xs checkbox-primary" />
             <span>{{ t('report.anonymous') }}</span>
           </label>

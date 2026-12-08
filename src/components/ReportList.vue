@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { ui, selectItem } from '@/stores/ui'
-import { store, publicReports, filteredReports, filteredFacilities, sortByNewest, publicLoadedCoverage, loadMoreReports } from '@/stores/data'
+import { ui, selectItem, resetFilters, hasActiveFilters } from '@/stores/ui'
+import { store, publicReports, facilities, filteredReports, filteredFacilities, sortByNewest, publicLoadedCoverage, loadMoreReports } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORY_MAP, FACILITY_TYPE_MAP, A11Y_TAGS, isPulseStale, isReportStale } from '@/config/categories'
 import { haversine, formatDistance } from '@/utils/haversine'
@@ -154,8 +154,11 @@ function viewOnMap(kind, item) {
         <div v-else-if="store.error && !publicReports.length" role="alert" class="text-center py-12 text-error text-sm">
           {{ t('sync.errorReports', { msg: store.error }) }}
         </div>
-        <div v-else-if="!sortedReports.length" class="text-center py-12 text-base-content/80 text-sm">
-          {{ publicReports.length ? t('app.noFilteredData') : t('app.noData') }}
+        <div v-else-if="!sortedReports.length" class="text-center py-12 text-base-content/80 text-sm space-y-2">
+          <p>{{ publicReports.length ? t('app.noFilteredData') : t('app.noData') }}</p>
+          <button v-if="publicReports.length && hasActiveFilters" type="button" class="btn btn-xs btn-outline rounded-full" @click="resetFilters">
+            {{ t('layer.reset') }}
+          </button>
         </div>
 
         <template v-else>
@@ -246,8 +249,11 @@ function viewOnMap(kind, item) {
         role="tabpanel"
         aria-labelledby="tab-list-facilities"
       >
-        <div v-if="!sortedFacilities.length" class="text-center py-12 text-base-content/80 text-sm">
-          {{ t('app.noData') }}
+        <div v-if="!sortedFacilities.length" class="text-center py-12 text-base-content/80 text-sm space-y-2">
+          <p>{{ facilities.length ? t('app.noFilteredData') : t('app.noData') }}</p>
+          <button v-if="facilities.length && hasActiveFilters" type="button" class="btn btn-xs btn-outline rounded-full" @click="resetFilters">
+            {{ t('layer.reset') }}
+          </button>
         </div>
         <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <article

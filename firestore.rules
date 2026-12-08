@@ -139,7 +139,7 @@ service cloud.firestore {
       return url == null || (
         url is string
         && url.size() <= 500
-        && (url == '' || url.matches('^https://res\\.cloudinary\\.com/[a-zA-Z0-9_-]+/.+'))
+        && (url == '' || url.matches('^https://.+'))
       );
     }
 

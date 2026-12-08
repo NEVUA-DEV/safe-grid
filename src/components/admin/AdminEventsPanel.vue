@@ -2,7 +2,6 @@
 import { ref, reactive, computed } from 'vue'
 import { store, logAdminAction } from '@/stores/data'
 import { api } from '@/lib/api'
-import { uploadImage, photoEnabled } from '@/lib/cloudinary'
 import { toast } from '@/stores/ui'
 import { useI18n } from '@/lib/i18n'
 import { useModalDialog } from '@/composables/useModalDialog'
@@ -21,7 +20,6 @@ import {
   X,
   Heart,
   MapPin,
-  Camera,
 } from 'lucide-vue-next'
 
 const { t, lang } = useI18n()
@@ -33,7 +31,6 @@ const modalOpen = ref(false)
 const modalRef = ref(null)
 const editingId = ref('')
 const saving = ref(false)
-const uploadingPhoto = ref(false)
 
 function toLocalDatetimeInput(ms) {
   const d = new Date(ms || Date.now())
@@ -117,19 +114,6 @@ function openEdit(ev) {
   form.registrationUrl = ev.registrationUrl || ''
   form.imageUrl = ev.imageUrl || ''
   modalOpen.value = true
-}
-
-async function handlePosterUpload(e) {
-  const file = e.target.files?.[0]
-  if (!file) return
-  uploadingPhoto.value = true
-  try {
-    form.imageUrl = await uploadImage(file)
-  } catch (err) {
-    toast(`${t('toast.actionFail')}: ${err?.message || err}`, 'error')
-  } finally {
-    uploadingPhoto.value = false
-  }
 }
 
 async function saveEvent() {
@@ -427,19 +411,13 @@ function fmtDate(ms) {
             </div>
             <div>
               <label class="block font-mono uppercase mb-1">{{ t('admin.eventPosterUrl') }}</label>
-              <div class="flex gap-1.5">
-                <input v-model="form.imageUrl" type="text" maxlength="500" class="input input-xs input-bordered flex-1 font-mono" placeholder="https://..." />
-                <label v-if="photoEnabled" class="btn btn-xs btn-outline gap-1 cursor-pointer">
-                  <Camera class="w-3.5 h-3.5" />
-                  <input type="file" accept="image/*" class="hidden" :disabled="uploadingPhoto" @change="handlePosterUpload" />
-                </label>
-              </div>
+              <input v-model="form.imageUrl" type="text" maxlength="500" class="input input-xs input-bordered w-full font-mono" placeholder="https://..." />
             </div>
           </div>
 
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" class="btn btn-sm btn-ghost" @click="modalOpen = false">{{ t('app.cancel') }}</button>
-            <button type="submit" class="btn btn-sm btn-primary" :disabled="saving || uploadingPhoto">
+            <button type="submit" class="btn btn-sm btn-primary" :disabled="saving">
               {{ saving ? t('app.loading') : t('app.save') }}
             </button>
           </div>

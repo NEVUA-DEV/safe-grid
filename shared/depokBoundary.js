@@ -147,10 +147,15 @@ export function blurCoord(n) {
   return Math.round(n * 1000) / 1000
 }
 
-export function isValidCloudinaryUrl(url) {
+export function isValidImageUrl(url) {
   if (url === '' || url == null) return true
   if (typeof url !== 'string' || url.length > 500) return false
-  return /^https:\/\/res\.cloudinary\.com\/[a-zA-Z0-9_-]+\/.+/.test(url)
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
 }
 
 export function sanitizeCategoryDetails(category, rawDetails) {
@@ -223,7 +228,7 @@ export function validateAndSanitizeReport(raw) {
     return { ok: false, error: 'outside-depok' }
   }
   const imageUrl = typeof raw.imageUrl === 'string' ? raw.imageUrl.trim() : ''
-  if (!isValidCloudinaryUrl(imageUrl)) {
+  if (!isValidImageUrl(imageUrl)) {
     return { ok: false, error: 'invalid-image-url' }
   }
 
@@ -463,7 +468,7 @@ export function validateAndSanitizeForumThread(raw) {
     return { ok: false, error: 'invalid-district' }
   }
   const imageUrl = typeof raw.imageUrl === 'string' ? raw.imageUrl.trim() : ''
-  if (!isValidCloudinaryUrl(imageUrl)) {
+  if (!isValidImageUrl(imageUrl)) {
     return { ok: false, error: 'invalid-image-url' }
   }
   return {

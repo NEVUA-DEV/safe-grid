@@ -1,15 +1,17 @@
 <script setup>
 import { watch, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { ui, openReportModal, selectItem, flyTo } from '@/stores/ui'
+import { ui, openReportModal, selectItem, flyTo, resetFilters, hasActiveFilters } from '@/stores/ui'
 import { store, publicReports, filteredReports, filteredFacilities, findReport, findFacility, findEvent, publicKpi } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
+import { CATEGORIES } from '@/config/categories'
 import LayerSidebar from '@/components/LayerSidebar.vue'
 import DepokMap from '@/components/DepokMap.vue'
 import ReportList from '@/components/ReportList.vue'
 import DetailPanel from '@/components/DetailPanel.vue'
+import SearchBar from '@/components/SearchBar.vue'
 import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
-import { Map, List, SlidersHorizontal, Radar, Plus } from 'lucide-vue-next'
+import { Map, List, SlidersHorizontal, Radar, Plus, Layers, RotateCcw } from 'lucide-vue-next'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -18,6 +20,28 @@ const hasSelectedPanel = computed(() => {
   if (!ui.selected) return false
   return ui.selected.kind === 'report' ? Boolean(findReport(ui.selected.id)) : Boolean(findFacility(ui.selected.id))
 })
+
+const facilitiesAnyOn = computed(
+  () => ui.layers.transport || ui.layers.shopping || ui.layers.green || ui.layers.health || ui.layers.education,
+)
+
+function toggleQuickCategory(id) {
+  const idx = ui.filters.categories.indexOf(id)
+  if (idx >= 0) {
+    if (ui.filters.categories.length > 1) ui.filters.categories.splice(idx, 1)
+  } else {
+    ui.filters.categories.push(id)
+  }
+}
+
+function toggleQuickFacilities() {
+  const next = !facilitiesAnyOn.value
+  ui.layers.transport = next
+  ui.layers.shopping = next
+  ui.layers.green = next
+  ui.layers.health = next
+  ui.layers.education = next
+}
 
 function tryDeepLink() {
   const repId = route.query.report
@@ -51,7 +75,7 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
     <!-- Toolbar atas khusus Mode Daftar (Mode Peta memakai HUD mengambang bergaya Google Maps) -->
     <div
       v-if="ui.viewMode === 'list'"
-      class="bg-base-100/90 backdrop-blur-md border-b border-base-300/80 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0"
+      class="bg-base-100/90 backdrop-blur-md border-b border-base-300/80 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 relative z-[950]"
     >
       <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <button
@@ -101,7 +125,11 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
         </button>
       </div>
 
-      <div class="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono text-base-content/75 ml-auto">
+      <div class="w-full md:flex-1 md:min-w-[220px] md:max-w-md order-3 md:order-none">
+        <SearchBar variant="toolbar" />
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono text-base-content/75 ml-auto md:ml-0">
         <span>
           <strong class="text-base-content">{{ filteredReports.length }}</strong>
           <template v-if="store.hasMore && publicKpi.total > publicReports.length"> / {{ publicKpi.total }}</template>
@@ -131,82 +159,138 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
         <!-- Floating Top HUD Controls (Mode Peta) -->
         <div
           v-if="ui.viewMode === 'map' && !ui.pickMode && !ui.radarPickMode"
-          class="absolute top-3 z-[950] pointer-events-none flex items-center justify-between gap-2 transition-all duration-200"
+          class="absolute top-3 z-[950] pointer-events-none flex flex-col gap-1.5 transition-all duration-200"
           :class="[
             ui.sidebarOpen ? 'left-3 lg:left-[344px]' : 'left-3',
             hasSelectedPanel ? 'right-3 lg:right-[408px]' : 'right-3',
           ]"
         >
-          <div class="pointer-events-auto flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar max-w-full py-0.5 -my-0.5">
-            <!-- Toggle Panel Kiri (Search, Layer & Filter) -->
-            <button
-              type="button"
-              data-tour="layers-toggle"
-              class="btn btn-xs sm:btn-sm rounded-full sg-chip gap-1.5 border-none hover:bg-base-100 whitespace-nowrap shrink-0 sg-anim-btn sg-btn-sliders"
-              :class="{ 'ring-2 ring-primary/40 text-primary': ui.sidebarOpen }"
-              :aria-expanded="ui.sidebarOpen"
-              @click="ui.sidebarOpen = !ui.sidebarOpen"
-            >
-              <SlidersHorizontal class="w-3.5 h-3.5 shrink-0" />
-              <span>{{ t('home.layers') }}</span>
-            </button>
+          <!-- Baris 1: Search Bar + Tombol Kontrol + Status Ringkas -->
+          <div class="relative z-20 flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <!-- Search Bar lokasi fasilitas & masalah -->
+            <div class="pointer-events-auto w-full md:w-80 lg:w-72 xl:w-80 max-w-full min-w-0">
+              <SearchBar variant="map" />
+            </div>
 
-            <!-- Mode Peta / Daftar -->
-            <div
-              class="sg-chip rounded-full p-0.5 flex items-center gap-0.5 shrink-0"
-              data-tour="view-toggle"
-              role="group"
-              aria-label="Mode tampilan"
-            >
+            <div class="pointer-events-auto flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar max-w-full py-0.5 -my-0.5">
+              <!-- Toggle Panel Kiri (Layer & Filter) -->
               <button
                 type="button"
-                class="btn btn-xs rounded-full gap-1 border-none sg-anim-btn sg-nav-map"
-                :class="ui.viewMode === 'map' ? 'btn-primary shadow-xs' : 'btn-ghost'"
-                :aria-pressed="ui.viewMode === 'map'"
-                @click="ui.viewMode = 'map'"
+                data-tour="layers-toggle"
+                class="btn btn-xs sm:btn-sm rounded-full sg-chip gap-1.5 border-none hover:bg-base-100 whitespace-nowrap shrink-0 sg-anim-btn sg-btn-sliders"
+                :class="{ 'ring-2 ring-primary/40 text-primary': ui.sidebarOpen }"
+                :aria-expanded="ui.sidebarOpen"
+                @click="ui.sidebarOpen = !ui.sidebarOpen"
               >
-                <Map class="w-3.5 h-3.5" />
-                <span class="hidden sm:inline">{{ t('home.mapMode') }}</span>
+                <SlidersHorizontal class="w-3.5 h-3.5 shrink-0" />
+                <span>{{ t('home.layers') }}</span>
               </button>
+
+              <!-- Mode Peta / Daftar -->
+              <div
+                class="sg-chip rounded-full p-0.5 flex items-center gap-0.5 shrink-0"
+                data-tour="view-toggle"
+                role="group"
+                aria-label="Mode tampilan"
+              >
+                <button
+                  type="button"
+                  class="btn btn-xs rounded-full gap-1 border-none sg-anim-btn sg-nav-map"
+                  :class="ui.viewMode === 'map' ? 'btn-primary shadow-xs' : 'btn-ghost'"
+                  :aria-pressed="ui.viewMode === 'map'"
+                  @click="ui.viewMode = 'map'"
+                >
+                  <Map class="w-3.5 h-3.5" />
+                  <span class="hidden sm:inline">{{ t('home.mapMode') }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-xs rounded-full gap-1 border-none sg-anim-btn sg-btn-list"
+                  :class="ui.viewMode === 'list' ? 'btn-primary shadow-xs' : 'btn-ghost'"
+                  :aria-pressed="ui.viewMode === 'list'"
+                  @click="ui.viewMode = 'list'"
+                >
+                  <List class="w-3.5 h-3.5" />
+                  <span class="hidden sm:inline">{{ t('home.listMode') }}</span>
+                </button>
+              </div>
+
+              <!-- Radar Cepat -->
               <button
                 type="button"
-                class="btn btn-xs rounded-full gap-1 border-none sg-anim-btn sg-btn-list"
-                :class="ui.viewMode === 'list' ? 'btn-primary shadow-xs' : 'btn-ghost'"
-                :aria-pressed="ui.viewMode === 'list'"
-                @click="ui.viewMode = 'list'"
+                data-tour="radar-btn"
+                class="btn btn-xs sm:btn-sm rounded-full gap-1.5 border-none shrink-0 sg-anim-btn sg-btn-radar"
+                :class="ui.radar.active ? 'btn-secondary shadow-md' : 'sg-chip hover:bg-base-100'"
+                :aria-pressed="ui.radar.active"
+                @click="ui.sidebarTab = 'radar'; ui.sidebarOpen = true"
               >
-                <List class="w-3.5 h-3.5" />
-                <span class="hidden sm:inline">{{ t('home.listMode') }}</span>
+                <Radar class="w-3.5 h-3.5" />
+                <span class="hidden sm:inline">{{ t('home.radar') }}</span>
+                <span v-if="ui.radar.active" class="w-2 h-2 rounded-full bg-white animate-pulse" />
               </button>
             </div>
 
-            <!-- Radar Cepat -->
-            <button
-              type="button"
-              data-tour="radar-btn"
-              class="btn btn-xs sm:btn-sm rounded-full gap-1.5 border-none shrink-0 sg-anim-btn sg-btn-radar"
-              :class="ui.radar.active ? 'btn-secondary shadow-md' : 'sg-chip hover:bg-base-100'"
-              :aria-pressed="ui.radar.active"
-              @click="ui.sidebarTab = 'radar'; ui.sidebarOpen = true"
+            <!-- Status Ringkas Mengambang Kanan -->
+            <div
+              v-if="!(ui.sidebarOpen && hasSelectedPanel)"
+              class="pointer-events-auto hidden xl:flex items-center gap-2.5 sg-chip rounded-full px-3.5 py-1.5 text-xs font-mono text-base-content/80 ml-auto"
             >
-              <Radar class="w-3.5 h-3.5" />
-              <span class="hidden sm:inline">{{ t('home.radar') }}</span>
-              <span v-if="ui.radar.active" class="w-2 h-2 rounded-full bg-white animate-pulse" />
-            </button>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                <strong class="text-base-content">{{ filteredReports.length }}</strong>
+                <template v-if="store.hasMore && publicKpi.total > publicReports.length"> / {{ publicKpi.total }}</template>
+                {{ t('home.activeReports') }}
+              </span>
+              <span class="opacity-30" aria-hidden="true">·</span>
+              <span>
+                <strong class="text-base-content">{{ filteredFacilities.length }}</strong> {{ t('home.facilities') }}
+              </span>
+            </div>
           </div>
 
-          <!-- Status Ringkas Mengambang Kanan -->
-          <div class="pointer-events-auto hidden xl:flex items-center gap-2.5 sg-chip rounded-full px-3.5 py-1.5 text-xs font-mono text-base-content/80">
-            <span class="inline-flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-primary animate-pulse" />
-              <strong class="text-base-content">{{ filteredReports.length }}</strong>
-              <template v-if="store.hasMore && publicKpi.total > publicReports.length"> / {{ publicKpi.total }}</template>
-              {{ t('home.activeReports') }}
-            </span>
-            <span class="opacity-30" aria-hidden="true">·</span>
-            <span>
-              <strong class="text-base-content">{{ filteredFacilities.length }}</strong> {{ t('home.facilities') }}
-            </span>
+          <!-- Baris 2: Bilah filter cepat bergaya Google Maps chips -->
+          <div class="relative z-10 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -my-0.5 max-w-full">
+            <div class="pointer-events-auto inline-flex items-center gap-1.5 px-0.5">
+              <button
+                v-for="cat in CATEGORIES"
+                :key="cat.id"
+                type="button"
+                class="btn btn-xs h-7 min-h-0 px-2.5 rounded-full gap-1.5 border-none transition-all"
+                :class="
+                  ui.filters.categories.includes(cat.id)
+                    ? 'sg-chip font-semibold text-base-content ring-1 ring-base-content/15'
+                    : 'sg-chip opacity-60 hover:opacity-90'
+                "
+                :aria-pressed="ui.filters.categories.includes(cat.id)"
+                @click="toggleQuickCategory(cat.id)"
+              >
+                <span class="w-2 h-2 rounded-full shrink-0" :style="{ background: `var(${cat.colorVar})` }" />
+                <span class="text-xs whitespace-nowrap">{{ t(`cat.${cat.id}.short`) }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-xs h-7 min-h-0 px-2.5 rounded-full gap-1.5 border-none transition-all sg-anim-btn sg-btn-layers"
+                :class="facilitiesAnyOn ? 'btn-secondary shadow-sm' : 'sg-chip hover:bg-base-100'"
+                :aria-pressed="facilitiesAnyOn"
+                @click="toggleQuickFacilities"
+              >
+                <Layers class="w-3 h-3" />
+                <span class="text-xs whitespace-nowrap">{{ t('home.facilities') }}</span>
+              </button>
+
+              <button
+                v-if="hasActiveFilters"
+                type="button"
+                class="btn btn-xs h-7 min-h-0 px-2.5 rounded-full sg-chip border-none text-primary font-semibold gap-1 sg-anim-btn sg-btn-spin-ccw"
+                :title="t('layer.reset')"
+                :aria-label="t('layer.reset')"
+                @click="resetFilters"
+              >
+                <RotateCcw class="w-3 h-3" />
+                <span class="hidden sm:inline text-xs">{{ t('layer.reset') }}</span>
+              </button>
+            </div>
           </div>
         </div>
 

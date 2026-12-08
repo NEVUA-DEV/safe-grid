@@ -5,9 +5,8 @@ import { useModalDialog } from '@/composables/useModalDialog'
 import { FORUM_CATEGORIES } from '@/config/categories'
 import { DISTRICT_NAMES } from '@/config/districts'
 import { createForumThread, updateForumThread } from '@/stores/data'
-import { uploadImage, photoEnabled } from '@/lib/cloudinary'
 import { FORUM_LIMITS } from '../../../shared/depokBoundary.js'
-import { MessageSquarePlus, X, AlertTriangle, Camera, Trash2, MapPin, Send } from 'lucide-vue-next'
+import { MessageSquarePlus, X, AlertTriangle, MapPin, Send } from 'lucide-vue-next'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -20,7 +19,6 @@ const emit = defineEmits(['close', 'saved'])
 const { t } = useI18n()
 const modalBoxRef = ref(null)
 const saving = ref(false)
-const uploadingPhoto = ref(false)
 const errorMsg = ref('')
 
 let lastThreadPostedAt = 0
@@ -61,27 +59,11 @@ watch(
 )
 
 function close() {
-  if (saving.value || uploadingPhoto.value) return
+  if (saving.value) return
   emit('close')
 }
 
 useModalDialog(() => props.open, modalBoxRef, close)
-
-async function handlePhotoChange(e) {
-  const file = e.target?.files?.[0]
-  if (!file) return
-  errorMsg.value = ''
-  uploadingPhoto.value = true
-  try {
-    const url = await uploadImage(file)
-    if (url) form.imageUrl = url
-  } catch (err) {
-    errorMsg.value = err?.message || t('forum.errPhoto')
-  } finally {
-    uploadingPhoto.value = false
-    if (e.target) e.target.value = ''
-  }
-}
 
 async function handleSubmit() {
   errorMsg.value = ''
@@ -254,33 +236,6 @@ async function handleSubmit() {
           />
         </div>
 
-        <!-- Foto Opsional (Cloudinary) -->
-        <div v-if="photoEnabled" class="space-y-2">
-          <span class="block text-xs font-mono uppercase text-base-content/75">{{ t('forum.photoLabel') }}</span>
-          <div v-if="form.imageUrl" class="relative rounded-xl overflow-hidden border border-base-300 max-h-48">
-            <img :src="form.imageUrl" :alt="form.title" class="w-full h-full object-cover" />
-            <button
-              type="button"
-              class="btn btn-xs btn-error btn-circle absolute top-2 right-2"
-              :aria-label="t('forum.removePhoto')"
-              @click="form.imageUrl = ''"
-            >
-              <Trash2 class="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <label v-else class="btn btn-xs btn-outline gap-1.5 cursor-pointer">
-            <Camera class="w-3.5 h-3.5" />
-            <span>{{ uploadingPhoto ? t('app.loading') : t('forum.addPhoto') }}</span>
-            <input
-              type="file"
-              accept="image/*"
-              class="hidden"
-              :disabled="uploadingPhoto"
-              @change="handlePhotoChange"
-            />
-          </label>
-        </div>
-
         <!-- Etika Singkat -->
         <p class="text-[11px] text-base-content/70 bg-base-200/70 border border-base-300 rounded-xl px-3 py-2">
           {{ t('forum.etiquetteHint') }}
@@ -299,7 +254,7 @@ async function handleSubmit() {
             type="submit"
             data-testid="forum-submit-thread-btn"
             class="btn btn-sm btn-primary gap-1.5"
-            :disabled="saving || uploadingPhoto"
+            :disabled="saving"
           >
             <Send class="w-3.5 h-3.5" />
             <span>{{ saving ? t('app.loading') : isEditing ? t('app.save') : t('forum.publishBtn') }}</span>

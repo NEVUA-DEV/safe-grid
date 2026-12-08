@@ -6,6 +6,12 @@ import { t } from '@/lib/i18n'
 import { regionOf } from '@/config/districts'
 import { FACILITY_TYPE_MAP } from '@/config/categories'
 import { toMillis } from '@/utils/time'
+import {
+  matchesSearchTokens,
+  buildFacilitySearchText,
+  buildReportSearchText,
+  buildEventSearchText,
+} from '@/utils/search'
 import facilitiesData from '@/data/depokFacilities.json'
 
 /* ---------- Data dasar fasilitas (Layer 2) — digabung reaktif dengan Firestore ---------- */
@@ -581,10 +587,6 @@ export const myForumThreads = computed(() => {
 
 export const unreadForumCount = computed(() => store.forumNotifications.filter((n) => !n.read).length)
 
-function matchesSearch(text, q) {
-  return text.toLowerCase().includes(q)
-}
-
 /** Hanya laporan yang sudah diverifikasi admin untuk tampilan publik (anti-spam/jahil) */
 export const publicReports = computed(() => store.reports.filter((r) => Boolean(r.verified)))
 
@@ -632,7 +634,7 @@ export const myEvents = computed(() => {
 /** Laporan publik setelah filter kategori / status / kecamatan / pencarian */
 export const filteredReports = computed(() => {
   const f = ui.filters
-  const q = ui.search.trim().toLowerCase()
+  const q = ui.search.trim()
   const mySet = new Set(store.myReportIds)
   return publicReports.value.filter((r) => {
     if (!f.categories.includes(r.category)) return false
@@ -640,7 +642,7 @@ export const filteredReports = computed(() => {
     if (f.verifiedOnly && !r.verified) return false
     if (f.district && r.district !== f.district) return false
     if (f.mine && !mySet.has(r.id)) return false
-    if (q && !matchesSearch(`${r.title} ${r.description || ''} ${r.district} ${r.category}`, q)) return false
+    if (q && !matchesSearchTokens(buildReportSearchText(r), q)) return false
     return true
   })
 })
@@ -648,12 +650,12 @@ export const filteredReports = computed(() => {
 /** Fasilitas setelah filter layer / aksesibilitas / kecamatan / pencarian */
 export const filteredFacilities = computed(() => {
   const f = ui.filters
-  const q = ui.search.trim().toLowerCase()
+  const q = ui.search.trim()
   return facilities.filter((fac) => {
     if (!ui.layers[fac.group]) return false
     if (f.district && fac.district !== f.district) return false
     if (f.a11y.length && !f.a11y.every((k) => fac.a11y?.[k])) return false
-    if (q && !matchesSearch(`${fac.name} ${fac.district} ${fac.type} ${fac.address || ''} ${(fac.lines || []).join(' ')}`, q)) return false
+    if (q && !matchesSearchTokens(buildFacilitySearchText(fac), q)) return false
     return true
   })
 })
@@ -662,11 +664,11 @@ export const filteredFacilities = computed(() => {
 export const filteredMapEvents = computed(() => {
   if (!ui.layers.events) return []
   const f = ui.filters
-  const q = ui.search.trim().toLowerCase()
+  const q = ui.search.trim()
   return store.events.filter((ev) => {
     if (ev.status === 'cancelled' || ev.status === 'completed') return false
     if (f.district && ev.district !== f.district) return false
-    if (q && !matchesSearch(`${ev.title} ${ev.locationName} ${ev.district} ${ev.category}`, q)) return false
+    if (q && !matchesSearchTokens(buildEventSearchText(ev), q)) return false
     return true
   })
 })
