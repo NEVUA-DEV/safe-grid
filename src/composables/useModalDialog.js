@@ -42,26 +42,30 @@ export function useModalDialog(isOpenGetter, containerRef, onClose) {
     }
   }
 
-  watch(isOpenGetter, async (open) => {
-    if (typeof document === 'undefined') return
-    if (open) {
-      previousFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      document.addEventListener('keydown', handleKeydown)
-      await nextTick()
-      const items = getFocusable()
-      if (items.length) {
-        items[0].focus()
+  watch(
+    isOpenGetter,
+    async (open) => {
+      if (typeof document === 'undefined') return
+      if (open) {
+        previousFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        document.addEventListener('keydown', handleKeydown)
+        await nextTick()
+        const items = getFocusable()
+        if (items.length) {
+          items[0].focus()
+        } else {
+          containerRef.value?.focus?.()
+        }
       } else {
-        containerRef.value?.focus?.()
+        document.removeEventListener('keydown', handleKeydown)
+        if (previousFocused && typeof previousFocused.focus === 'function') {
+          previousFocused.focus()
+          previousFocused = null
+        }
       }
-    } else {
-      document.removeEventListener('keydown', handleKeydown)
-      if (previousFocused && typeof previousFocused.focus === 'function') {
-        previousFocused.focus()
-        previousFocused = null
-      }
-    }
-  })
+    },
+    { immediate: true },
+  )
 
   onBeforeUnmount(() => {
     if (typeof document !== 'undefined') {

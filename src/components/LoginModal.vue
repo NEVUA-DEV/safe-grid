@@ -16,7 +16,7 @@ const turnstileRef = ref(null)
 const turnstileToken = ref('')
 const errorMsg = ref('')
 
-const isDarkTheme = computed(() => document.documentElement.getAttribute('data-theme') === 'safegrid-dark')
+const isDarkTheme = computed(() => ui.theme === 'safegrid-dark')
 
 function resetTurnstile() {
   turnstileToken.value = ''

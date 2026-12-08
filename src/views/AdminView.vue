@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { store, kpi, facilities } from '@/stores/data'
+import { ui } from '@/stores/ui'
 import { useAuth } from '@/stores/auth'
 import { TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
@@ -49,8 +50,8 @@ const turnstileToken = ref('')
 const loginBusy = ref(false)
 const loginErr = ref('')
 
-const activeTab = ref('reports') // 'reports' | 'ticker' | 'events' | 'facilities' | 'admins' | 'analytics'
-const isDarkTheme = computed(() => document.documentElement.getAttribute('data-theme') === 'safegrid-dark')
+const activeTab = ref('reports')
+const isDarkTheme = computed(() => ui.theme === 'safegrid-dark')
 
 const pendingVerificationCount = computed(() => kpi.value.unverified || 0)
 

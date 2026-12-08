@@ -93,9 +93,7 @@ export function isReportStale(report, now = Date.now()) {
 }
 
 export const SEVERITIES = ['rendah', 'sedang', 'tinggi']
-export const STATUSES = ['aktif', 'selesai']
 
-/** Tipe fasilitas statis (Layer 2) */
 export const FACILITY_TYPES = [
   { id: 'krl', group: 'transport', icon: TrainFront, lucide: 'TrainFront', colorVar: '--fac-krl', pulse: true },
   { id: 'lrt', group: 'transport', icon: TramFront, lucide: 'TramFront', colorVar: '--fac-lrt', pulse: true },
@@ -139,7 +137,6 @@ export const A11Y_TAGS = ['lift', 'wheelchair', 'transit', 'parking']
 export const EVENT_CATEGORIES = ['komunitas', 'lingkungan', 'sosial', 'kesehatan', 'pendidikan', 'budaya', 'olahraga', 'umkm']
 export const EVENT_STATUSES = ['upcoming', 'ongoing', 'completed', 'cancelled']
 
-/** Kategori diskusi Forum Warga Depok (warna di src/styles/theme.css: --forum-*) */
 export const FORUM_CATEGORIES = [
   { id: 'isu', icon: Megaphone, colorVar: '--forum-isu' },
   { id: 'lingkungan', icon: Sprout, colorVar: '--forum-lingkungan' },
@@ -148,7 +145,6 @@ export const FORUM_CATEGORIES = [
   { id: 'tanya', icon: HelpCircle, colorVar: '--forum-tanya' },
   { id: 'obrolan', icon: MessageCircle, colorVar: '--forum-obrolan' },
 ]
-export const FORUM_CATEGORY_IDS = FORUM_CATEGORIES.map((c) => c.id)
 export const FORUM_CATEGORY_MAP = Object.fromEntries(FORUM_CATEGORIES.map((c) => [c.id, c]))
 
 /** Nada & kecepatan Teks Berjalan (Announcement Ticker) */

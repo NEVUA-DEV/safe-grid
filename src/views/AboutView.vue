@@ -1,10 +1,9 @@
 <script setup>
 import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from '@/lib/i18n'
-import { facilitiesMeta } from '@/stores/data'
 import { openOnboarding } from '@/stores/ui'
 import { CATEGORIES } from '@/config/categories'
-import { Map, BarChart3, ExternalLink, Sparkles } from 'lucide-vue-next'
+import { Map, BarChart3, Sparkles } from 'lucide-vue-next'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -17,11 +16,11 @@ async function launchTutorial() {
 const featureKeys = ['layers', 'radar', 'pulse', 'a11y', 'list', 'admin', 'i18n', 'share']
 
 const stackRows = [
-  { layer: 'Frontend', tech: 'Vue 3 + Vite + Vue Router', role: 'Modular SPA & route guard /admin' },
+  { layer: 'Frontend', tech: 'Vue 3 + Vite + Vue Router', role: 'Modular SPA & lazy-loaded routes' },
   { layer: 'Styling', tech: 'Tailwind CSS + DaisyUI', role: 'WCAG AA contrast themes & centralized tokens in theme.css' },
   { layer: 'Maps & Radar', tech: 'Leaflet + MarkerCluster + Haversine', role: 'Clustered 2-layer pins, polygon boundary, 1–2 km radar' },
   { layer: 'Data & Auth', tech: 'depokFacilities.json + Firebase Firestore & Auth', role: 'Field-audited & synced facilities + paginated citizen reports & Crowd Pulse' },
-  { layer: 'Anti-Bot & API', tech: 'Cloudflare Turnstile + /api/verify-turnstile, /api/admin-login & /api/create-report', role: 'Server-verified Turnstile (account & report), Firebase ID Token, Depok polygon & pre-moderation' },
+  { layer: 'Anti-Bot & API', tech: 'Cloudflare Turnstile + Serverless API', role: 'Server-verified Turnstile, Firebase ID Token, Depok polygon & pre-moderation' },
   { layer: 'Charts', tech: 'Chart.js (vue-chartjs)', role: 'Descriptive regional analytics & district comparison' },
 ]
 </script>
@@ -102,7 +101,6 @@ const stackRows = [
           </table>
         </div>
       </section>
-
     </div>
   </main>
 </template>

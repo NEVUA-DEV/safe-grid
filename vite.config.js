@@ -132,6 +132,19 @@ export default defineConfig(({ mode }) => ({
     },
   },
   build: {
-    chunkSizeWarningLimit: 1500,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('firebase') || id.includes('@firebase')) return 'vendor-firebase'
+            if (id.includes('leaflet')) return 'vendor-map'
+            if (id.includes('chart.js') || id.includes('vue-chartjs')) return 'vendor-chart'
+            if (id.includes('lucide-vue-next')) return 'vendor-icons'
+            if (id.includes('vue')) return 'vendor-vue'
+          }
+          if (id.includes('depokFacilities.json')) return 'depok-facilities'
+        },
+      },
+    },
   },
 }))

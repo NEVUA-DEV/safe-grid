@@ -1,25 +1,24 @@
 <script setup>
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import { RouterView, useRouter, useRoute } from 'vue-router'
 import { store, startDataSync } from '@/stores/data'
 import { hasSeenOnboarding, openOnboarding, ui } from '@/stores/ui'
 import AppHeader from '@/components/AppHeader.vue'
 import AnnouncementTicker from '@/components/AnnouncementTicker.vue'
-import LoginModal from '@/components/LoginModal.vue'
-import ReportModal from '@/components/ReportModal.vue'
-import EmergencyModal from '@/components/EmergencyModal.vue'
-import OnboardingModal from '@/components/OnboardingModal.vue'
-import GuidedTour from '@/components/GuidedTour.vue'
 import SplashLoader from '@/components/SplashLoader.vue'
-import ToastContainer  from '@/components/ToastContainer.vue'
+import ToastContainer from '@/components/ToastContainer.vue'
 
- 
+const LoginModal = defineAsyncComponent(() => import('@/components/LoginModal.vue'))
+const ReportModal = defineAsyncComponent(() => import('@/components/ReportModal.vue'))
+const EmergencyModal = defineAsyncComponent(() => import('@/components/EmergencyModal.vue'))
+const OnboardingModal = defineAsyncComponent(() => import('@/components/OnboardingModal.vue'))
+const GuidedTour = defineAsyncComponent(() => import('@/components/GuidedTour.vue'))
 
 let introSeen = false
 try {
   introSeen = sessionStorage.getItem('sg_intro_seen') === '1'
 } catch {
-  /* abaikan jika sessionStorage diblokir browser */
+  // ignore blocked sessionStorage
 }
 const MIN_SPLASH_MS = introSeen ? 3300 : 2850
 const MAX_SPLASH_MS = 4500
@@ -46,7 +45,7 @@ watch(showSplash, (visible) => {
     try {
       sessionStorage.setItem('sg_intro_seen', '1')
     } catch {
-      /* abaikan jika sessionStorage diblokir browser */
+      // ignore blocked sessionStorage
     }
   }
   if (!visible && route.name === 'home' && !hasSeenOnboarding()) {
@@ -65,7 +64,6 @@ onMounted(async () => {
     minTimeDone.value = true
     tryHideSplash()
   }, MIN_SPLASH_MS)
-  // Fallback jika data/jaringan lambat
   maxTimer = setTimeout(() => {
     showSplash.value = false
   }, MAX_SPLASH_MS)
@@ -91,11 +89,11 @@ onUnmounted(() => {
     <AppHeader />
     <AnnouncementTicker />
     <RouterView />
-    <LoginModal />
-    <ReportModal />
-    <EmergencyModal />
-    <OnboardingModal />
-    <GuidedTour />
+    <LoginModal v-if="ui.loginModalOpen" />
+    <ReportModal v-if="ui.reportModalOpen" />
+    <EmergencyModal v-if="ui.emergencyOpen" />
+    <OnboardingModal v-if="ui.onboardingOpen" />
+    <GuidedTour v-if="ui.tourOpen" />
     <ToastContainer />
   </div>
 </template>

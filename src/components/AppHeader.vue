@@ -4,7 +4,7 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useI18n } from '@/lib/i18n'
 import { useAuth } from '@/stores/auth'
 import { myReports, unreadForumCount, isGoogleSession } from '@/stores/data'
-import { ui, openReportModal, openOnboarding } from '@/stores/ui'
+import { ui, openReportModal, openOnboarding, setTheme, toggleTheme } from '@/stores/ui'
 import {
   Map,
   CalendarDays,
@@ -30,7 +30,7 @@ const router = useRouter()
 const { t, lang, setLang } = useI18n()
 const { state: authState, logout } = useAuth()
 
-const theme = ref('safegrid')
+const theme = computed(() => ui.theme)
 const headerRef = ref(null)
 const mobileMenuOpen = ref(false)
 const accountMenuOpen = ref(false)
@@ -70,7 +70,7 @@ function handleKeydown(e) {
 watch(() => route.fullPath, closeMenus)
 
 onMounted(() => {
-  theme.value = document.documentElement.getAttribute('data-theme') || 'safegrid'
+  setTheme(document.documentElement.getAttribute('data-theme') || ui.theme)
   if (typeof document !== 'undefined') {
     document.addEventListener('click', handleDocumentClick)
     document.addEventListener('keydown', handleKeydown)
@@ -83,17 +83,6 @@ onBeforeUnmount(() => {
     document.removeEventListener('keydown', handleKeydown)
   }
 })
-
-function toggleTheme() {
-  const next = theme.value === 'safegrid' ? 'safegrid-dark' : 'safegrid'
-  theme.value = next
-  document.documentElement.setAttribute('data-theme', next)
-  try {
-    localStorage.setItem('sg_theme', next)
-  } catch {
-    /* abaikan */
-  }
-}
 
 function toggleLang() {
   setLang(lang.value === 'id' ? 'en' : 'id')

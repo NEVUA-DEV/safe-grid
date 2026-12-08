@@ -65,7 +65,7 @@ const form = reactive({
 })
 
 const isSafety = computed(() => form.category === 'keamanan')
-const isDarkTheme = computed(() => document.documentElement.getAttribute('data-theme') === 'safegrid-dark')
+const isDarkTheme = computed(() => ui.theme === 'safegrid-dark')
 
 function close() {
   ui.reportModalOpen = false
