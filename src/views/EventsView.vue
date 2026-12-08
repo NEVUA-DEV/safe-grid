@@ -228,7 +228,11 @@ async function copyEventLink(ev) {
 }
 
 function whatsappEventUrl(ev) {
-  return `https://wa.me/?text=${encodeURIComponent(`${ev.title} (${formatEventDate(ev.startAt)}) — ${eventShareUrl(ev)}`)}`
+  return `https://wa.me/?text=${encodeURIComponent(`${ev.title} (${formatEventDate(ev.startAt)}) - ${eventShareUrl(ev)}`)}`
+}
+
+function isSafeExternalUrl(url) {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim())
 }
 </script>
 
@@ -595,8 +599,8 @@ function whatsappEventUrl(ev) {
           </button>
 
           <a
-            v-if="selectedEvent.registrationUrl"
-            :href="selectedEvent.registrationUrl"
+            v-if="isSafeExternalUrl(selectedEvent.registrationUrl)"
+            :href="selectedEvent.registrationUrl.trim()"
             target="_blank"
             rel="noopener noreferrer"
             class="btn btn-sm btn-outline gap-1.5"

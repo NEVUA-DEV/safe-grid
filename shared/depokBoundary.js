@@ -404,7 +404,7 @@ export function validateAndSanitizeEvent(raw) {
     return { ok: false, error: 'invalid-registration-url' }
   }
   const imageUrl = typeof raw.imageUrl === 'string' ? raw.imageUrl.trim() : ''
-  if (imageUrl && !isValidHttpUrl(imageUrl, 500) && !imageUrl.startsWith('data:image/')) {
+  if (imageUrl && !isValidHttpUrl(imageUrl, 500)) {
     return { ok: false, error: 'invalid-image-url' }
   }
   const q = Number(raw.quota)

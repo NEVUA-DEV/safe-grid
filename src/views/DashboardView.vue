@@ -75,7 +75,7 @@ const loginBusy = ref(false)
 const loginErr = ref('')
 const photoBroken = ref(false)
 
-const isDarkTheme = computed(() => document.documentElement.getAttribute('data-theme') === 'safegrid-dark')
+const isDarkTheme = computed(() => ui.theme === 'safegrid-dark')
 
 const isGoogleSession = computed(() => checkGoogleSession(authState.user))
 

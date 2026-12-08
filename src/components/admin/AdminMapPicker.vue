@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { DEPOK_CENTER, DEPOK_BOUNDS, DEPOK_POLYGON } from '@/config/districts'
 import { inDepok, guessDistrict } from '@/utils/geo'
 import { toast } from '@/stores/ui'

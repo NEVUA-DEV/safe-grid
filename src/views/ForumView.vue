@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { api, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { useAuth } from '@/stores/auth'
+import { ui } from '@/stores/ui'
 import {
   store,
   isGoogleSession,
@@ -62,7 +63,7 @@ const turnstileToken = ref('')
 const loginBusy = ref(false)
 const loginErr = ref('')
 
-const isDarkTheme = computed(() => document.documentElement.getAttribute('data-theme') === 'safegrid-dark')
+const isDarkTheme = computed(() => ui.theme === 'safegrid-dark')
 const hasGoogleAccess = computed(() => isGoogleSession(authState.user))
 
 const defaultHomeDistrict = computed(() => {

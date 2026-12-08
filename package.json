@@ -20,10 +20,8 @@
   "dependencies": {
     "chart.js": "^4.6.2",
     "firebase": "^13.4.0",
-    "hls.js": "^1.7.4",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
-    "lucide": "^1.79.0",
     "lucide-vue-next": "^1.0.0",
     "vue": "^3.5.46",
     "vue-chartjs": "^5.3.7",

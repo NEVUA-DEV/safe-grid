@@ -3,9 +3,9 @@ import { CATEGORY_IDS, A11Y_TAGS } from '@/config/categories'
 import { RADAR_PRESET_MAP, RADAR_PRESETS } from '@/config/radarPresets'
 import { guessDistrict } from '@/utils/geo'
 
-/* ---------------- Toast ---------------- */
 export const toasts = reactive([])
 let toastId = 0
+
 export function toast(message, type = 'info', ms = 3500) {
   const id = ++toastId
   toasts.push({ id, message, type })
@@ -15,7 +15,6 @@ export function toast(message, type = 'info', ms = 3500) {
   }, ms)
 }
 
-/* ---------------- UI state ---------------- */
 const savedLayers = (() => {
   try {
     return JSON.parse(localStorage.getItem('sg_layers') || 'null')
@@ -23,6 +22,20 @@ const savedLayers = (() => {
     return null
   }
 })()
+
+function detectInitialTheme() {
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.getAttribute('data-theme')
+    if (attr === 'safegrid' || attr === 'safegrid-dark') return attr
+  }
+  try {
+    const saved = localStorage.getItem('sg_theme')
+    if (saved === 'safegrid' || saved === 'safegrid-dark') return saved
+  } catch {
+    // ignore storage errors
+  }
+  return 'safegrid'
+}
 
 const DEFAULT_LAYERS = {
   reports: true,
@@ -36,8 +49,9 @@ const DEFAULT_LAYERS = {
 }
 
 export const ui = reactive({
-  viewMode: 'map', // 'map' | 'list'
-  sidebarTab: 'layers', // 'layers' | 'radar'
+  theme: detectInitialTheme(),
+  viewMode: 'map',
+  sidebarTab: 'layers',
   sidebarOpen: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   search: '',
 
@@ -48,35 +62,28 @@ export const ui = reactive({
 
   filters: {
     categories: [...CATEGORY_IDS],
-    status: 'aktif', // 'semua' | 'aktif' | 'selesai'
+    status: 'aktif',
     verifiedOnly: false,
     district: '',
-    a11y: [], // subset A11Y_TAGS
+    a11y: [],
     mine: false,
   },
 
-  /** Item terpilih: { kind: 'report'|'facility', id } */
   selected: null,
 
-  /** Modal laporan */
   reportModalOpen: false,
-  draft: null, // { lat, lng }
+  draft: null,
   pickMode: false,
   radarPickMode: false,
 
-  /** Login modal */
   loginModalOpen: false,
   emergencyOpen: false,
-  guideModalOpen: false,
-  MapHintModalOpen: false,
 
-  /** Panduan lengkap dan tur interaktif */
   onboardingOpen: false,
   onboardingStep: 0,
   tourOpen: false,
   tourStep: 0,
 
-  /** Radar */
   radar: {
     active: false,
     lat: null,
@@ -87,9 +94,25 @@ export const ui = reactive({
     presetId: 'margonda',
   },
 
-  /** Permintaan fokus peta: { lat, lng, zoom, ts } */
   flyTo: null,
 })
+
+export function setTheme(next) {
+  const safe = next === 'safegrid-dark' ? 'safegrid-dark' : 'safegrid'
+  ui.theme = safe
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-theme', safe)
+  }
+  try {
+    localStorage.setItem('sg_theme', safe)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function toggleTheme() {
+  setTheme(ui.theme === 'safegrid' ? 'safegrid-dark' : 'safegrid')
+}
 
 watch(
   () => ui.layers,
@@ -97,7 +120,7 @@ watch(
     try {
       localStorage.setItem('sg_layers', JSON.stringify(v))
     } catch {
-      /* abaikan */
+      // ignore storage errors
     }
   },
   { deep: true },
@@ -159,30 +182,6 @@ export const hasActiveFilters = computed(
 )
 
 export { A11Y_TAGS }
-const GUIDE_SEEN_KEY = 'sg_guide_seen'
-
-export function initFirstVisitGuide() {
-  try {
-    if (!localStorage.getItem(GUIDE_SEEN_KEY)) {
-      ui.guideModalOpen = true
-    }
-  } catch {
-    /* abaikan jika browser memblokir localStorage */
-  }
-}
-
-export function openGuideModal() {
-  ui.guideModalOpen = true
-}
-
-export function closeGuideModal() {
-  ui.guideModalOpen = false
-  try {
-    localStorage.setItem(GUIDE_SEEN_KEY, '1')
-  } catch {
-    /* abaikan */
-  }
-}
 
 const ONBOARDING_STORAGE_KEY = 'sg_onboarding_done'
 
@@ -207,7 +206,7 @@ export function closeOnboarding(remember = true) {
     try {
       localStorage.setItem(ONBOARDING_STORAGE_KEY, '1')
     } catch {
-      /* abaikan */
+      // ignore storage errors
     }
   }
 }
@@ -224,9 +223,6 @@ export function closeGuidedTour() {
   ui.tourStep = 0
 }
 
-/**
- * Aktifkan simulasi Radar di titik preset (mana saja di Depok) atau koordinat custom.
- */
 export function activateRadarSimulation(target = 'margonda', radiusKm = null) {
   let lat
   let lng
@@ -265,8 +261,4 @@ export function activateRadarSimulation(target = 'margonda', radiusKm = null) {
   ui.radar.label = label
   ui.radar.presetId = presetId
   flyTo(lat, lng, 15)
-}
-
-export function activateMargondaRadarDemo(radiusKm = 1) {
-  activateRadarSimulation('margonda', radiusKm)
 }
