@@ -100,7 +100,7 @@ describe('Depok official polygon boundary & geo validation', () => {
       lat: -6.39712,
       lng: 106.84823,
       anonymous: false,
-      imageUrl: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
+      imageUrl: 'https://example.com/sample.jpg',
       details: { incidentType: 'begal', timeOfDay: 'dini_hari', injected: 'hack' },
     })
     expect(res.ok).toBe(true)
@@ -110,7 +110,7 @@ describe('Depok official polygon boundary & geo validation', () => {
     expect(res.data.details).toEqual({ incidentType: 'begal', timeOfDay: 'dini_hari' })
   })
 
-  it('rejects non-Cloudinary image URLs to prevent XSS/phishing links', () => {
+  it('rejects non-HTTPS image URLs to prevent XSS/phishing links', () => {
     const res = validateAndSanitizeReport({
       title: 'Macet parah simpang',
       description: '',

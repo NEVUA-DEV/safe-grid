@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import L from 'leaflet'
 import 'leaflet.markercluster'
@@ -29,16 +29,13 @@ import {
   openReportModal,
   activateRadarSimulation,
   toast,
-  resetFilters,
-  hasActiveFilters,
 } from '@/stores/ui'
-import { store, filteredReports, filteredFacilities, filteredMapEvents, routes, findReport, findFacility } from '@/stores/data'
+import { store, filteredReports, filteredFacilities, filteredMapEvents, routes } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
-import { CATEGORIES, CATEGORY_MAP, FACILITY_TYPE_MAP, isPulseStale, cssVar } from '@/config/categories'
+import { CATEGORY_MAP, FACILITY_TYPE_MAP, isPulseStale, cssVar } from '@/config/categories'
 import { DEPOK_CENTER, DEFAULT_ZOOM, DEPOK_BOUNDS, DEPOK_POLYGON } from '@/config/districts'
 import { inDepok, guessDistrict } from '@/utils/geo'
 import { formatDateTime } from '@/utils/time'
-import { RotateCcw, Layers } from 'lucide-vue-next'
 
 const router = useRouter()
 const { t, lang } = useI18n()
@@ -447,31 +444,6 @@ function handleMapClick(e) {
   }, 0)
 }
 
-function toggleQuickCategory(id) {
-  const idx = ui.filters.categories.indexOf(id)
-  if (idx >= 0) {
-    if (ui.filters.categories.length > 1) ui.filters.categories.splice(idx, 1)
-  } else {
-    ui.filters.categories.push(id)
-  }
-}
-
-const facilitiesAnyOn = computed(
-  () => ui.layers.transport || ui.layers.shopping || ui.layers.green || ui.layers.health || ui.layers.education,
-)
-const hasSelectedPanel = computed(() => {
-  if (!ui.selected) return false
-  return ui.selected.kind === 'report' ? Boolean(findReport(ui.selected.id)) : Boolean(findFacility(ui.selected.id))
-})
-function toggleQuickFacilities() {
-  const next = !facilitiesAnyOn.value
-  ui.layers.transport = next
-  ui.layers.shopping = next
-  ui.layers.green = next
-  ui.layers.health = next
-  ui.layers.education = next
-}
-
 onMounted(() => {
   const bounds = L.latLngBounds(
     [DEPOK_BOUNDS.south - 0.03, DEPOK_BOUNDS.west - 0.03],
@@ -517,6 +489,10 @@ onMounted(() => {
   renderEvents()
   renderReports()
   renderRadar()
+
+  if (ui.flyTo && Date.now() - ui.flyTo.ts < 3000) {
+    map.setView([ui.flyTo.lat, ui.flyTo.lng], ui.flyTo.zoom || 16)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -553,58 +529,6 @@ watch(
       class="w-full h-full"
       :class="{ 'cursor-crosshair': ui.pickMode || ui.radarPickMode }"
     />
-
-    <!-- Bilah filter cepat bergaya Google Maps chips -->
-    <div
-      v-if="!ui.pickMode && !ui.radarPickMode"
-      class="absolute top-13 sm:top-15 z-[900] pointer-events-none flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 -my-1 transition-all duration-200"
-      :class="[
-        ui.sidebarOpen ? 'left-3 lg:left-[344px]' : 'left-3',
-        hasSelectedPanel ? 'right-3 lg:right-[408px]' : 'right-3',
-      ]"
-    >
-      <div class="pointer-events-auto inline-flex items-center gap-1.5 px-0.5">
-        <button
-          v-for="cat in CATEGORIES"
-          :key="cat.id"
-          type="button"
-          class="btn btn-xs h-7 min-h-0 px-2.5 rounded-full gap-1.5 border-none transition-all"
-          :class="
-            ui.filters.categories.includes(cat.id)
-              ? 'sg-chip font-semibold text-base-content ring-1 ring-base-content/15'
-              : 'sg-chip opacity-60 hover:opacity-90'
-          "
-          :aria-pressed="ui.filters.categories.includes(cat.id)"
-          @click="toggleQuickCategory(cat.id)"
-        >
-          <span class="w-2 h-2 rounded-full shrink-0" :style="{ background: `var(${cat.colorVar})` }" />
-          <span class="text-xs whitespace-nowrap">{{ t(`cat.${cat.id}.short`) }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="btn btn-xs h-7 min-h-0 px-2.5 rounded-full gap-1.5 border-none transition-all sg-anim-btn sg-btn-layers"
-          :class="facilitiesAnyOn ? 'btn-secondary shadow-sm' : 'sg-chip hover:bg-base-100'"
-          :aria-pressed="facilitiesAnyOn"
-          @click="toggleQuickFacilities"
-        >
-          <Layers class="w-3 h-3" />
-          <span class="text-xs whitespace-nowrap">{{ t('home.facilities') }}</span>
-        </button>
-
-        <button
-          v-if="hasActiveFilters"
-          type="button"
-          class="btn btn-xs h-7 min-h-0 px-2.5 rounded-full sg-chip border-none text-primary font-semibold gap-1 sg-anim-btn sg-btn-spin-ccw"
-          :title="t('layer.reset')"
-          :aria-label="t('layer.reset')"
-          @click="resetFilters"
-        >
-          <RotateCcw class="w-3 h-3" />
-          <span class="hidden sm:inline text-xs">{{ t('layer.reset') }}</span>
-        </button>
-      </div>
-    </div>
 
     <!-- Label sumber data & waktu sinkron di sudut kiri bawah -->
     <div

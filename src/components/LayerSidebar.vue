@@ -8,7 +8,7 @@ import { CATEGORIES, FACILITY_TYPES, A11Y_TAGS, RADAR_ALERT_CATEGORIES, isReport
 import { DISTRICT_NAMES } from '@/config/districts'
 import { haversine } from '@/utils/haversine'
 import NearbyRadar from './NearbyRadar.vue'
-import { Layers, Radar, Search, RotateCcw, Accessibility, X } from 'lucide-vue-next'
+import { Layers, Radar, RotateCcw, Accessibility, X } from 'lucide-vue-next'
 
 const { t } = useI18n()
 const { state: authState } = useAuth()
@@ -147,18 +147,6 @@ const alertCount = computed(() => {
         aria-labelledby="tab-sidebar-layers"
         class="flex-1 overflow-y-auto thin-scroll p-3.5 space-y-4"
       >
-        <!-- Google Maps-style Rounded Search -->
-        <label class="input input-sm rounded-full bg-base-200/75 border-base-300/80 focus-within:border-primary focus-within:bg-base-100 w-full flex items-center gap-2 transition-colors">
-          <Search class="w-3.5 h-3.5 text-base-content/65 shrink-0" />
-          <input
-            v-model="ui.search"
-            type="search"
-            class="grow text-xs"
-            :aria-label="t('app.search')"
-            :placeholder="t('app.search')"
-          />
-        </label>
-
         <!-- Sakelar Layer Peta -->
         <section class="space-y-2">
           <div class="flex items-center justify-between">

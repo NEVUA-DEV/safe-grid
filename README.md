@@ -37,7 +37,7 @@ SafeGrid menggabungkan pelaporan **5 kategori isu perkotaan**, peta jaringan tra
 - **Peta & Clustering:** Leaflet + `leaflet.markercluster` + OpenStreetMap + Haversine
 - **Database & Auth:** `depokFacilities.json` + Firebase Firestore & Auth
 - **Serverless API & Anti-Bot:** `vue-turnstile` + `/api/*.js` (Vercel Serverless Functions) + Firebase Service Account REST
-- **Grafik & Foto:** `vue-chartjs` (`chart.js`) + Cloudinary (opsional)
+- **Grafik:** `vue-chartjs` (`chart.js`)
 - **Kualitas Kode & Pengujian:** ESLint (`eslint-plugin-vue`) + Vitest (`@vue/test-utils`, `jsdom`)
 
 ---
