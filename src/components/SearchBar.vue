@@ -1,10 +1,11 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { ui, selectItem } from '@/stores/ui'
+import { ui, selectItem, flyTo } from '@/stores/ui'
 import { store, publicReports, facilities } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORY_MAP, FACILITY_TYPE_MAP, isPulseStale } from '@/config/categories'
-import { searchSafeGridItems } from '@/utils/search'
+import { searchSafeGridItems, searchDepokAreas } from '@/utils/search'
+import { searchOsmAddress } from '@/utils/osmGeocode'
 import { formatDistance } from '@/utils/haversine'
 import { timeAgo } from '@/utils/time'
 import { Search, X, MapPin, CheckCircle2, ThumbsUp, Clock, History, Sparkles } from 'lucide-vue-next'
@@ -78,6 +79,49 @@ const flatResults = computed(() => {
   if (scope.value === 'report') return searchResults.value.reports
   return [...searchResults.value.facilities, ...searchResults.value.reports]
 })
+
+const areaResults = computed(() => (scope.value === 'all' ? searchDepokAreas(ui.search, 4).items : []))
+const osmBusy = ref(false)
+const osmDone = ref(false)
+const osmResults = ref([])
+let osmQueryAtSearch = ''
+
+watch(
+  () => ui.search,
+  (val) => {
+    if (val.trim() !== osmQueryAtSearch) {
+      osmDone.value = false
+      osmResults.value = []
+    }
+  },
+)
+
+async function runOsmSearch() {
+  const q = ui.search.trim()
+  if (q.length < 3 || osmBusy.value) return
+  osmBusy.value = true
+  osmQueryAtSearch = q
+  try {
+    osmResults.value = await searchOsmAddress(q)
+  } catch {
+    osmResults.value = []
+  } finally {
+    osmBusy.value = false
+    osmDone.value = true
+  }
+}
+
+function selectArea(item) {
+  if (!item) return
+  recordRecent(ui.search || item.title)
+  ui.viewMode = 'map'
+  flyTo(item.lat, item.lng, item.zoom || 15)
+  dropdownOpen.value = false
+  activeIndex.value = -1
+  if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+    ui.sidebarOpen = false
+  }
+}
 
 const quickChips = computed(() => {
   const isEn = lang.value === 'en'
@@ -394,7 +438,32 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div v-else-if="shownCount > 0" class="divide-y divide-base-300/60">
+          <div v-else-if="shownCount > 0 || areaResults.length > 0" class="divide-y divide-base-300/60">
+            <!-- Grup Kelurahan & Koridor Jalan Depok (dataset lokal, instan) -->
+            <section v-if="areaResults.length" class="py-1.5" data-testid="search-areas-group">
+              <div class="px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-base-content/65">
+                {{ t('search.areasHeading') }}
+              </div>
+              <button
+                v-for="area in areaResults"
+                :key="`area-${area.id}`"
+                type="button"
+                data-testid="search-result-area"
+                class="w-full flex items-center gap-2.5 px-3.5 py-1.5 text-left hover:bg-base-200/70 focus-visible:outline-2 focus-visible:outline-primary"
+                @click="selectArea(area)"
+              >
+                <span class="w-7 h-7 rounded-lg grid place-items-center bg-primary/15 text-primary shrink-0">
+                  <MapPin class="w-3.5 h-3.5" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold text-xs sm:text-sm truncate">{{ area.title }}</span>
+                  <span class="block text-[11px] text-base-content/70">
+                    {{ area.areaType === 'corridor' ? t('search.corridorBadge') : t('search.kelurahanBadge') }} · {{ area.district }}
+                  </span>
+                </span>
+              </button>
+            </section>
+
             <!-- Grup Lokasi Fasilitas -->
             <section v-if="searchResults.facilities.length" class="py-1.5">
               <div class="px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-base-content/65 flex items-center justify-between">
@@ -543,6 +612,48 @@ onBeforeUnmount(() => {
             <button type="button" class="btn btn-xs btn-outline rounded-full" @click="clearSearch">
               {{ t('search.clear') }}
             </button>
+          </div>
+
+          <!-- Fallback alamat OpenStreetMap Nominatim: hanya atas klik pengguna (bukan autocomplete) -->
+          <div
+            v-if="hasQuery && ui.search.trim().length >= 3"
+            class="border-t border-base-300/60 p-2.5 space-y-1.5"
+            data-testid="search-osm-block"
+          >
+            <button
+              v-if="!osmDone"
+              type="button"
+              data-testid="search-osm-btn"
+              class="btn btn-xs btn-outline rounded-full w-full gap-1.5"
+              :disabled="osmBusy"
+              @click="runOsmSearch"
+            >
+              <span v-if="osmBusy" class="loading loading-spinner loading-xs" />
+              <Search v-else class="w-3 h-3" />
+              <span class="truncate">{{ osmBusy ? t('search.osmSearching') : t('search.osmSearchBtn', { q: ui.search.trim() }) }}</span>
+            </button>
+            <template v-else>
+              <div class="px-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-base-content/65">
+                {{ t('search.osmHeading') }}
+              </div>
+              <p v-if="!osmResults.length" class="px-1 text-[11px] text-base-content/70" data-testid="search-osm-empty">
+                {{ t('search.osmNoMatch') }}
+              </p>
+              <button
+                v-for="row in osmResults"
+                :key="row.id"
+                type="button"
+                data-testid="search-result-osm"
+                class="w-full flex items-start gap-2 px-2 py-1.5 text-left rounded-xl hover:bg-base-200/70"
+                @click="selectArea(row)"
+              >
+                <MapPin class="w-3.5 h-3.5 mt-0.5 text-primary shrink-0" />
+                <span class="min-w-0">
+                  <span class="block font-semibold text-xs truncate">{{ row.title }}</span>
+                  <span class="block text-[11px] text-base-content/65 truncate">{{ row.subtitle }}</span>
+                </span>
+              </button>
+            </template>
           </div>
         </div>
 

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ui, selectItem, activateRadarSimulation, startRadarPickMode } from '@/stores/ui'
 import { store, publicReports, facilities } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
@@ -16,6 +16,7 @@ import {
   isPulseStale,
 } from '@/config/categories'
 import { timeAgo } from '@/utils/time'
+import { fetchDepokWeather } from '@/utils/depokWeather'
 import {
   Crosshair,
   Sparkles,
@@ -29,9 +30,15 @@ import {
   Shuffle,
   X,
   Clock,
+  CloudRain,
 } from 'lucide-vue-next'
 
 const { t, lang } = useI18n()
+const weather = ref(null)
+
+onMounted(async () => {
+  weather.value = await fetchDepokWeather()
+})
 const locating = ref(false)
 const errMsg = ref('')
 const includeStale = ref(false)
@@ -170,6 +177,31 @@ function openFacility(f) {
       <h3 class="font-display font-bold text-sm">{{ t('radar.title') }}</h3>
       <p class="text-xs text-base-content/80 mt-1 leading-relaxed">{{ t('radar.desc', { h: REPORT_FRESH_HOURS }) }}</p>
       <p class="text-xs text-base-content/75 mt-1">{{ t('radar.disclaimer') }}</p>
+    </div>
+
+    <!-- Cuaca Kota Depok saat ini (Open-Meteo, gratis, disembunyikan jika offline/gagal) -->
+    <div
+      v-if="weather"
+      data-testid="radar-weather-card"
+      class="rounded-2xl border border-base-300/80 bg-base-200/55 p-3 space-y-1.5"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-semibold flex items-center gap-1.5">
+          <CloudRain class="w-3.5 h-3.5 text-info shrink-0" />
+          {{ t('weather.title') }}
+        </span>
+        <span class="text-[10px] font-mono text-base-content/60">{{ t('weather.source') }}</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span class="font-display font-bold text-base">{{ weather.temperatureC }}°C</span>
+        <span>{{ t(weather.labelKey) }}</span>
+        <span class="font-mono text-base-content/70">{{ t('weather.rainLabel') }}: {{ weather.precipitationMm }} mm</span>
+        <span class="font-mono text-base-content/70">{{ t('weather.windLabel') }}: {{ weather.windKmh }} km/j</span>
+      </div>
+      <p v-if="weather.floodWatch" data-testid="radar-weather-flood-watch" class="text-[11px] font-semibold text-warning flex items-center gap-1">
+        <AlertTriangle class="w-3 h-3 shrink-0" />
+        {{ t('weather.floodWatch') }}
+      </p>
     </div>
 
     <!-- Kontrol GPS & Simulasi Seluruh Depok -->

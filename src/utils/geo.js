@@ -1,4 +1,5 @@
 import { DISTRICTS } from '@/config/districts'
+import { DEPOK_KELURAHAN } from '@/data/depokKelurahan'
 import { inDepokPolygon, blurCoord } from '../../shared/depokBoundary.js'
 import { haversine } from './haversine'
 
@@ -7,8 +8,29 @@ export function inDepok(lat, lng) {
   return inDepokPolygon(lat, lng)
 }
 
-/** Tebak kecamatan dari koordinat (centroid terdekat) */
+/** Tebak kelurahan terdekat dari 63 titik acuan kelurahan Kota Depok */
+export function guessKelurahan(lat, lng) {
+  let best = DEPOK_KELURAHAN[0]
+  let bestD = Infinity
+  for (const k of DEPOK_KELURAHAN) {
+    const dist = haversine(lat, lng, k.lat, k.lng)
+    if (dist < bestD) {
+      bestD = dist
+      best = k
+    }
+  }
+  return best
+}
+
+/**
+ * Tebak kecamatan dari koordinat: cari kelurahan terdekat (63 titik) lalu ambil kecamatan induknya.
+ * Fallback ke centroid 11 kecamatan jika kecamatan induk tidak dikenali.
+ */
 export function guessDistrict(lat, lng) {
+  const kel = guessKelurahan(lat, lng)
+  const fromKel = DISTRICTS.find((d) => d.name === kel?.district)
+  if (fromKel) return fromKel
+
   let best = DISTRICTS[0]
   let bestD = Infinity
   for (const d of DISTRICTS) {

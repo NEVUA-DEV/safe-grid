@@ -38,6 +38,7 @@ import DetailPanel from '@/components/DetailPanel.vue'
 import DashboardView from '@/views/DashboardView.vue'
 import { hasValidRasterMagicBytes, isValidImageUrl } from '../shared/depokBoundary.js'
 import { handleCreateReport } from '../api/create-report.js'
+import { handleAdminWriteRequest } from '../shared/adminWriteServer.js'
 
 const VALID_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgAAIAAAUAAQ0KLbQAAAAASUVORK5CYII='
@@ -272,6 +273,125 @@ describe('PRD v1.2 — Lazy Photo Storage (/reportPhotos) & Pending Report Cance
     expect(deletedPaths.some((p) => p.endsWith('/reports/rep-123'))).toBe(true)
     expect(deletedPaths.some((p) => p.endsWith('/reportPhotos/rep-123'))).toBe(true)
     expect(deletedPaths.some((p) => p.endsWith('/userReports/uid-owner-1/items/rep-123'))).toBe(true)
+  })
+
+  it('cleans up orphaned userReports entries during DELETE /api/create-report when /reports or /reportAuthors is 404, and cleans mirrors on admin deleteReport', async () => {
+    const sa = await generateTestServiceAccount()
+    const deletedPaths = []
+
+    const makeOrphanFetch = (hasUserMirror, mirrorState = { verified: false, status: 'aktif' }) =>
+      vi.fn(async (url, opts = {}) => {
+        const u = String(url)
+        if (u.includes('identitytoolkit.googleapis.com')) {
+          return new Response(JSON.stringify({ users: [{ localId: 'uid-owner-1', email: 'warga@depok.id' }] }), { status: 200 })
+        }
+        if (u.includes('oauth2.googleapis.com/token')) {
+          return new Response(JSON.stringify({ access_token: 'goog-tok', expires_in: 3600 }), { status: 200 })
+        }
+        if (u.includes('/documents/reports/rep-orphan') || u.includes('/documents/reportAuthors/rep-orphan')) {
+          return new Response(JSON.stringify({ error: { status: 'NOT_FOUND' } }), { status: 404 })
+        }
+        if (u.includes('/documents/userReports/uid-owner-1/items/rep-orphan')) {
+          if (!hasUserMirror) {
+            return new Response(JSON.stringify({ error: { status: 'NOT_FOUND' } }), { status: 404 })
+          }
+          return new Response(
+            JSON.stringify({
+              fields: {
+                verified: { booleanValue: mirrorState.verified },
+                status: { stringValue: mirrorState.status },
+              },
+            }),
+            { status: 200 },
+          )
+        }
+        if (u.includes(':commit')) {
+          const parsed = JSON.parse(opts.body)
+          deletedPaths.push(...parsed.writes.map((w) => w.delete))
+          return new Response(JSON.stringify({ writeResults: [] }), { status: 200 })
+        }
+        throw new Error(`Unexpected URL: ${u}`)
+      })
+
+    const env = {
+      VITE_FIREBASE_API_KEY: 'api-key',
+      FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(sa),
+    }
+
+    const trulyMissing = await handleCreateReport({
+      method: 'DELETE',
+      headers: { authorization: 'Bearer tok' },
+      query: { id: 'rep-orphan' },
+      env,
+      fetchImpl: makeOrphanFetch(false),
+    })
+    expect(trulyMissing.status).toBe(404)
+    expect(trulyMissing.payload.error).toBe('report-not-found')
+
+    const orphanCleaned = await handleCreateReport({
+      method: 'DELETE',
+      headers: { authorization: 'Bearer tok' },
+      query: { id: 'rep-orphan' },
+      env,
+      fetchImpl: makeOrphanFetch(true, { verified: false, status: 'aktif' }),
+    })
+    expect(orphanCleaned.status).toBe(200)
+    expect(orphanCleaned.payload.success).toBe(true)
+    expect(deletedPaths.some((p) => p.endsWith('/userReports/uid-owner-1/items/rep-orphan'))).toBe(true)
+
+    const adminDeletedPaths = []
+    const adminRes = await handleAdminWriteRequest({
+      method: 'POST',
+      headers: { authorization: 'Bearer admin-tok' },
+      body: { action: 'deleteReport', id: 'rep-admin-del' },
+      env: {
+        ...env,
+        VITE_FIREBASE_PROJECT_ID: 'safegrid-test',
+      },
+      fetchImpl: vi.fn(async (url, opts = {}) => {
+        const u = String(url)
+        if (u.includes('identitytoolkit.googleapis.com')) {
+          return new Response(
+            JSON.stringify({
+              users: [{ localId: 'admin-uid-1', customAttributes: JSON.stringify({ admin: true, role: 'superadmin' }) }],
+            }),
+            { status: 200 },
+          )
+        }
+        if (u.includes('oauth2.googleapis.com/token')) {
+          return new Response(JSON.stringify({ access_token: 'goog-tok', expires_in: 3600 }), { status: 200 })
+        }
+        if (u.includes('/documents/admins/admin-uid-1')) {
+          return new Response(
+            JSON.stringify({
+              name: 'projects/safegrid-test/databases/(default)/documents/admins/admin-uid-1',
+              fields: { active: { booleanValue: true }, role: { stringValue: 'superadmin' } },
+            }),
+            { status: 200 },
+          )
+        }
+        if (u.includes('/documents/reportAuthors/rep-admin-del')) {
+          return new Response(
+            JSON.stringify({
+              name: 'projects/safegrid-test/databases/(default)/documents/reportAuthors/rep-admin-del',
+              fields: { authorId: { stringValue: 'citizen-uid-9' } },
+            }),
+            { status: 200 },
+          )
+        }
+        if (u.includes(':commit')) {
+          const parsed = JSON.parse(opts.body)
+          adminDeletedPaths.push(...parsed.writes.map((w) => w.delete))
+          return new Response(JSON.stringify({ writeResults: [] }), { status: 200 })
+        }
+        throw new Error(`Unexpected URL: ${u}`)
+      }),
+    })
+    expect(adminRes.status).toBe(200)
+    expect(adminDeletedPaths.some((p) => p.endsWith('/reports/rep-admin-del'))).toBe(true)
+    expect(adminDeletedPaths.some((p) => p.endsWith('/reportPhotos/rep-admin-del'))).toBe(true)
+    expect(adminDeletedPaths.some((p) => p.endsWith('/reportAuthors/rep-admin-del'))).toBe(true)
+    expect(adminDeletedPaths.some((p) => p.endsWith('/userReports/citizen-uid-9/items/rep-admin-del'))).toBe(true)
   })
 })
 

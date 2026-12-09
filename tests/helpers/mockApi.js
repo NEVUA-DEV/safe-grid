@@ -441,11 +441,11 @@ export function createMockApi() {
       if (!currentUser) throw Object.assign(new Error('unauthenticated'), { code: 'unauthenticated' })
       const uid = currentUser.uid
       const myMap = myReportMap.get(uid)
-      if (!myMap || !myMap.has(reportId)) {
+      const myItem = myMap?.get(reportId)
+      if (!myItem) {
         throw Object.assign(new Error('not-report-owner'), { code: 'not-report-owner' })
       }
-      const hit = state.reports.find((r) => r.id === reportId)
-      if (!hit) throw Object.assign(new Error('report-not-found'), { code: 'report-not-found' })
+      const hit = state.reports.find((r) => r.id === reportId) || myItem
       if (hit.verified || hit.status !== 'aktif') {
         throw Object.assign(new Error('report-not-cancellable'), { code: 'report-not-cancellable' })
       }
@@ -528,6 +528,9 @@ export function createMockApi() {
     async adminDeleteReport(id) {
       state.reports = state.reports.filter((r) => r.id !== id)
       reportPhotoMap.delete(id)
+      for (const [uid, map] of myReportMap.entries()) {
+        if (map.delete(id)) emitMyReports(uid)
+      }
       emitReports()
     },
 

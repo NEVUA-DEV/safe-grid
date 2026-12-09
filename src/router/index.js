@@ -64,6 +64,8 @@ const router = createRouter({
   ],
 })
 
+const CANONICAL_ORIGIN = 'https://safe-grid-depok.vercel.app'
+
 router.beforeEach(async (to) => {
   if (to.meta?.title) document.title = to.meta.title
   if (!to.meta?.requiresAdmin) return true
@@ -75,6 +77,14 @@ router.beforeEach(async (to) => {
   }
   to.meta.adminAllowed = Boolean(state.user && state.isAdmin)
   return true
+})
+
+router.afterEach((to) => {
+  if (typeof document === 'undefined') return
+  const link = document.querySelector('link[rel="canonical"]')
+  if (!link) return
+  const rawPath = to.path === '/' ? '/' : String(to.path || '/').replace(/\/+$/, '') || '/'
+  link.setAttribute('href', `${CANONICAL_ORIGIN}${rawPath}`)
 })
 
 export default router
