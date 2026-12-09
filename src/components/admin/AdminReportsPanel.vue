@@ -1,17 +1,24 @@
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { store, loadedCoverage, loadMoreReports, refreshCounts, logAdminAction } from '@/stores/data'
+import {
+  store,
+  loadedCoverage,
+  loadMoreReports,
+  refreshCounts,
+  logAdminAction,
+  resolveReportPhoto,
+  ensureReportPhoto,
+} from '@/stores/data'
 import { useAuth } from '@/stores/auth'
 import { api } from '@/lib/api'
 import { toast, selectItem } from '@/stores/ui'
 import { useI18n } from '@/lib/i18n'
-import { useModalDialog } from '@/composables/useModalDialog'
-import { CATEGORIES, CATEGORY_MAP, SEVERITIES } from '@/config/categories'
-import { DISTRICT_NAMES, DEPOK_CENTER } from '@/config/districts'
+import { CATEGORIES, CATEGORY_MAP } from '@/config/categories'
+import { DISTRICT_NAMES } from '@/config/districts'
 import { exportReportsCsv } from '@/utils/csv'
 import { timeAgo } from '@/utils/time'
-import AdminMapPicker from './AdminMapPicker.vue'
+import AdminReportModals from './AdminReportModals.vue'
 import {
   CheckCircle2,
   Trash2,
@@ -21,7 +28,6 @@ import {
   Search,
   Plus,
   Edit3,
-  X,
   CheckSquare,
   Sparkles,
   ThumbsUp,
@@ -46,43 +52,10 @@ const selectedIds = ref([])
 const editingNoteId = ref('')
 const noteText = ref('')
 
-// Edit / Inspect Report Modal
+// Modal targets (dikelola sub-komponen AdminReportModals)
 const editingReport = ref(null)
-const editModalRef = ref(null)
-const editForm = reactive({
-  title: '',
-  description: '',
-  category: 'macet',
-  district: 'Beji',
-  severity: 'sedang',
-  status: 'aktif',
-  verified: false,
-  adminNote: '',
-})
-const editBusy = ref(false)
-
-// Reject Report Modal
 const rejectTarget = ref(null)
-const rejectModalRef = ref(null)
-const rejectReason = ref('')
-const rejectBusy = ref(false)
-
-// Create Official Report Modal
 const createOpen = ref(false)
-const createModalRef = ref(null)
-const createBusy = ref(false)
-const createForm = reactive({
-  title: '',
-  description: '',
-  category: 'macet',
-  district: 'Beji',
-  severity: 'sedang',
-  lat: DEPOK_CENTER[0],
-  lng: DEPOK_CENTER[1],
-  verified: true,
-  status: 'aktif',
-  adminNote: '',
-})
 
 const replyTemplates = computed(() => [
   t('admin.tplDispatch'),
@@ -95,30 +68,6 @@ const rejectTemplates = computed(() => [
   t('admin.tplRejectDuplicate'),
   t('admin.tplRejectInvalid'),
 ])
-
-useModalDialog(() => Boolean(editingReport.value), editModalRef, () => {
-  editingReport.value = null
-})
-useModalDialog(() => createOpen.value, createModalRef, () => {
-  createOpen.value = false
-})
-useModalDialog(() => Boolean(rejectTarget.value), rejectModalRef, () => {
-  rejectTarget.value = null
-})
-
-watch(
-  () => editForm.status,
-  (s) => {
-    if (s === 'ditolak') editForm.verified = false
-  },
-)
-
-watch(
-  () => editForm.verified,
-  (v) => {
-    if (v && editForm.status === 'ditolak') editForm.status = 'aktif'
-  },
-)
 
 const queueCounts = computed(() => {
   const list = store.reports
@@ -190,30 +139,6 @@ async function toggleVerify(r) {
 
 function openRejectModal(r) {
   rejectTarget.value = r
-  rejectReason.value = r.adminNote || ''
-}
-
-async function confirmRejectReport() {
-  if (!rejectTarget.value) return
-  const target = rejectTarget.value
-  const reason = rejectReason.value.trim()
-  rejectBusy.value = true
-  try {
-    await api.adminUpdateReport(target.id, {
-      verified: false,
-      status: 'ditolak',
-      adminNote: reason,
-    })
-    await logAdminAction('reject_report', target.title, reason)
-    refreshCounts()
-    toast(t('admin.updated'), 'success')
-    rejectTarget.value = null
-    rejectReason.value = ''
-  } catch (e) {
-    toast(`${t('toast.actionFail')}: ${e?.message || e}`, 'error')
-  } finally {
-    rejectBusy.value = false
-  }
 }
 
 async function toggleStatus(r) {
@@ -268,91 +193,21 @@ async function saveNote(r) {
 
 function openEditModal(r) {
   editingReport.value = r
-  editForm.title = r.title || ''
-  editForm.description = r.description || ''
-  editForm.category = r.category || 'macet'
-  editForm.district = r.district || 'Beji'
-  editForm.severity = r.severity || 'sedang'
-  editForm.status = r.status || 'aktif'
-  editForm.verified = Boolean(r.verified)
-  editForm.adminNote = r.adminNote || ''
-}
-
-async function saveEditModal() {
-  if (!editingReport.value) return
-  if (editForm.title.trim().length < 5) {
-    toast(t('report.errTitle'), 'warning')
-    return
-  }
-  editBusy.value = true
-  try {
-    await api.adminUpdateReport(editingReport.value.id, {
-      title: editForm.title.trim(),
-      description: editForm.description.trim(),
-      category: editForm.category,
-      district: editForm.district,
-      severity: editForm.severity,
-      status: editForm.status,
-      verified: editForm.verified,
-      adminNote: editForm.adminNote.trim(),
-    })
-    await logAdminAction('edit_report', editForm.title.trim(), `${editForm.status} · ${editForm.category}`)
-    refreshCounts()
-    toast(t('admin.updated'), 'success')
-    editingReport.value = null
-  } catch (e) {
-    toast(`${t('toast.actionFail')}: ${e?.message || e}`, 'error')
-  } finally {
-    editBusy.value = false
-  }
 }
 
 function openCreateModal() {
-  createForm.title = ''
-  createForm.description = ''
-  createForm.category = 'macet'
-  createForm.district = 'Pancoran Mas'
-  createForm.severity = 'sedang'
-  createForm.lat = DEPOK_CENTER[0]
-  createForm.lng = DEPOK_CENTER[1]
-  createForm.verified = true
-  createForm.status = 'aktif'
-  createForm.adminNote = ''
   createOpen.value = true
 }
 
-async function submitCreateReport() {
-  if (createForm.title.trim().length < 5) {
-    toast(t('report.errTitle'), 'warning')
-    return
-  }
-  createBusy.value = true
-  try {
-    await api.adminCreateReport({
-      title: createForm.title.trim(),
-      description: createForm.description.trim(),
-      category: createForm.category,
-      district: createForm.district,
-      severity: createForm.severity,
-      lat: createForm.lat,
-      lng: createForm.lng,
-      anonymous: createForm.category === 'keamanan',
-      details: {},
-      imageUrl: '',
-      verified: createForm.verified,
-      status: createForm.status,
-      adminNote: createForm.adminNote.trim(),
-    })
-    await logAdminAction('create_official_report', createForm.title.trim(), createForm.district)
-    refreshCounts()
-    toast(t('admin.reportCreated'), 'success')
-    createOpen.value = false
-  } catch (e) {
-    toast(`${t('toast.actionFail')}: ${e?.message || e}`, 'error')
-  } finally {
-    createBusy.value = false
-  }
-}
+watch(
+  filtered,
+  (list) => {
+    for (const r of list.slice(0, 20)) {
+      if (r.hasPhoto && !r.imageUrl) ensureReportPhoto(r)
+    }
+  },
+  { immediate: true },
+)
 
 async function runBulkAction(action) {
   if (!selectedIds.value.length) return
@@ -526,8 +381,8 @@ function openOnMap(r) {
             <td class="max-w-xs">
               <div class="flex items-start gap-2.5">
                 <img
-                  v-if="r.imageUrl"
-                  :src="r.imageUrl"
+                  v-if="resolveReportPhoto(r)"
+                  :src="resolveReportPhoto(r)"
                   :alt="r.title"
                   loading="lazy"
                   class="w-11 h-11 rounded-lg object-cover border border-base-300 shrink-0"
@@ -690,261 +545,15 @@ function openOnMap(r) {
       </button>
     </div>
 
-    <!-- Modal Edit & Inspeksi Laporan -->
-    <dialog
-      class="modal z-[1200]"
-      role="dialog"
-      aria-modal="true"
-      :open="Boolean(editingReport)"
-      :class="{ 'modal-open': Boolean(editingReport) }"
-    >
-      <div
-        v-if="editingReport"
-        ref="editModalRef"
-        tabindex="-1"
-        class="modal-box max-w-xl max-h-[90vh] overflow-y-auto thin-scroll border border-base-300 bg-base-100 space-y-4"
-      >
-        <button type="button" class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3" @click="editingReport = null">
-          <X class="w-4 h-4" />
-        </button>
-        <h3 class="font-display font-bold text-lg">{{ t('admin.editReport') }}</h3>
-
-        <figure v-if="editingReport.imageUrl" class="rounded-box overflow-hidden border border-base-300 max-h-48">
-          <img :src="editingReport.imageUrl" :alt="editingReport.title" class="w-full h-full object-cover" />
-        </figure>
-
-        <form class="space-y-3 text-xs" @submit.prevent="saveEditModal">
-          <div>
-            <label class="block font-mono uppercase mb-1">{{ t('report.titleLabel') }}</label>
-            <input v-model="editForm.title" type="text" required minlength="5" maxlength="120" class="input input-sm input-bordered w-full" />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label class="block font-mono uppercase mb-1">{{ t('report.category') }}</label>
-              <select v-model="editForm.category" class="select select-sm select-bordered w-full">
-                <option v-for="c in CATEGORIES" :key="c.id" :value="c.id">{{ t(`cat.${c.id}.short`) }}</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-mono uppercase mb-1">{{ t('report.district') }}</label>
-              <select v-model="editForm.district" class="select select-sm select-bordered w-full">
-                <option v-for="d in DISTRICT_NAMES" :key="d" :value="d">{{ d }}</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-mono uppercase mb-1">{{ t('severity.label') }}</label>
-              <select v-model="editForm.severity" class="select select-sm select-bordered w-full">
-                <option v-for="sv in SEVERITIES" :key="sv" :value="sv">{{ t(`severity.${sv}`) }}</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label class="block font-mono uppercase mb-1">{{ t('report.desc') }}</label>
-            <textarea v-model="editForm.description" rows="3" maxlength="600" class="textarea textarea-sm textarea-bordered w-full" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block font-mono uppercase mb-1">{{ t('layer.status') }}</label>
-              <select v-model="editForm.status" class="select select-sm select-bordered w-full">
-                <option value="aktif">{{ t('status.aktif') }}</option>
-                <option value="selesai">{{ t('status.selesai') }}</option>
-                <option value="ditolak">{{ t('status.ditolak') }}</option>
-              </select>
-            </div>
-            <label class="flex items-center gap-2 pt-5 cursor-pointer">
-              <input v-model="editForm.verified" type="checkbox" class="checkbox checkbox-sm checkbox-primary" />
-              <span class="font-semibold">{{ t('status.verified') }}</span>
-            </label>
-          </div>
-
-          <div>
-            <label class="block font-mono uppercase mb-1">{{ t('admin.note') }}</label>
-            <input v-model="editForm.adminNote" type="text" maxlength="500" class="input input-sm input-bordered w-full" :placeholder="t('admin.notePh')" />
-            <div class="flex flex-wrap gap-1 mt-1.5">
-              <button
-                v-for="tpl in replyTemplates"
-                :key="tpl"
-                type="button"
-                class="btn btn-xs h-5 min-h-0 px-1.5 btn-ghost border border-base-300 text-[11px]"
-                @click="editForm.adminNote = tpl"
-              >
-                {{ tpl }}
-              </button>
-            </div>
-          </div>
-
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" class="btn btn-sm btn-ghost" @click="editingReport = null">{{ t('app.cancel') }}</button>
-            <button type="submit" class="btn btn-sm btn-primary" :disabled="editBusy">
-              {{ editBusy ? t('app.loading') : t('app.save') }}
-            </button>
-          </div>
-        </form>
-      </div>
-      <form method="dialog" class="modal-backdrop" @click="editingReport = null">
-        <button type="button" tabindex="-1">{{ t('app.close') }}</button>
-      </form>
-    </dialog>
-
-    <!-- Modal Buat Laporan Resmi Admin -->
-    <dialog
-      class="modal z-[1200]"
-      role="dialog"
-      aria-modal="true"
-      :open="createOpen"
-      :class="{ 'modal-open': createOpen }"
-    >
-      <div
-        v-if="createOpen"
-        ref="createModalRef"
-        tabindex="-1"
-        class="modal-box max-w-xl max-h-[92vh] overflow-y-auto thin-scroll border border-base-300 bg-base-100 space-y-4"
-      >
-        <button type="button" class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3" @click="createOpen = false">
-          <X class="w-4 h-4" />
-        </button>
-        <h3 class="font-display font-bold text-lg">{{ t('admin.createReportTitle') }}</h3>
-
-        <form class="space-y-3 text-xs" @submit.prevent="submitCreateReport">
-          <div>
-            <label class="block font-mono uppercase mb-1">{{ t('report.titleLabel') }} *</label>
-            <input v-model="createForm.title" type="text" required minlength="5" maxlength="120" class="input input-sm input-bordered w-full" :placeholder="t('report.titlePh')" />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label class="block font-mono uppercase mb-1">{{ t('report.category') }}</label>
-              <select v-model="createForm.category" class="select select-sm select-bordered w-full">
-                <option v-for="c in CATEGORIES" :key="c.id" :value="c.id">{{ t(`cat.${c.id}.short`) }}</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-mono uppercase mb-1">{{ t('report.district') }}</label>
-              <select v-model="createForm.district" class="select select-sm select-bordered w-full">
-                <option v-for="d in DISTRICT_NAMES" :key="d" :value="d">{{ d }}</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-mono uppercase mb-1">{{ t('severity.label') }}</label>
-              <select v-model="createForm.severity" class="select select-sm select-bordered w-full">
-                <option v-for="sv in SEVERITIES" :key="sv" :value="sv">{{ t(`severity.${sv}`) }}</option>
-              </select>
-            </div>
-          </div>
-
-          <AdminMapPicker
-            :lat="createForm.lat"
-            :lng="createForm.lng"
-            @update:coords="({ lat, lng }) => { createForm.lat = lat; createForm.lng = lng }"
-            @detected-district="(d) => { createForm.district = d }"
-          />
-          <div class="font-mono text-[11px] text-base-content/75">
-            {{ createForm.lat }}, {{ createForm.lng }} ({{ createForm.district }})
-          </div>
-
-          <div>
-            <label class="block font-mono uppercase mb-1">{{ t('report.desc') }}</label>
-            <textarea v-model="createForm.description" rows="2" maxlength="600" class="textarea textarea-sm textarea-bordered w-full" :placeholder="t('report.descPh')" />
-          </div>
-
-          <div>
-            <label class="block font-mono uppercase mb-1">{{ t('admin.note') }}</label>
-            <input v-model="createForm.adminNote" type="text" maxlength="500" class="input input-sm input-bordered w-full" :placeholder="t('admin.notePh')" />
-          </div>
-
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input v-model="createForm.verified" type="checkbox" class="checkbox checkbox-sm checkbox-primary" />
-            <span>{{ t('status.verified') }}</span>
-          </label>
-
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" class="btn btn-sm btn-ghost" @click="createOpen = false">{{ t('app.cancel') }}</button>
-            <button type="submit" class="btn btn-sm btn-primary" :disabled="createBusy">
-              {{ createBusy ? t('app.loading') : t('app.save') }}
-            </button>
-          </div>
-        </form>
-      </div>
-      <form method="dialog" class="modal-backdrop" @click="createOpen = false">
-        <button type="button" tabindex="-1">{{ t('app.close') }}</button>
-      </form>
-    </dialog>
-
-    <!-- Modal Tolak Laporan Warga -->
-    <dialog
-      class="modal z-[1200]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="admin-reject-modal-title"
-      :open="Boolean(rejectTarget)"
-      :class="{ 'modal-open': Boolean(rejectTarget) }"
-    >
-      <div
-        v-if="rejectTarget"
-        ref="rejectModalRef"
-        tabindex="-1"
-        class="modal-box max-w-md border border-base-300 bg-base-100 space-y-4"
-      >
-        <button type="button" class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3" @click="rejectTarget = null">
-          <X class="w-4 h-4" />
-        </button>
-        <div>
-          <h3 id="admin-reject-modal-title" class="font-display font-bold text-lg text-error flex items-center gap-2">
-            <XCircle class="w-5 h-5" />
-            <span>{{ t('admin.rejectTitle') }}</span>
-          </h3>
-          <p class="text-xs text-base-content/75 mt-1 truncate">{{ rejectTarget.title }}</p>
-        </div>
-
-        <form class="space-y-3 text-xs" @submit.prevent="confirmRejectReport">
-          <div>
-            <label for="admin-reject-reason" class="block font-mono uppercase mb-1">
-              {{ t('admin.rejectReasonLabel') }}
-            </label>
-            <textarea
-              id="admin-reject-reason"
-              v-model="rejectReason"
-              data-testid="admin-reject-reason-input"
-              rows="3"
-              maxlength="500"
-              class="textarea textarea-sm textarea-bordered w-full"
-              :placeholder="t('admin.rejectReasonPh')"
-            />
-            <div class="flex flex-wrap gap-1 mt-1.5">
-              <button
-                v-for="tpl in rejectTemplates"
-                :key="tpl"
-                type="button"
-                class="btn btn-xs h-5 min-h-0 px-1.5 btn-ghost border border-base-300 text-[11px]"
-                @click="rejectReason = tpl"
-              >
-                <Sparkles class="w-2.5 h-2.5 text-error" />
-                <span class="truncate max-w-52">{{ tpl }}</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" class="btn btn-sm btn-ghost" :disabled="rejectBusy" @click="rejectTarget = null">
-              {{ t('app.cancel') }}
-            </button>
-            <button
-              type="submit"
-              data-testid="admin-confirm-reject-btn"
-              class="btn btn-sm btn-error"
-              :disabled="rejectBusy"
-            >
-              {{ rejectBusy ? t('app.loading') : t('admin.reject') }}
-            </button>
-          </div>
-        </form>
-      </div>
-      <form method="dialog" class="modal-backdrop" @click="rejectTarget = null">
-        <button type="button" tabindex="-1">{{ t('app.close') }}</button>
-      </form>
-    </dialog>
+    <AdminReportModals
+      :editing-report="editingReport"
+      :create-open="createOpen"
+      :reject-target="rejectTarget"
+      :reply-templates="replyTemplates"
+      :reject-templates="rejectTemplates"
+      @close-edit="editingReport = null"
+      @close-create="createOpen = false"
+      @close-reject="rejectTarget = null"
+    />
   </section>
 </template>

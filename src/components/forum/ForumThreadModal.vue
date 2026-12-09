@@ -4,7 +4,7 @@ import { useI18n } from '@/lib/i18n'
 import { useModalDialog } from '@/composables/useModalDialog'
 import { FORUM_CATEGORIES } from '@/config/categories'
 import { DISTRICT_NAMES } from '@/config/districts'
-import { createForumThread, updateForumThread } from '@/stores/data'
+import { createForumThread, updateForumThread, resolveForumPhoto, ensureForumPhoto } from '@/stores/data'
 import { useAuth } from '@/stores/auth'
 import { processAndUploadImage, ALLOWED_IMAGE_MIMES } from '@/utils/imageUpload'
 import { FORUM_LIMITS } from '../../../shared/depokBoundary.js'
@@ -47,7 +47,12 @@ function resetForm() {
     form.category = props.editingThread.category || 'isu'
     form.district = props.editingThread.district || ''
     form.body = props.editingThread.body || ''
-    form.imageUrl = props.editingThread.imageUrl || ''
+    form.imageUrl = resolveForumPhoto(props.editingThread)
+    if (!form.imageUrl && props.editingThread.hasPhoto) {
+      ensureForumPhoto(props.editingThread).then((url) => {
+        if (url && props.open && props.editingThread?.id) form.imageUrl = url
+      })
+    }
   } else {
     form.title = ''
     form.category = 'isu'

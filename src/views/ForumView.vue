@@ -15,6 +15,8 @@ import {
   loadMoreForumThreads,
   retryForumSync,
   toggleForumLike,
+  resolveForumPhoto,
+  ensureForumPhoto,
   retainPublicForumSubscription,
   releasePublicForumSubscription,
 } from '@/stores/data'
@@ -177,12 +179,14 @@ function handleLikeClick(th) {
 
 function openEditModal(thread) {
   selectedThreadId.value = ''
+  if (thread) ensureForumPhoto(thread)
   editingThread.value = thread
   composerOpen.value = true
 }
 
 function openThreadDetail(thread) {
   fetchedThreadFallback.value = null
+  if (thread) ensureForumPhoto(thread)
   selectedThreadId.value = thread.id
 }
 
@@ -536,7 +540,7 @@ async function handleGoogleLogin() {
                   <Lock class="w-2.5 h-2.5" />
                   <span>{{ t('forum.locked') }}</span>
                 </span>
-                <span v-if="th.imageUrl" class="badge badge-xs badge-ghost gap-1">
+                <span v-if="th.imageUrl || th.hasPhoto" class="badge badge-xs badge-ghost gap-1">
                   <ImageIcon class="w-2.5 h-2.5" />
                   <span>{{ t('forum.hasPhoto') }}</span>
                 </span>
@@ -558,9 +562,10 @@ async function handleGoogleLogin() {
                 </p>
               </div>
               <img
-                v-if="th.imageUrl"
-                :src="th.imageUrl"
+                v-if="resolveForumPhoto(th)"
+                :src="resolveForumPhoto(th)"
                 :alt="th.title"
+                loading="lazy"
                 class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border border-base-300 shrink-0"
               />
             </div>

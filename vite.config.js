@@ -256,8 +256,51 @@ self.addEventListener('fetch', (event) => {
   }
 }
 
+const DEFAULT_SITE_ORIGIN = 'https://safe-grid-depok.vercel.app'
+
+function resolveSiteOrigin(env = {}) {
+  const raw =
+    env.VITE_APP_ORIGIN ||
+    env.VERCEL_PROJECT_PRODUCTION_URL ||
+    env.VERCEL_URL ||
+    DEFAULT_SITE_ORIGIN
+  const trimmed = String(raw || DEFAULT_SITE_ORIGIN).trim().replace(/\/+$/, '')
+  if (!trimmed) return DEFAULT_SITE_ORIGIN
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+}
+
+/**
+ * Menyelaraskan domain produksi (safe-grid-depok.vercel.app / sg-depok.vercel.app / VITE_APP_ORIGIN)
+ * secara otomatis ke index.html, dist/robots.txt, dan dist/sitemap.xml saat build.
+ */
+function injectSiteOrigin(mode) {
+  let outDir = 'dist'
+  let siteOrigin = DEFAULT_SITE_ORIGIN
+  return {
+    name: 'safegrid-site-origin',
+    configResolved(cfg) {
+      outDir = resolve(cfg.root, cfg.build.outDir || 'dist')
+      const loaded = loadEnv(mode, cfg.root, '')
+      siteOrigin = resolveSiteOrigin({ ...loaded, ...process.env })
+    },
+    transformIndexHtml(html) {
+      return html.replaceAll(DEFAULT_SITE_ORIGIN, siteOrigin)
+    },
+    closeBundle() {
+      if (!existsSync(outDir) || siteOrigin === DEFAULT_SITE_ORIGIN) return
+      for (const fname of ['robots.txt', 'sitemap.xml']) {
+        const target = resolve(outDir, fname)
+        if (existsSync(target)) {
+          const updated = readFileSync(target, 'utf8').replaceAll(DEFAULT_SITE_ORIGIN, siteOrigin)
+          writeFileSync(target, updated, 'utf8')
+        }
+      }
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [vue(), tailwindcss(), localVercelApi(mode), offlinePwaServiceWorker()],
+  plugins: [vue(), tailwindcss(), injectSiteOrigin(mode), localVercelApi(mode), offlinePwaServiceWorker()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
