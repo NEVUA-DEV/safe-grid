@@ -1,15 +1,16 @@
 <script setup>
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from '@/lib/i18n'
 
 const props = defineProps({
   show: { type: Boolean, default: true },
-  message: { type: String, default: 'Memuat peta & data kota...' },
+  message: { type: String, default: '' },
   fast: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['skip'])
-const { lang } = useI18n()
+const { t } = useI18n()
+const displayMessage = computed(() => props.message || t('splash.loading'))
 const ready = ref(false)
 let rafId = null
 
@@ -90,7 +91,7 @@ onUnmounted(() => {
         </div>
         <div class="flex items-center gap-2 text-xs sm:text-sm opacity-80">
           <span class="loading loading-spinner loading-xs text-primary" />
-          <span>{{ message }}</span>
+          <span>{{ displayMessage }}</span>
         </div>
       </div>
 
@@ -101,7 +102,7 @@ onUnmounted(() => {
           class="btn btn-ghost btn-xs text-xs opacity-60 hover:opacity-100 focus-visible:opacity-100 transition-opacity"
           @click="emit('skip')"
         >
-          {{ lang === 'en' ? 'Skip' : 'Lewati' }}
+          {{ t('splash.skip') }}
         </button>
       </div>
     </div>
@@ -122,15 +123,15 @@ onUnmounted(() => {
 }
 
 .sg-splash.is-fast {
-  --sg-logo-dur: 0.78s;
-  --sg-line-dur: 0.28s;
-  --sg-line-delay: 0.7s;
-  --sg-title-dur: 0.38s;
-  --sg-title-delay: 0.9s;
-  --sg-sub-delay: 1s;
-  --sg-status-delay: 1.12s;
-  --sg-progress-dur: 1.45s;
-  --sg-skip-delay: 0.6s;
+  --sg-logo-dur: 0.58s;
+  --sg-line-dur: 0.24s;
+  --sg-line-delay: 0.48s;
+  --sg-title-dur: 0.34s;
+  --sg-title-delay: 0.2s;
+  --sg-sub-delay: 0.3s;
+  --sg-status-delay: 0.36s;
+  --sg-progress-dur: 0.78s;
+  --sg-skip-delay: 0.35s;
 }
 
 .sg-ambient-glow {

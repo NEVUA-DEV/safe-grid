@@ -329,7 +329,7 @@ export const firebaseDb = {
     if (!currentUser) throw createApiError('unauthenticated')
     const idToken = await currentUser.getIdToken()
 
-    const res = await fetch('/api/create-report', {
+    const res = await fetch(`/api/create-report?id=${encodeURIComponent(reportId)}`, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
@@ -472,6 +472,14 @@ export const firebaseDb = {
   },
 
   async adminDeleteReport(id) {
+    const currentUser = auth.currentUser
+    if (!currentUser) throw createApiError('unauthenticated')
+    try {
+      await callAdminWriteApi({ action: 'deleteReport', id })
+      return
+    } catch (apiErr) {
+      if (apiErr?.status !== 404 && apiErr?.status !== 503) throw apiErr
+    }
     await runAdminWrite(
       async () => {
         await deleteDoc(doc(db, 'reports', id))

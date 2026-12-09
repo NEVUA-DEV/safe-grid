@@ -3,6 +3,7 @@
  * Mendukung pencocokan multi-kata lintas kolom serta sinonim tipe fasilitas & kategori masalah (ID/EN).
  */
 import { haversine } from './haversine'
+import { DEPOK_AREA_INDEX } from '@/data/depokKelurahan'
 
 const FACILITY_TYPE_KEYWORDS = {
   krl: 'krl commuter line stasiun kereta api train station transportasi transport',
@@ -130,6 +131,35 @@ function scoreMatch(primaryRaw, districtRaw, fullRaw, qNorm, tokens) {
 
   if (full.includes(qNorm)) score += 18
   return score
+}
+
+/**
+ * Mencari kelurahan & koridor jalan utama Kota Depok (dataset lokal, instan, bisa offline).
+ */
+export function searchDepokAreas(query = '', limit = 5) {
+  const qNorm = normalizeSearchText(query)
+  const tokens = tokenizeQuery(query)
+  if (!tokens.length || qNorm.length < 3) return { items: [], total: 0 }
+
+  const matched = []
+  for (const area of DEPOK_AREA_INDEX) {
+    const full = `${area.name} ${area.district} ${area.keywords || ''} ${area.areaType}`
+    const score = scoreMatch(area.name, area.district, full, qNorm, tokens)
+    if (score < 0) continue
+    matched.push({
+      kind: 'area',
+      id: area.id,
+      title: area.name,
+      district: area.district,
+      areaType: area.areaType,
+      lat: area.lat,
+      lng: area.lng,
+      zoom: area.zoom || 15,
+      score,
+    })
+  }
+  matched.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
+  return { items: matched.slice(0, limit), total: matched.length }
 }
 
 /**

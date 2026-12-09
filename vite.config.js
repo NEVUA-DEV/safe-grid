@@ -135,7 +135,7 @@ function offlinePwaServiceWorker() {
     closeBundle() {
       if (!existsSync(outDir)) return
       const assetsDir = resolve(outDir, 'assets')
-      const precache = [
+      const precacheSet = new Set([
         '/',
         '/index.html',
         '/manifest.webmanifest',
@@ -143,7 +143,14 @@ function offlinePwaServiceWorker() {
         '/pwa-192x192.png',
         '/pwa-512x512.png',
         '/apple-touch-icon.png',
-      ]
+      ])
+      const indexHtmlPath = resolve(outDir, 'index.html')
+      if (existsSync(indexHtmlPath)) {
+        const html = readFileSync(indexHtmlPath, 'utf8')
+        for (const m of html.matchAll(/(?:src|href)=["'](\/assets\/[^"'\s>]+)["']/g)) {
+          if (m[1]) precacheSet.add(m[1])
+        }
+      }
       const lazyChunkPattern = /^(Admin|vendor-chart|ForumView|EventsView|DashboardView|StatsView|AboutView|OnboardingModal|GuidedTour|en-)/i
       const manifestEntries = []
       if (existsSync(assetsDir)) {
@@ -151,10 +158,11 @@ function offlinePwaServiceWorker() {
           const fullPath = resolve(assetsDir, file)
           manifestEntries.push(`${file}:${statSync(fullPath).size}`)
           if (/\.(js|css)$/i.test(file) && !lazyChunkPattern.test(file)) {
-            precache.push(`/assets/${file}`)
+            precacheSet.add(`/assets/${file}`)
           }
         }
       }
+      const precache = Array.from(precacheSet)
       const hashInput = manifestEntries.length > 0 ? manifestEntries.join('|') : precache.join('|')
       const versionHash = createHash('sha256').update(hashInput).digest('base64url').slice(0, 16)
       const swSource = `/* SafeGrid Offline PWA Service Worker (${versionHash}) */
@@ -299,6 +307,19 @@ function injectSiteOrigin(mode) {
   }
 }
 
+export function resolveManualChunk(id) {
+  const norm = String(id || '').replaceAll('\\', '/')
+  if (norm.includes('/node_modules/')) {
+    if (/\/node_modules\/(vue|@vue|vue-router)\//.test(norm)) return 'vendor-vue'
+    if (/\/node_modules\/(chart\.js|@kurkle)\//.test(norm)) return 'vendor-chart'
+    if (/\/node_modules\/@?firebase\/firestore/.test(norm)) return 'vendor-firestore'
+    if (/\/node_modules\/@?firebase\//.test(norm)) return 'vendor-firebase'
+    if (/\/node_modules\/leaflet(\.markercluster)?\//.test(norm)) return 'vendor-map'
+    if (/\/node_modules\/lucide-vue-next\//.test(norm)) return 'vendor-icons'
+  }
+  if (norm.includes('depokFacilities.json')) return 'depok-facilities'
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [vue(), tailwindcss(), injectSiteOrigin(mode), localVercelApi(mode), offlinePwaServiceWorker()],
   resolve: {
@@ -309,17 +330,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('firestore')) return 'vendor-firestore'
-            if (id.includes('firebase') || id.includes('@firebase')) return 'vendor-firebase'
-            if (id.includes('leaflet')) return 'vendor-map'
-            if (id.includes('chart.js') || id.includes('vue-chartjs')) return 'vendor-chart'
-            if (id.includes('lucide-vue-next')) return 'vendor-icons'
-            if (id.includes('vue')) return 'vendor-vue'
-          }
-          if (id.includes('depokFacilities.json')) return 'depok-facilities'
-        },
+        manualChunks: resolveManualChunk,
       },
     },
   },

@@ -350,12 +350,27 @@ export async function handleAdminWriteRequest({
 
       case 'deleteReport': {
         if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
-        await deleteDoc(sa.project_id, accessToken, 'reports', rawId, fetchImpl)
+        const writes = [
+          { delete: `${baseDocPath}/reports/${rawId}` },
+          { delete: `${baseDocPath}/reportPhotos/${rawId}` },
+        ]
         try {
-          await deleteDoc(sa.project_id, accessToken, 'reportPhotos', rawId, fetchImpl)
+          const firestoreBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
+          const authorRes = await fetchImpl(`${firestoreBase}/reportAuthors/${encodeURIComponent(rawId)}`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          })
+          if (authorRes.ok) {
+            const authorDoc = await authorRes.json().catch(() => null)
+            const authorId = authorDoc?.fields?.authorId?.stringValue
+            if (typeof authorId === 'string' && isValidDocId(authorId)) {
+              writes.push({ delete: `${baseDocPath}/userReports/${authorId}/items/${rawId}` })
+            }
+          }
         } catch {
-          /* best-effort hapus foto lazy jika ada */
+          /* abaikan jika reportAuthors tidak tersedia */
         }
+        writes.push({ delete: `${baseDocPath}/reportAuthors/${rawId}` })
+        await commitWrites(sa.project_id, accessToken, writes, fetchImpl)
         return { status: 200, payload: { success: true, id: rawId } }
       }
 

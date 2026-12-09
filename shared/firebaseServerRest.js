@@ -424,25 +424,47 @@ export async function cancelPendingReportInFirestore({
     fetchImpl(`${apiBase}/reportAuthors/${encodeURIComponent(reportId)}`, { headers: authHeader }),
   ])
 
-  if (reportRes.status === 404 || authorRes.status === 404) {
-    return { ok: false, status: 404, error: 'report-not-found' }
-  }
-  if (!reportRes.ok || !authorRes.ok) {
+  if ((!reportRes.ok && reportRes.status !== 404) || (!authorRes.ok && authorRes.status !== 404)) {
     return { ok: false, status: 502, error: 'firestore-read-failed' }
   }
 
   const [reportDoc, authorDoc] = await Promise.all([
-    reportRes.json().catch(() => null),
-    authorRes.json().catch(() => null),
+    reportRes.ok ? reportRes.json().catch(() => null) : null,
+    authorRes.ok ? authorRes.json().catch(() => null) : null,
   ])
-  const authorId = authorDoc?.fields?.authorId?.stringValue || ''
-  if (!authorId || authorId !== uid) {
-    return { ok: false, status: 403, error: 'not-report-owner' }
+
+  if (authorRes.ok) {
+    const authorId = authorDoc?.fields?.authorId?.stringValue || ''
+    if (!authorId || authorId !== uid) {
+      return { ok: false, status: 403, error: 'not-report-owner' }
+    }
   }
 
-  const isVerified = Boolean(reportDoc?.fields?.verified?.booleanValue)
-  const status = reportDoc?.fields?.status?.stringValue || 'aktif'
-  if (isVerified || status !== 'aktif') {
+  // Jika dokumen /reports atau /reportAuthors sudah terhapus (mis. penghapusan admin terdahulu),
+  // cek mirror pribadi /userReports/{uid}/items/{reportId} yang hanya dapat dibuat server.
+  let userReportDoc = null
+  if (reportRes.status === 404 || authorRes.status === 404) {
+    const userReportRes = await fetchImpl(
+      `${apiBase}/userReports/${encodeURIComponent(uid)}/items/${encodeURIComponent(reportId)}`,
+      { headers: authHeader },
+    )
+    if (userReportRes.status === 404) {
+      return { ok: false, status: 404, error: 'report-not-found' }
+    }
+    if (!userReportRes.ok) {
+      return { ok: false, status: 502, error: 'firestore-read-failed' }
+    }
+    userReportDoc = await userReportRes.json().catch(() => null)
+    if (!userReportDoc) {
+      return { ok: false, status: 404, error: 'report-not-found' }
+    }
+  }
+
+  const reportVerified = Boolean(reportDoc?.fields?.verified?.booleanValue)
+  const reportStatus = reportDoc?.fields?.status?.stringValue || 'aktif'
+  const mirrorVerified = Boolean(userReportDoc?.fields?.verified?.booleanValue)
+  const mirrorStatus = userReportDoc?.fields?.status?.stringValue || 'aktif'
+  if (reportVerified || mirrorVerified || reportStatus !== 'aktif' || mirrorStatus !== 'aktif') {
     return { ok: false, status: 409, error: 'report-not-cancellable' }
   }
 

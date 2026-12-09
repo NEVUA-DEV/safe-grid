@@ -21,11 +21,18 @@ try {
 } catch {
   // ignore blocked sessionStorage
 }
-const isSecondaryInitialPath =
-  typeof window !== 'undefined' && Boolean(window.location?.pathname) && window.location.pathname !== '/'
-const skipInitialSplash = introSeen || isSecondaryInitialPath
-const MIN_SPLASH_MS = skipInitialSplash ? 0 : 350
-const MAX_SPLASH_MS = skipInitialSplash ? 0 : 1600
+const prefersReducedMotion =
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const isAdminInitialPath =
+  typeof window !== 'undefined' &&
+  Boolean(window.location?.pathname) &&
+  window.location.pathname.startsWith('/admin')
+const skipInitialSplash = prefersReducedMotion || isAdminInitialPath
+const isFastSplash = !skipInitialSplash && introSeen
+const MIN_SPLASH_MS = skipInitialSplash ? 0 : isFastSplash ? 820 : 1400
+const MAX_SPLASH_MS = skipInitialSplash ? 0 : isFastSplash ? 1500 : 2500
 
 const router = useRouter()
 const route = useRoute()
@@ -117,7 +124,7 @@ onUnmounted(() => {
     </a>
     <SplashLoader
       :show="showSplash"
-      :fast="introSeen"
+      :fast="isFastSplash"
       @skip="showSplash = false"
     />
     <AppHeader />
