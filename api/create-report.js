@@ -20,6 +20,9 @@ export async function handleCreateReport({ method, headers, body, ip = '', env =
   if (!authCheck.ok) {
     return { status: authCheck.status, payload: { success: false, error: authCheck.error } }
   }
+  if (authCheck.isAnonymous && !authCheck.customClaims?.admin) {
+    return { status: 403, payload: { success: false, error: 'anonymous-not-allowed' } }
+  }
 
   const turnstileToken = body?.turnstileToken
   const turnstileRes = await verifyTurnstileToken({ token: turnstileToken, ip, env, fetchImpl })

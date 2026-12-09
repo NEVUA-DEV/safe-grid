@@ -48,6 +48,43 @@ function timingSafeEqualStr(a, b) {
   return diff === 0
 }
 
+const LOGIN_WINDOW_MS = 10 * 60 * 1000
+const MAX_FAILED_ATTEMPTS = 5
+const failedLoginTracker = new Map()
+
+export function resetAdminLoginRateLimit() {
+  failedLoginTracker.clear()
+}
+
+function loginRateKey(ip, username) {
+  const cleanIp = String(ip || 'local').trim() || 'local'
+  const normUser = normalizeAdminUsername(username) || 'unknown'
+  return `${cleanIp}::${normUser}`
+}
+
+function checkLoginRateLimit(key, now = Date.now()) {
+  const rec = failedLoginTracker.get(key)
+  if (!rec) return { blocked: false, retryAfter: 0 }
+  if (now - rec.firstAt >= LOGIN_WINDOW_MS) {
+    failedLoginTracker.delete(key)
+    return { blocked: false, retryAfter: 0 }
+  }
+  if (rec.count >= MAX_FAILED_ATTEMPTS) {
+    const retryAfter = Math.max(1, Math.ceil((LOGIN_WINDOW_MS - (now - rec.firstAt)) / 1000))
+    return { blocked: true, retryAfter }
+  }
+  return { blocked: false, retryAfter: 0 }
+}
+
+function recordFailedLogin(key, now = Date.now()) {
+  const rec = failedLoginTracker.get(key)
+  if (!rec || now - rec.firstAt >= LOGIN_WINDOW_MS) {
+    failedLoginTracker.set(key, { count: 1, firstAt: now })
+    return
+  }
+  rec.count += 1
+}
+
 export async function handleAdminLogin({
   method,
   body,
@@ -64,6 +101,19 @@ export async function handleAdminLogin({
   const password = typeof body?.password === 'string' ? body.password : ''
   if (!username || !password || username.length > 64 || password.length > 128) {
     return { status: 400, payload: { success: false, error: 'missing-credentials' } }
+  }
+
+  const rateKey = loginRateKey(ip, username)
+  const rateStatus = checkLoginRateLimit(rateKey)
+  if (rateStatus.blocked) {
+    return {
+      status: 429,
+      payload: {
+        success: false,
+        error: 'too-many-login-attempts',
+        retryAfter: rateStatus.retryAfter,
+      },
+    }
   }
 
   const turnstileRes = await verifyTurnstileToken({
@@ -105,6 +155,7 @@ export async function handleAdminLogin({
   }
 
   if (matchedRoot) {
+    failedLoginTracker.delete(rateKey)
     const norm = normalizeAdminUsername(username) || 'safegrid'
     const uid = `admin-${norm}`
     if (syncAdminDoc) {
@@ -117,6 +168,7 @@ export async function handleAdminLogin({
   // Periksa akun admin tambahan di koleksi Firestore `adminAccounts`
   const dyn = await verifyDynamicAdminLogin({ username, password, sa, fetchImpl })
   if (dyn.ok) {
+    failedLoginTracker.delete(rateKey)
     const customToken = await createFirebaseCustomToken(sa, dyn.account.uid, {
       admin: true,
       username: dyn.account.username,
@@ -135,5 +187,6 @@ export async function handleAdminLogin({
     }
   }
 
+  recordFailedLogin(rateKey)
   return { status: 401, payload: { success: false, error: 'invalid-credentials' } }
 }

@@ -1,17 +1,43 @@
 <script setup>
+import { ref, onBeforeUnmount } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from '@/lib/i18n'
-import { openOnboarding } from '@/stores/ui'
+import { openOnboarding, toast } from '@/stores/ui'
 import { CATEGORIES } from '@/config/categories'
-import { Map, BarChart3, Sparkles } from 'lucide-vue-next'
+import { Map, BarChart3, Sparkles, Mail, Github, ExternalLink, Copy, Check } from 'lucide-vue-next'
 
 const { t } = useI18n()
 const router = useRouter()
+
+const CONTACT_EMAIL = 'nvictoriaxiii@gmail.com'
+const GITHUB_ISSUES_URL = 'https://github.com/NEVUA-DEV/safe-grid/issues'
+const emailCopied = ref(false)
+let copyTimer = null
 
 async function launchTutorial() {
   await router.push('/')
   openOnboarding(0)
 }
+
+async function copyContactEmail() {
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(CONTACT_EMAIL)
+    }
+    emailCopied.value = true
+    toast(t('about.contactEmailCopied'), 'success')
+    if (copyTimer) clearTimeout(copyTimer)
+    copyTimer = setTimeout(() => {
+      emailCopied.value = false
+    }, 2000)
+  } catch {
+    toast(CONTACT_EMAIL, 'info')
+  }
+}
+
+onBeforeUnmount(() => {
+  if (copyTimer) clearTimeout(copyTimer)
+})
 
 const featureKeys = ['layers', 'radar', 'pulse', 'a11y', 'list', 'admin', 'i18n', 'share']
 
@@ -87,7 +113,7 @@ const stackRows = [
         </ul>
       </section>
 
-      <section class="space-y-3 pb-6">
+      <section class="space-y-3 border-b border-base-300 pb-6">
         <h2 class="font-display font-bold text-xl">{{ t('about.stackTitle') }}</h2>
         <div class="overflow-x-auto border-2 border-base-content/25 bg-base-100 rounded-box">
           <table class="table table-sm">
@@ -99,6 +125,92 @@ const stackRows = [
               </tr>
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section data-testid="about-contact" class="space-y-4 pb-6">
+        <div class="space-y-1">
+          <h2 class="font-display font-bold text-xl">{{ t('about.contactTitle') }}</h2>
+          <p class="text-sm text-base-content/80 leading-relaxed">{{ t('about.contactSubtitle') }}</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="border-2 border-base-content/25 bg-base-100 rounded-box p-4 sm:p-5 flex flex-col justify-between gap-4">
+            <div class="space-y-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-primary/10 text-primary grid place-items-center shrink-0">
+                  <Mail class="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 class="font-display font-bold text-base">{{ t('about.contactEmailLabel') }}</h3>
+                  <a
+                    :href="`mailto:${CONTACT_EMAIL}`"
+                    class="font-mono text-xs sm:text-sm text-primary hover:underline break-all"
+                  >
+                    {{ CONTACT_EMAIL }}
+                  </a>
+                </div>
+              </div>
+              <p class="text-xs sm:text-sm text-base-content/80 leading-relaxed">{{ t('about.contactEmailDesc') }}</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <a
+                :href="`mailto:${CONTACT_EMAIL}`"
+                data-testid="about-contact-email"
+                class="btn btn-primary btn-sm rounded-full gap-1.5"
+              >
+                <Mail class="w-4 h-4" />
+                <span>{{ t('about.contactEmailAction') }}</span>
+              </a>
+              <button
+                type="button"
+                data-testid="about-copy-email"
+                class="btn btn-outline btn-sm rounded-full gap-1.5"
+                @click="copyContactEmail"
+              >
+                <Check v-if="emailCopied" class="w-4 h-4 text-success" />
+                <Copy v-else class="w-4 h-4" />
+                <span>{{ t('about.contactCopyEmail') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="border-2 border-base-content/25 bg-base-100 rounded-box p-4 sm:p-5 flex flex-col justify-between gap-4">
+            <div class="space-y-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-secondary/10 text-secondary grid place-items-center shrink-0">
+                  <Github class="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 class="font-display font-bold text-base">{{ t('about.contactIssuesLabel') }}</h3>
+                  <a
+                    :href="GITHUB_ISSUES_URL"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="font-mono text-xs sm:text-sm text-secondary hover:underline break-all"
+                  >
+                    NEVUA-DEV/safe-grid/issues
+                  </a>
+                </div>
+              </div>
+              <p class="text-xs sm:text-sm text-base-content/80 leading-relaxed">{{ t('about.contactIssuesDesc') }}</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <a
+                :href="GITHUB_ISSUES_URL"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="about-contact-issues"
+                class="btn btn-secondary btn-sm rounded-full gap-1.5"
+              >
+                <Github class="w-4 h-4" />
+                <span>{{ t('about.contactIssuesAction') }}</span>
+                <ExternalLink class="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
         </div>
       </section>
     </div>
