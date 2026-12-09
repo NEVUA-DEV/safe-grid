@@ -54,13 +54,14 @@ import {
   Activity,
   Compass,
   Sparkles,
+  XCircle,
 } from 'lucide-vue-next'
 
 const router = useRouter()
 const { t, lang } = useI18n()
 const { state: authState, loginGoogle, logout } = useAuth()
 
-const activeTab = ref('all') // 'all' | 'pending' | 'verified' | 'resolved' | 'events' | 'forum'
+const activeTab = ref('all') // 'all' | 'pending' | 'verified' | 'resolved' | 'rejected' | 'events' | 'forum'
 const search = ref('')
 const catFilter = ref('')
 
@@ -124,6 +125,7 @@ const myStats = computed(() => {
     pending: list.filter((r) => r.moderationState === 'pending').length,
     verified: list.filter((r) => r.moderationState === 'verified').length,
     resolved: list.filter((r) => r.moderationState === 'resolved').length,
+    rejected: list.filter((r) => r.moderationState === 'rejected').length,
     events: myEvents.value.length,
     forum: myForumThreads.value.length,
     totalUpvotes,
@@ -203,6 +205,7 @@ const filteredMyReports = computed(() => {
     if (activeTab.value === 'pending' && r.moderationState !== 'pending') return false
     if (activeTab.value === 'verified' && r.moderationState !== 'verified') return false
     if (activeTab.value === 'resolved' && r.moderationState !== 'resolved') return false
+    if (activeTab.value === 'rejected' && r.moderationState !== 'rejected') return false
     if (catFilter.value && r.category !== catFilter.value) return false
     if (q) {
       const hay = `${r.title || ''} ${r.description || ''} ${r.district || ''} ${r.adminNote || ''}`.toLowerCase()
@@ -729,6 +732,7 @@ async function handleLogout() {
                 { id: 'pending', label: t('dashboard.tabPending'), count: myStats.pending, warn: myStats.pending > 0 },
                 { id: 'verified', label: t('dashboard.tabVerified'), count: myStats.verified },
                 { id: 'resolved', label: t('dashboard.tabResolved'), count: myStats.resolved },
+                { id: 'rejected', label: t('dashboard.tabRejected'), count: myStats.rejected, err: myStats.rejected > 0 },
                 { id: 'events', label: t('dashboard.tabEvents'), count: myStats.events },
                 { id: 'forum', label: t('dashboard.tabForum'), count: myStats.forum },
               ]"
@@ -742,7 +746,11 @@ async function handleLogout() {
               @click="activeTab = tab.id"
             >
               <span>{{ tab.label }}</span>
-              <span class="badge badge-xs font-mono" :class="tab.warn ? 'badge-warning' : ''">{{ tab.count }}</span>
+              <span
+                v-if="tab.id !== 'rejected' || tab.count > 0"
+                class="badge badge-xs font-mono"
+                :class="tab.err ? 'badge-error' : tab.warn ? 'badge-warning' : ''"
+              >{{ tab.count }}</span>
             </button>
           </div>
 
@@ -812,6 +820,13 @@ async function handleLogout() {
                   {{ t('status.pendingVerification') }}
                 </span>
                 <span
+                  v-else-if="r.moderationState === 'rejected'"
+                  class="badge badge-xs badge-error gap-1 font-semibold"
+                >
+                  <XCircle class="w-2.5 h-2.5" />
+                  {{ t('status.ditolak') }}
+                </span>
+                <span
                   v-else-if="r.moderationState === 'resolved'"
                   class="badge badge-xs badge-success gap-1 font-semibold"
                 >
@@ -824,18 +839,23 @@ async function handleLogout() {
                 </span>
               </div>
 
-              <div class="space-y-1">
-                <h2 class="font-display font-bold text-base leading-snug">
-                  {{ r.title || `${t('dashboard.reportFallback')} #${r.id.slice(0, 6)}` }}
-                </h2>
-                <p v-if="r.description" class="text-xs text-base-content/80 line-clamp-2 leading-relaxed">
-                  {{ r.description }}
-                </p>
+              <div class="flex items-start gap-3">
+                <img
+                  v-if="r.imageUrl"
+                  :src="r.imageUrl"
+                  :alt="r.title"
+                  loading="lazy"
+                  class="w-16 h-16 rounded-xl object-cover border border-base-300 shrink-0"
+                />
+                <div class="space-y-1 min-w-0 flex-1">
+                  <h2 class="font-display font-bold text-base leading-snug">
+                    {{ r.title || `${t('dashboard.reportFallback')} #${r.id.slice(0, 6)}` }}
+                  </h2>
+                  <p v-if="r.description" class="text-xs text-base-content/80 line-clamp-2 leading-relaxed">
+                    {{ r.description }}
+                  </p>
+                </div>
               </div>
-
-              <figure v-if="r.imageUrl" class="rounded-xl overflow-hidden border border-base-300 max-h-40">
-                <img :src="r.imageUrl" :alt="r.title" class="w-full h-full object-cover" />
-              </figure>
 
               <div
                 v-if="r.moderationState === 'pending'"
@@ -846,7 +866,19 @@ async function handleLogout() {
               </div>
 
               <div
-                v-if="r.adminNote"
+                v-if="r.adminNote && r.moderationState === 'rejected'"
+                data-testid="dashboard-rejected-reason"
+                class="border-l-2 border-error bg-error/10 border border-error/30 p-2.5 rounded-xl text-xs space-y-0.5"
+              >
+                <div class="font-semibold text-error inline-flex items-center gap-1">
+                  <XCircle class="w-3.5 h-3.5" />
+                  <span>{{ t('dashboard.rejectedReason') }}</span>
+                </div>
+                <p class="leading-relaxed text-base-content/90">{{ r.adminNote }}</p>
+              </div>
+
+              <div
+                v-else-if="r.adminNote"
                 class="border-l-2 border-primary bg-primary/5 p-2.5 rounded-r-xl text-xs space-y-0.5"
               >
                 <div class="font-semibold text-primary inline-flex items-center gap-1">

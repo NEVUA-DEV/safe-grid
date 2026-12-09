@@ -8,7 +8,7 @@ import { CATEGORIES, FACILITY_TYPES, A11Y_TAGS, RADAR_ALERT_CATEGORIES, isReport
 import { DISTRICT_NAMES } from '@/config/districts'
 import { haversine } from '@/utils/haversine'
 import NearbyRadar from './NearbyRadar.vue'
-import { Layers, Radar, RotateCcw, Accessibility, X } from 'lucide-vue-next'
+import { Layers, Radar, RotateCcw, Accessibility, ShieldCheck, X } from 'lucide-vue-next'
 
 const { t } = useI18n()
 const { state: authState } = useAuth()
@@ -263,11 +263,11 @@ const alertCount = computed(() => {
           </div>
         </section>
 
-        <div class="space-y-1.5 text-xs">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input v-model="ui.filters.verifiedOnly" type="checkbox" class="checkbox checkbox-xs checkbox-primary" />
-            <span>{{ t('layer.verifiedOnly') }}</span>
-          </label>
+        <div class="space-y-2 text-xs">
+          <div class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-primary/8 border border-primary/20 text-base-content/85">
+            <ShieldCheck class="w-3.5 h-3.5 text-primary shrink-0" />
+            <span class="leading-snug">{{ t('layer.verifiedNotice') }}</span>
+          </div>
           <label v-if="authState.user" class="flex items-center gap-2 cursor-pointer">
             <input v-model="ui.filters.mine" type="checkbox" class="checkbox checkbox-xs checkbox-primary" />
             <span>{{ t('layer.mine') }}</span>

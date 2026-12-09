@@ -143,7 +143,6 @@ let authWatcherBound = false
 let currentReportsIncludeUnverified = false
 let lastCountsFetchedAt = 0
 let lastCountsIncludeUnverified = null
-let rsvpBackfilledForUid = ''
 const COUNTS_TTL_MS = 60_000
 const knownIds = new Set()
 
@@ -247,27 +246,6 @@ function attachReportsListener(includeUnverified = false) {
     undefined,
     { includeUnverified: currentReportsIncludeUnverified },
   )
-}
-
-async function syncEventRsvpsForUser(uid) {
-  if (!uid || rsvpBackfilledForUid === uid || !store.events.length || typeof api.getEventRsvpStatus !== 'function') {
-    return
-  }
-  rsvpBackfilledForUid = uid
-  try {
-    const checks = await Promise.all(
-      store.events.map(async (ev) => ({
-        id: ev.id,
-        joined: await api.getEventRsvpStatus(ev.id, uid),
-      })),
-    )
-    const foundIds = checks.filter((c) => c.joined).map((c) => c.id)
-    if (foundIds.length) {
-      store.myEventRsvpIds = [...new Set([...store.myEventRsvpIds, ...foundIds])]
-    }
-  } catch (err) {
-    console.warn('[eventRsvps]', err)
-  }
 }
 
 export function isGoogleSession(user) {
@@ -449,7 +427,6 @@ function bindAuthSubscriptions() {
       store.resolvedIds = []
       store.myEventRsvpIds = []
       store.adminLogs = []
-      rsvpBackfilledForUid = ''
 
       if (uid && typeof api.subscribeMyReports === 'function') {
         unsubMyReports = api.subscribeMyReports(
@@ -478,7 +455,6 @@ function bindAuthSubscriptions() {
           },
           (err) => console.warn('[myEventRsvps]', err),
         )
-        syncEventRsvpsForUser(uid)
       }
       if (uid && isAdmin && typeof api.subscribeAdminLogs === 'function') {
         unsubAdminLogs = api.subscribeAdminLogs(
@@ -534,10 +510,6 @@ function attachListeners() {
     unsubEvents = api.subscribeEvents(
       (list) => {
         store.events = list || []
-        const { state } = useAuth()
-        if (store.events.length && state.user?.uid && !store.myEventRsvpIds.length) {
-          syncEventRsvpsForUser(state.user.uid)
-        }
       },
       (err) => console.warn('[sync:events]', err),
     )
@@ -638,20 +610,28 @@ export const myForumThreads = computed(() => {
 export const unreadForumCount = computed(() => store.forumNotifications.filter((n) => !n.read).length)
 
 /** Hanya laporan yang sudah diverifikasi admin untuk tampilan publik (anti-spam/jahil) */
-export const publicReports = computed(() => store.reports.filter((r) => Boolean(r.verified)))
+export const publicReports = computed(() => store.reports.filter((r) => Boolean(r.verified) && r.status !== 'ditolak'))
 
 /** Laporan milik pengguna yang sedang login (gabungan snapshot pribadi + status live terverifikasi) */
 export const myReports = computed(() => {
   const liveById = new Map(store.reports.map((r) => [r.id, r]))
   const merged = store.myReportItems.map((item) => {
     const live = liveById.get(item.id)
-    if (live) {
-      return {
-        ...item,
-        ...live,
-        moderationState: live.verified ? (live.status === 'selesai' ? 'resolved' : 'verified') : 'pending',
-      }
-    }
+    const effectiveStatus = live?.status || item?.status || 'aktif'
+    const effectiveVerified =
+      effectiveStatus === 'ditolak'
+        ? false
+        : typeof live?.verified === 'boolean'
+          ? live.verified
+          : Boolean(item?.verified)
+    const moderationState =
+      effectiveStatus === 'ditolak'
+        ? 'rejected'
+        : effectiveVerified
+          ? effectiveStatus === 'selesai'
+            ? 'resolved'
+            : 'verified'
+          : 'pending'
     return {
       title: '',
       description: '',
@@ -660,14 +640,15 @@ export const myReports = computed(() => {
       region: '',
       severity: 'sedang',
       anonymous: false,
-      imageUrl: '',
-      ...item,
-      verified: false,
-      status: 'aktif',
       upvotes: 1,
       resolveVotes: 0,
-      adminNote: '',
-      moderationState: 'pending',
+      ...item,
+      ...(live || {}),
+      imageUrl: live?.imageUrl || item?.imageUrl || '',
+      adminNote: (live?.adminNote ?? item?.adminNote) || '',
+      status: effectiveStatus,
+      verified: effectiveVerified,
+      moderationState,
     }
   })
   return sortByNewest(merged)
@@ -689,7 +670,6 @@ export const filteredReports = computed(() => {
   return publicReports.value.filter((r) => {
     if (!f.categories.includes(r.category)) return false
     if (f.status !== 'semua' && r.status !== f.status) return false
-    if (f.verifiedOnly && !r.verified) return false
     if (f.district && r.district !== f.district) return false
     if (f.mine && !mySet.has(r.id)) return false
     if (q && !matchesSearchTokens(buildReportSearchText(r), q)) return false

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ui, clearSelection, selectItem, openReportModal, toast } from '@/stores/ui'
 import {
   store,
@@ -50,6 +50,8 @@ import {
 
 const { t, lang } = useI18n()
 const { state: authState } = useAuth()
+const panelRef = ref(null)
+let lastFocusedEl = null
 
 const report = computed(() => (ui.selected?.kind === 'report' ? findReport(ui.selected.id) : null))
 const facility = computed(() => (ui.selected?.kind === 'facility' ? findFacility(ui.selected.id) : null))
@@ -70,6 +72,26 @@ function onEsc(e) {
 
 onMounted(() => document.addEventListener('keydown', onEsc))
 onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
+
+watch(
+  () => ui.selected?.id,
+  (nextId, prevId) => {
+    if (nextId) {
+      if (!prevId && typeof document !== 'undefined') {
+        lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      }
+      if (typeof window !== 'undefined' && window.innerWidth < 640) {
+        nextTick(() => panelRef.value?.focus?.())
+      }
+    } else if (prevId) {
+      const target = lastFocusedEl
+      lastFocusedEl = null
+      if (target && typeof target.focus === 'function' && target.isConnected) {
+        nextTick(() => target.focus())
+      }
+    }
+  },
+)
 
 const reportStale = computed(() => isReportStale(report.value))
 
@@ -174,9 +196,11 @@ function primaryTelHref(rawPhone) {
   <transition name="slide">
     <aside
       v-if="report || facility"
+      ref="panelRef"
+      tabindex="-1"
       role="region"
       aria-labelledby="detail-panel-heading"
-      class="sg-glass w-auto sm:w-96 shrink-0 overflow-y-auto thin-scroll z-[970] flex flex-col absolute inset-2 sm:inset-auto sm:top-3 sm:right-3 sm:bottom-3 rounded-2xl"
+      class="sg-glass w-auto sm:w-96 shrink-0 overflow-y-auto thin-scroll z-[970] flex flex-col absolute inset-2 sm:inset-auto sm:top-3 sm:right-3 sm:bottom-3 rounded-2xl outline-none"
     >
       <!-- Header -->
       <div class="flex items-center justify-between px-4 py-3 border-b border-base-300/70 sticky top-0 bg-base-100/90 backdrop-blur-md z-10">
@@ -271,7 +295,13 @@ function primaryTelHref(rawPhone) {
 
         <!-- Foto (jika ada) -->
         <figure v-if="report.imageUrl" class="rounded-box overflow-hidden border border-base-300">
-          <img :src="report.imageUrl" :alt="report.title" class="w-full max-h-56 object-cover" />
+          <img
+            :src="report.imageUrl"
+            :alt="report.title"
+            loading="lazy"
+            decoding="async"
+            class="w-full max-h-56 object-cover"
+          />
         </figure>
 
         <!-- Detail khusus kategori -->

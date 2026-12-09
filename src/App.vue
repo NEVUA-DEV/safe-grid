@@ -3,6 +3,7 @@ import { ref, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import { RouterView, useRouter, useRoute } from 'vue-router'
 import { store, startDataSync } from '@/stores/data'
 import { hasSeenOnboarding, openOnboarding, ui } from '@/stores/ui'
+import { useI18n } from '@/lib/i18n'
 import AppHeader from '@/components/AppHeader.vue'
 import AnnouncementTicker from '@/components/AnnouncementTicker.vue'
 import SplashLoader from '@/components/SplashLoader.vue'
@@ -23,11 +24,12 @@ try {
 const isSecondaryInitialPath =
   typeof window !== 'undefined' && Boolean(window.location?.pathname) && window.location.pathname !== '/'
 const skipInitialSplash = introSeen || isSecondaryInitialPath
-const MIN_SPLASH_MS = skipInitialSplash ? 0 : 1250
-const MAX_SPLASH_MS = skipInitialSplash ? 0 : 2500
+const MIN_SPLASH_MS = skipInitialSplash ? 0 : 350
+const MAX_SPLASH_MS = skipInitialSplash ? 0 : 1600
 
 const router = useRouter()
 const route = useRoute()
+const { lang } = useI18n()
 const showSplash = ref(!skipInitialSplash)
 const minTimeDone = ref(skipInitialSplash)
 const routeReady = ref(false)
@@ -86,6 +88,13 @@ onUnmounted(() => {
 
 <template>
   <div class="flex flex-col h-full min-h-screen bg-base-200 text-base-content">
+    <a
+      href="#sg-main-content"
+      data-testid="skip-to-main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[10000] focus:btn focus:btn-primary focus:btn-sm focus:shadow-lg"
+    >
+      {{ route.meta?.skipLabel || (lang === 'en' ? 'Skip to main content' : 'Lewati ke konten utama') }}
+    </a>
     <SplashLoader
       :show="showSplash"
       :fast="true"
@@ -93,7 +102,9 @@ onUnmounted(() => {
     />
     <AppHeader />
     <AnnouncementTicker />
-    <RouterView />
+    <div id="sg-main-content" tabindex="-1" class="flex flex-col flex-1 min-h-0 outline-none">
+      <RouterView />
+    </div>
     <LoginModal v-if="ui.loginModalOpen" />
     <ReportModal v-if="ui.reportModalOpen" />
     <EmergencyModal v-if="ui.emergencyOpen" />

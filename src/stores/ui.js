@@ -63,7 +63,6 @@ export const ui = reactive({
   filters: {
     categories: [...CATEGORY_IDS],
     status: 'aktif',
-    verifiedOnly: false,
     district: '',
     a11y: [],
     mine: false,
@@ -129,7 +128,6 @@ watch(
 export function resetFilters() {
   ui.filters.categories = [...CATEGORY_IDS]
   ui.filters.status = 'aktif'
-  ui.filters.verifiedOnly = false
   ui.filters.district = ''
   ui.filters.a11y = []
   ui.filters.mine = false
@@ -174,7 +172,6 @@ export const hasActiveFilters = computed(
   () =>
     ui.filters.categories.length !== CATEGORY_IDS.length ||
     ui.filters.status !== 'aktif' ||
-    ui.filters.verifiedOnly ||
     ui.filters.district ||
     ui.filters.a11y.length > 0 ||
     ui.filters.mine ||

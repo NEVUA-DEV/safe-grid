@@ -94,6 +94,9 @@ export const DEFAULT_ZOOM = 13
 
 export const REPORT_CATEGORIES = ['macet', 'banjir', 'sampah', 'keamanan', 'rth']
 export const REPORT_SEVERITIES = ['rendah', 'sedang', 'tinggi']
+export const REPORT_STATUSES = ['aktif', 'selesai', 'ditolak']
+export const SAFE_DATA_IMAGE_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/
+export const MAX_DATA_IMAGE_CHARS = 140000
 export const FACILITY_TYPE_IDS = ['krl', 'lrt', 'brt', 'terminal', 'mall', 'pasar', 'supermarket', 'taman', 'rs', 'sekolah']
 export const FACILITY_COORD_SOURCES = ['field_audit', 'admin_verified', 'osm_nominatim', 'indicative']
 export const EVENT_CATEGORIES = ['komunitas', 'lingkungan', 'sosial', 'kesehatan', 'pendidikan', 'budaya', 'olahraga', 'umkm']
@@ -149,7 +152,11 @@ export function blurCoord(n) {
 
 export function isValidImageUrl(url) {
   if (url === '' || url == null) return true
-  if (typeof url !== 'string' || url.length > 500) return false
+  if (typeof url !== 'string') return false
+  if (url.startsWith('data:')) {
+    return url.length <= MAX_DATA_IMAGE_CHARS && SAFE_DATA_IMAGE_RE.test(url)
+  }
+  if (url.length > 500) return false
   try {
     const parsed = new URL(url)
     return parsed.protocol === 'https:'

@@ -2,7 +2,8 @@ import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const BASE_ENV_SYMBOL = Symbol.for('safegrid.localVercelApi.baseEnv')
@@ -143,18 +144,33 @@ function offlinePwaServiceWorker() {
         '/pwa-512x512.png',
         '/apple-touch-icon.png',
       ]
+      const lazyChunkPattern = /^(Admin|vendor-chart|ForumView|EventsView|DashboardView|StatsView|AboutView|OnboardingModal|GuidedTour|en-)/i
+      const manifestEntries = []
       if (existsSync(assetsDir)) {
-        for (const file of readdirSync(assetsDir)) {
-          if (/\.(js|css)$/i.test(file)) {
+        for (const file of readdirSync(assetsDir).sort()) {
+          const fullPath = resolve(assetsDir, file)
+          manifestEntries.push(`${file}:${statSync(fullPath).size}`)
+          if (/\.(js|css)$/i.test(file) && !lazyChunkPattern.test(file)) {
             precache.push(`/assets/${file}`)
           }
         }
       }
-      const versionHash = Buffer.from(precache.join('|')).toString('base64url').slice(0, 14)
+      const hashInput = manifestEntries.length > 0 ? manifestEntries.join('|') : precache.join('|')
+      const versionHash = createHash('sha256').update(hashInput).digest('base64url').slice(0, 16)
       const swSource = `/* SafeGrid Offline PWA Service Worker (${versionHash}) */
 const SHELL_CACHE = 'sg-shell-${versionHash}';
-const RUNTIME_CACHE = 'sg-runtime-v1';
+const ASSET_CACHE = 'sg-assets-${versionHash}';
+const RUNTIME_CACHE = 'sg-runtime-v2';
+const MAX_RUNTIME_ENTRIES = 180;
 const PRECACHE_URLS = ${JSON.stringify(precache)};
+
+async function trimCache(cacheName, maxItems) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length <= maxItems) return;
+  const excess = keys.slice(0, keys.length - maxItems);
+  await Promise.all(excess.map((key) => cache.delete(key)));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -165,7 +181,16 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k.startsWith('sg-shell-') && k !== SHELL_CACHE).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter(
+            (k) =>
+              (k.startsWith('sg-shell-') && k !== SHELL_CACHE) ||
+              (k.startsWith('sg-assets-') && k !== ASSET_CACHE) ||
+              k === 'sg-runtime-v1'
+          )
+          .map((k) => caches.delete(k))
+      )
     ).then(() => self.clients.claim())
   );
 });
@@ -183,6 +208,21 @@ self.addEventListener('fetch', (event) => {
       );
       return;
     }
+    if (url.pathname.startsWith('/assets/')) {
+      event.respondWith(
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.status === 200) {
+              const copy = res.clone();
+              caches.open(ASSET_CACHE).then((cache) => cache.put(req, copy));
+            }
+            return res;
+          });
+        })
+      );
+      return;
+    }
     event.respondWith(
       caches.match(req).then((cached) => cached || fetch(req))
     );
@@ -190,6 +230,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isCacheableRuntime =
+    url.hostname.includes('basemaps.cartocdn.com') ||
     url.hostname.includes('tile.openstreetmap.org') ||
     url.hostname.includes('fonts.googleapis.com') ||
     url.hostname.includes('fonts.gstatic.com');
@@ -198,13 +239,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(RUNTIME_CACHE).then((cache) =>
         cache.match(req).then((cached) => {
-          const network = fetch(req)
-            .then((res) => {
-              if (res && res.status === 200) cache.put(req, res.clone());
-              return res;
-            })
-            .catch(() => cached);
-          return cached || network;
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && (res.status === 200 || res.type === 'opaque')) {
+              cache.put(req, res.clone()).then(() => trimCache(RUNTIME_CACHE, MAX_RUNTIME_ENTRIES));
+            }
+            return res;
+          });
         })
       )
     );

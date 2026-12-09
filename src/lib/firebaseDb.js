@@ -179,17 +179,21 @@ async function sendForumNotifications(entries) {
   }
 }
 
-/** Hapus seluruh balasan & suka sebuah topik lalu topiknya (batch \u2264 500 operasi) */
+/** Hapus seluruh balasan & suka sebuah topik secara bertahap lalu topiknya */
 async function deleteForumThreadCascade(threadId) {
-  const [repliesSnap, likesSnap] = await Promise.all([
-    getDocs(query(collection(db, 'forumThreads', threadId, 'replies'), limit(240))),
-    getDocs(query(collection(db, 'forumThreads', threadId, 'likes'), limit(240))),
-  ])
-  const batch = writeBatch(db)
-  repliesSnap.docs.forEach((d) => batch.delete(d.ref))
-  likesSnap.docs.forEach((d) => batch.delete(d.ref))
-  batch.delete(doc(db, 'forumThreads', threadId))
-  await batch.commit()
+  for (let round = 0; round < 20; round++) {
+    const [repliesSnap, likesSnap] = await Promise.all([
+      getDocs(query(collection(db, 'forumThreads', threadId, 'replies'), limit(200))),
+      getDocs(query(collection(db, 'forumThreads', threadId, 'likes'), limit(200))),
+    ])
+    if (repliesSnap.empty && likesSnap.empty) break
+    const batch = writeBatch(db)
+    repliesSnap.docs.forEach((d) => batch.delete(d.ref))
+    likesSnap.docs.forEach((d) => batch.delete(d.ref))
+    await batch.commit()
+    if (repliesSnap.size < 200 && likesSnap.size < 200) break
+  }
+  await deleteDoc(doc(db, 'forumThreads', threadId))
 }
 
 export const firebaseDb = {
@@ -432,11 +436,34 @@ export const firebaseDb = {
       safePatch.severity = patch.severity
     }
     if (typeof patch.verified === 'boolean') safePatch.verified = patch.verified
-    if (patch.status === 'aktif' || patch.status === 'selesai') safePatch.status = patch.status
+    if (patch.status === 'aktif' || patch.status === 'selesai' || patch.status === 'ditolak') {
+      safePatch.status = patch.status
+    }
+    if (safePatch.status === 'ditolak') {
+      if (safePatch.verified === true) safePatch.status = 'aktif'
+      else safePatch.verified = false
+    }
     if (typeof patch.adminNote === 'string') safePatch.adminNote = patch.adminNote.slice(0, 500)
     if (Object.keys(safePatch).length === 0) return
     await runAdminWrite(
-      () => updateDoc(doc(db, 'reports', id), { ...safePatch, updatedAt: serverTimestamp() }),
+      async () => {
+        await updateDoc(doc(db, 'reports', id), { ...safePatch, updatedAt: serverTimestamp() })
+        if ('status' in safePatch || 'verified' in safePatch || 'adminNote' in safePatch) {
+          try {
+            const authorSnap = await getDoc(doc(db, 'reportAuthors', id))
+            const authorId = authorSnap.exists() ? authorSnap.data()?.authorId : ''
+            if (authorId) {
+              const mirror = { updatedAt: serverTimestamp() }
+              if ('status' in safePatch) mirror.status = safePatch.status
+              if ('verified' in safePatch) mirror.verified = safePatch.verified
+              if ('adminNote' in safePatch) mirror.adminNote = safePatch.adminNote
+              await updateDoc(doc(db, 'userReports', authorId, 'items', id), mirror)
+            }
+          } catch {
+            // best-effort mirror; fallback /api/admin-write also handles this
+          }
+        }
+      },
       { action: 'updateReport', id, data: safePatch },
     )
   },
@@ -777,6 +804,7 @@ export const firebaseDb = {
       lastActivityAt: serverTimestamp(),
       lastReplyByName: author.name,
       lastReplyPreview: preview,
+      lastReplyId: replyRef.id,
     })
     await batch.commit()
 
@@ -804,7 +832,10 @@ export const firebaseDb = {
     ensureDb()
     const batch = writeBatch(db)
     batch.delete(doc(db, 'forumThreads', threadId, 'replies', replyId))
-    batch.update(doc(db, 'forumThreads', threadId), { replyCount: increment(-1) })
+    batch.update(doc(db, 'forumThreads', threadId), {
+      replyCount: increment(-1),
+      lastDeletedReplyId: replyId,
+    })
     await batch.commit()
   },
 

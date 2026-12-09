@@ -92,6 +92,7 @@ export async function handleAdminLogin({
   env = {},
   fetchImpl = globalThis.fetch,
   syncAdminDoc = false,
+  persistRateLimit = syncAdminDoc,
 }) {
   if (method !== 'POST') {
     return { status: 405, payload: { success: false, error: 'method-not-allowed' } }
@@ -145,6 +146,58 @@ export async function handleAdminLogin({
     return { status: 503, payload: { success: false, error: 'server-firebase-admin-not-configured' } }
   }
 
+  let attemptUrl = ''
+  let attemptToken = ''
+  let persistedAttempt = null
+  if (persistRateLimit && sa) {
+    try {
+      const attemptId = (await sha256Hex(rateKey)).slice(0, 32)
+      attemptToken = await createGoogleAccessToken(sa, fetchImpl)
+      attemptUrl = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/adminLoginAttempts/${attemptId}`
+      const getRes = await fetchImpl(attemptUrl, {
+        headers: { Authorization: `Bearer ${attemptToken}` },
+      })
+      if (getRes.ok) {
+        const doc = await getRes.json().catch(() => null)
+        const count = Number(doc?.fields?.count?.integerValue || 0)
+        const firstAt = Number(doc?.fields?.firstAt?.integerValue || 0)
+        const now = Date.now()
+        if (firstAt > 0 && now - firstAt < LOGIN_WINDOW_MS) {
+          persistedAttempt = { count, firstAt }
+          if (count >= MAX_FAILED_ATTEMPTS) {
+            const retryAfter = Math.max(1, Math.ceil((LOGIN_WINDOW_MS - (now - firstAt)) / 1000))
+            return {
+              status: 429,
+              payload: {
+                success: false,
+                error: 'too-many-login-attempts',
+                retryAfter,
+              },
+            }
+          }
+        }
+      }
+    } catch {
+      /* fallback to in-memory tracker */
+    }
+  }
+
+  const clearPersistedAttempt = async () => {
+    if (!persistRateLimit || !sa) return
+    try {
+      const token = attemptToken || (await createGoogleAccessToken(sa, fetchImpl))
+      const url =
+        attemptUrl ||
+        `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/adminLoginAttempts/${(await sha256Hex(rateKey)).slice(0, 32)}`
+      await fetchImpl(url, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    } catch {
+      /* fallback to in-memory tracker */
+    }
+  }
+
   let matchedRoot = false
   if (expectedUsername && expectedPassword) {
     const [expectedHash, givenHash] = await Promise.all([
@@ -156,6 +209,7 @@ export async function handleAdminLogin({
 
   if (matchedRoot) {
     failedLoginTracker.delete(rateKey)
+    await clearPersistedAttempt()
     const norm = normalizeAdminUsername(username) || 'safegrid'
     const uid = `admin-${norm}`
     if (syncAdminDoc) {
@@ -169,6 +223,7 @@ export async function handleAdminLogin({
   const dyn = await verifyDynamicAdminLogin({ username, password, sa, fetchImpl })
   if (dyn.ok) {
     failedLoginTracker.delete(rateKey)
+    await clearPersistedAttempt()
     const customToken = await createFirebaseCustomToken(sa, dyn.account.uid, {
       admin: true,
       username: dyn.account.username,
@@ -188,5 +243,34 @@ export async function handleAdminLogin({
   }
 
   recordFailedLogin(rateKey)
+  if (persistRateLimit && sa) {
+    try {
+      const token = attemptToken || (await createGoogleAccessToken(sa, fetchImpl))
+      const url =
+        attemptUrl ||
+        `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/adminLoginAttempts/${(await sha256Hex(rateKey)).slice(0, 32)}`
+      const now = Date.now()
+      const withinWindow = persistedAttempt && now - persistedAttempt.firstAt < LOGIN_WINDOW_MS
+      const firstAt = withinWindow ? persistedAttempt.firstAt : now
+      const nextCount = withinWindow ? persistedAttempt.count + 1 : 1
+      await fetchImpl(url, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          fields: {
+            count: toFirestoreValue(nextCount),
+            firstAt: toFirestoreValue(firstAt),
+            lastAttemptAt: toFirestoreValue(now),
+            username: toFirestoreValue(normalizeAdminUsername(username)),
+          },
+        }),
+      })
+    } catch {
+      /* fallback to in-memory tracker */
+    }
+  }
   return { status: 401, payload: { success: false, error: 'invalid-credentials' } }
 }

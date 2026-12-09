@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { store, loadedCoverage, loadMoreReports, refreshCounts, logAdminAction } from '@/stores/data'
 import { useAuth } from '@/stores/auth'
@@ -25,6 +25,7 @@ import {
   CheckSquare,
   Sparkles,
   ThumbsUp,
+  XCircle,
 } from 'lucide-vue-next'
 
 const router = useRouter()
@@ -36,7 +37,7 @@ const search = ref('')
 const catFilter = ref('')
 const distFilter = ref('')
 const statusFilter = ref('')
-const queueTab = ref('all') // 'all' | 'unverified' | 'citizen_resolved' | 'high' | 'aktif' | 'selesai'
+const queueTab = ref('all') // 'all' | 'unverified' | 'citizen_resolved' | 'high' | 'aktif' | 'selesai' | 'ditolak'
 const busyId = ref('')
 const bulkBusy = ref(false)
 const selectedIds = ref([])
@@ -59,6 +60,12 @@ const editForm = reactive({
   adminNote: '',
 })
 const editBusy = ref(false)
+
+// Reject Report Modal
+const rejectTarget = ref(null)
+const rejectModalRef = ref(null)
+const rejectReason = ref('')
+const rejectBusy = ref(false)
 
 // Create Official Report Modal
 const createOpen = ref(false)
@@ -84,39 +91,64 @@ const replyTemplates = computed(() => [
   t('admin.tplNeedInfo'),
 ])
 
+const rejectTemplates = computed(() => [
+  t('admin.tplRejectDuplicate'),
+  t('admin.tplRejectInvalid'),
+])
+
 useModalDialog(() => Boolean(editingReport.value), editModalRef, () => {
   editingReport.value = null
 })
 useModalDialog(() => createOpen.value, createModalRef, () => {
   createOpen.value = false
 })
+useModalDialog(() => Boolean(rejectTarget.value), rejectModalRef, () => {
+  rejectTarget.value = null
+})
+
+watch(
+  () => editForm.status,
+  (s) => {
+    if (s === 'ditolak') editForm.verified = false
+  },
+)
+
+watch(
+  () => editForm.verified,
+  (v) => {
+    if (v && editForm.status === 'ditolak') editForm.status = 'aktif'
+  },
+)
 
 const queueCounts = computed(() => {
   const list = store.reports
   return {
     all: list.length,
-    unverified: list.filter((r) => !r.verified).length,
+    unverified: list.filter((r) => !r.verified && r.status !== 'ditolak').length,
     citizen_resolved: list.filter((r) => r.status === 'aktif' && (r.resolveVotes || 0) > 0).length,
     high: list.filter((r) => r.status === 'aktif' && r.severity === 'tinggi').length,
     aktif: list.filter((r) => r.status === 'aktif').length,
     selesai: list.filter((r) => r.status === 'selesai').length,
+    ditolak: list.filter((r) => r.status === 'ditolak').length,
   }
 })
 
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   return store.reports.filter((r) => {
-    if (queueTab.value === 'unverified' && r.verified) return false
+    if (queueTab.value === 'unverified' && (r.verified || r.status === 'ditolak')) return false
     if (queueTab.value === 'citizen_resolved' && !(r.status === 'aktif' && (r.resolveVotes || 0) > 0)) return false
     if (queueTab.value === 'high' && !(r.status === 'aktif' && r.severity === 'tinggi')) return false
     if (queueTab.value === 'aktif' && r.status !== 'aktif') return false
     if (queueTab.value === 'selesai' && r.status !== 'selesai') return false
+    if (queueTab.value === 'ditolak' && r.status !== 'ditolak') return false
 
     if (catFilter.value && r.category !== catFilter.value) return false
     if (distFilter.value && r.district !== distFilter.value) return false
     if (statusFilter.value === 'aktif' && r.status !== 'aktif') return false
     if (statusFilter.value === 'selesai' && r.status !== 'selesai') return false
-    if (statusFilter.value === 'unverified' && r.verified) return false
+    if (statusFilter.value === 'ditolak' && r.status !== 'ditolak') return false
+    if (statusFilter.value === 'unverified' && (r.verified || r.status === 'ditolak')) return false
     if (q && !`${r.title} ${r.description || ''} ${r.district} ${r.adminNote || ''}`.toLowerCase().includes(q)) return false
     return true
   })
@@ -144,7 +176,8 @@ async function toggleVerify(r) {
   busyId.value = r.id
   try {
     const next = !r.verified
-    await api.adminUpdateReport(r.id, { verified: next })
+    const patch = next && r.status === 'ditolak' ? { verified: true, status: 'aktif' } : { verified: next }
+    await api.adminUpdateReport(r.id, patch)
     await logAdminAction(next ? 'verify_report' : 'unverify_report', r.title)
     refreshCounts()
     toast(t('admin.updated'), 'success')
@@ -152,6 +185,34 @@ async function toggleVerify(r) {
     toast(`${t('toast.actionFail')}: ${e?.message || e}`, 'error')
   } finally {
     busyId.value = ''
+  }
+}
+
+function openRejectModal(r) {
+  rejectTarget.value = r
+  rejectReason.value = r.adminNote || ''
+}
+
+async function confirmRejectReport() {
+  if (!rejectTarget.value) return
+  const target = rejectTarget.value
+  const reason = rejectReason.value.trim()
+  rejectBusy.value = true
+  try {
+    await api.adminUpdateReport(target.id, {
+      verified: false,
+      status: 'ditolak',
+      adminNote: reason,
+    })
+    await logAdminAction('reject_report', target.title, reason)
+    refreshCounts()
+    toast(t('admin.updated'), 'success')
+    rejectTarget.value = null
+    rejectReason.value = ''
+  } catch (e) {
+    toast(`${t('toast.actionFail')}: ${e?.message || e}`, 'error')
+  } finally {
+    rejectBusy.value = false
   }
 }
 
@@ -370,6 +431,7 @@ function openOnMap(r) {
           { id: 'high', label: t('admin.queueHighSeverity'), count: queueCounts.high },
           { id: 'aktif', label: t('status.aktif'), count: queueCounts.aktif },
           { id: 'selesai', label: t('status.selesai'), count: queueCounts.selesai },
+          { id: 'ditolak', label: t('admin.rejectedQueue'), count: queueCounts.ditolak },
         ]"
         :key="qt.id"
         type="button"
@@ -407,6 +469,7 @@ function openOnMap(r) {
           <option value="">{{ t('status.all') }}</option>
           <option value="aktif">{{ t('status.aktif') }}</option>
           <option value="selesai">{{ t('status.selesai') }}</option>
+          <option value="ditolak">{{ t('status.ditolak') }}</option>
           <option value="unverified">{{ t('status.unverified') }}</option>
         </select>
       </div>
@@ -461,18 +524,29 @@ function openOnMap(r) {
               />
             </td>
             <td class="max-w-xs">
-              <div class="font-semibold text-sm flex items-center gap-1.5">
-                <span class="truncate">{{ r.title }}</span>
-                <span v-if="r.severity === 'tinggi'" class="badge badge-xs badge-error font-mono shrink-0">!</span>
-              </div>
-              <div class="text-xs text-base-content/75 flex flex-wrap items-center gap-1.5">
-                <span>{{ timeAgo(r.createdAt, lang) }}</span>
-                <span v-if="r.resolveVotes > 0 && r.status === 'aktif'" class="badge badge-xs badge-info badge-soft font-mono">
-                  {{ r.resolveVotes }}× {{ t('detail.resolve') }}
-                </span>
-              </div>
-              <div v-if="r.adminNote && editingNoteId !== r.id" class="text-xs text-primary mt-0.5">
-                ↳ {{ r.adminNote }}
+              <div class="flex items-start gap-2.5">
+                <img
+                  v-if="r.imageUrl"
+                  :src="r.imageUrl"
+                  :alt="r.title"
+                  loading="lazy"
+                  class="w-11 h-11 rounded-lg object-cover border border-base-300 shrink-0"
+                />
+                <div class="min-w-0 flex-1">
+                  <div class="font-semibold text-sm flex items-center gap-1.5">
+                    <span class="truncate">{{ r.title }}</span>
+                    <span v-if="r.severity === 'tinggi'" class="badge badge-xs badge-error font-mono shrink-0">!</span>
+                  </div>
+                  <div class="text-xs text-base-content/75 flex flex-wrap items-center gap-1.5">
+                    <span>{{ timeAgo(r.createdAt, lang) }}</span>
+                    <span v-if="r.resolveVotes > 0 && r.status === 'aktif'" class="badge badge-xs badge-info badge-soft font-mono">
+                      {{ r.resolveVotes }}× {{ t('detail.resolve') }}
+                    </span>
+                  </div>
+                  <div v-if="r.adminNote && editingNoteId !== r.id" class="text-xs mt-0.5" :class="r.status === 'ditolak' ? 'text-error' : 'text-primary'">
+                    ↳ {{ r.adminNote }}
+                  </div>
+                </div>
               </div>
               <div v-if="editingNoteId === r.id" class="space-y-1.5 mt-1.5">
                 <div class="flex gap-1.5">
@@ -514,11 +588,14 @@ function openOnMap(r) {
             <td class="text-xs">{{ r.district }}</td>
             <td>
               <div class="flex flex-wrap gap-1">
-                <span class="badge badge-xs" :class="r.status === 'selesai' ? 'badge-success' : 'badge-warning'">
+                <span
+                  class="badge badge-xs"
+                  :class="r.status === 'selesai' ? 'badge-success' : r.status === 'ditolak' ? 'badge-error' : 'badge-warning'"
+                >
                   {{ t(`status.${r.status}`) }}
                 </span>
                 <span v-if="r.verified" class="badge badge-xs badge-primary">{{ t('status.verified') }}</span>
-                <span v-else class="badge badge-xs badge-warning badge-outline">{{ t('status.pendingVerification') }}</span>
+                <span v-else-if="r.status !== 'ditolak'" class="badge badge-xs badge-warning badge-outline">{{ t('status.pendingVerification') }}</span>
               </div>
             </td>
             <td class="font-mono text-xs">{{ r.upvotes || 0 }}</td>
@@ -563,12 +640,24 @@ function openOnMap(r) {
                 <button
                   type="button"
                   class="btn btn-xs"
-                  :class="r.status === 'selesai' ? 'btn-ghost' : 'btn-outline btn-success'"
+                  :class="r.status !== 'aktif' ? 'btn-ghost' : 'btn-outline btn-success'"
                   :disabled="busyId === r.id"
                   @click="toggleStatus(r)"
                 >
                   <CheckCircle2 class="w-3.5 h-3.5" />
-                  <span class="hidden md:inline">{{ r.status === 'selesai' ? t('admin.reopen') : t('admin.markDone') }}</span>
+                  <span class="hidden md:inline">{{ r.status !== 'aktif' ? t('admin.reopen') : t('admin.markDone') }}</span>
+                </button>
+                <button
+                  v-if="r.status !== 'ditolak'"
+                  type="button"
+                  data-testid="admin-reject-report-btn"
+                  class="btn btn-xs btn-outline btn-error gap-1"
+                  :title="t('admin.reject')"
+                  :disabled="busyId === r.id"
+                  @click="openRejectModal(r)"
+                >
+                  <XCircle class="w-3.5 h-3.5" />
+                  <span class="hidden md:inline">{{ t('admin.reject') }}</span>
                 </button>
                 <button
                   v-if="canDeleteReports"
@@ -662,6 +751,7 @@ function openOnMap(r) {
               <select v-model="editForm.status" class="select select-sm select-bordered w-full">
                 <option value="aktif">{{ t('status.aktif') }}</option>
                 <option value="selesai">{{ t('status.selesai') }}</option>
+                <option value="ditolak">{{ t('status.ditolak') }}</option>
               </select>
             </div>
             <label class="flex items-center gap-2 pt-5 cursor-pointer">
@@ -779,6 +869,80 @@ function openOnMap(r) {
         </form>
       </div>
       <form method="dialog" class="modal-backdrop" @click="createOpen = false">
+        <button type="button" tabindex="-1">{{ t('app.close') }}</button>
+      </form>
+    </dialog>
+
+    <!-- Modal Tolak Laporan Warga -->
+    <dialog
+      class="modal z-[1200]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="admin-reject-modal-title"
+      :open="Boolean(rejectTarget)"
+      :class="{ 'modal-open': Boolean(rejectTarget) }"
+    >
+      <div
+        v-if="rejectTarget"
+        ref="rejectModalRef"
+        tabindex="-1"
+        class="modal-box max-w-md border border-base-300 bg-base-100 space-y-4"
+      >
+        <button type="button" class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3" @click="rejectTarget = null">
+          <X class="w-4 h-4" />
+        </button>
+        <div>
+          <h3 id="admin-reject-modal-title" class="font-display font-bold text-lg text-error flex items-center gap-2">
+            <XCircle class="w-5 h-5" />
+            <span>{{ t('admin.rejectTitle') }}</span>
+          </h3>
+          <p class="text-xs text-base-content/75 mt-1 truncate">{{ rejectTarget.title }}</p>
+        </div>
+
+        <form class="space-y-3 text-xs" @submit.prevent="confirmRejectReport">
+          <div>
+            <label for="admin-reject-reason" class="block font-mono uppercase mb-1">
+              {{ t('admin.rejectReasonLabel') }}
+            </label>
+            <textarea
+              id="admin-reject-reason"
+              v-model="rejectReason"
+              data-testid="admin-reject-reason-input"
+              rows="3"
+              maxlength="500"
+              class="textarea textarea-sm textarea-bordered w-full"
+              :placeholder="t('admin.rejectReasonPh')"
+            />
+            <div class="flex flex-wrap gap-1 mt-1.5">
+              <button
+                v-for="tpl in rejectTemplates"
+                :key="tpl"
+                type="button"
+                class="btn btn-xs h-5 min-h-0 px-1.5 btn-ghost border border-base-300 text-[11px]"
+                @click="rejectReason = tpl"
+              >
+                <Sparkles class="w-2.5 h-2.5 text-error" />
+                <span class="truncate max-w-52">{{ tpl }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" class="btn btn-sm btn-ghost" :disabled="rejectBusy" @click="rejectTarget = null">
+              {{ t('app.cancel') }}
+            </button>
+            <button
+              type="submit"
+              data-testid="admin-confirm-reject-btn"
+              class="btn btn-sm btn-error"
+              :disabled="rejectBusy"
+            >
+              {{ rejectBusy ? t('app.loading') : t('admin.reject') }}
+            </button>
+          </div>
+        </form>
+      </div>
+      <form method="dialog" class="modal-backdrop" @click="rejectTarget = null">
         <button type="button" tabindex="-1">{{ t('app.close') }}</button>
       </form>
     </dialog>

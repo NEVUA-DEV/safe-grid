@@ -250,8 +250,11 @@ export async function createVerifiedReportInFirestore({
   const apiBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
   const authHeader = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
 
+  let ratePrecondition = null
   const rateRes = await fetchImpl(`${apiBase}/userRateLimits/${encodeURIComponent(uid)}`, { headers: authHeader })
-  if (rateRes.ok) {
+  if (rateRes.status === 404) {
+    ratePrecondition = { exists: false }
+  } else if (rateRes.ok) {
     const rateDoc = await rateRes.json().catch(() => null)
     const ts = rateDoc?.fields?.lastReportAt?.timestampValue
     if (ts) {
@@ -260,6 +263,9 @@ export async function createVerifiedReportInFirestore({
         const retryAfter = Math.ceil((cooldownMs - elapsed) / 1000)
         return { ok: false, status: 429, error: 'rate-limited', retryAfter }
       }
+    }
+    if (typeof rateDoc?.updateTime === 'string' && rateDoc.updateTime.trim()) {
+      ratePrecondition = { updateTime: rateDoc.updateTime }
     }
   }
 
@@ -317,6 +323,9 @@ export async function createVerifiedReportInFirestore({
           lng: toFirestoreValue(reportData.lng, true),
           anonymous: toFirestoreValue(reportData.anonymous),
           imageUrl: toFirestoreValue(reportData.imageUrl),
+          status: toFirestoreValue('aktif'),
+          verified: toFirestoreValue(false),
+          adminNote: toFirestoreValue(''),
         },
       },
       updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
@@ -336,6 +345,7 @@ export async function createVerifiedReportInFirestore({
         fields: {},
       },
       updateTransforms: [{ fieldPath: 'lastReportAt', setToServerValue: 'REQUEST_TIME' }],
+      ...(ratePrecondition ? { currentDocument: ratePrecondition } : {}),
     },
   ]
 
@@ -346,6 +356,23 @@ export async function createVerifiedReportInFirestore({
   })
   const commitData = await commitRes.json().catch(() => ({}))
   if (!commitRes.ok) {
+    const errStatus = String(commitData?.error?.status || '')
+    const errMsg = String(commitData?.error?.message || '')
+    const isPreconditionFail =
+      (commitRes.status === 400 || commitRes.status === 409) &&
+      (errStatus === 'FAILED_PRECONDITION' ||
+        errStatus === 'ABORTED' ||
+        errStatus === 'ALREADY_EXISTS' ||
+        /precondition|update_time|exists/i.test(errMsg) ||
+        ratePrecondition !== null)
+    if (isPreconditionFail) {
+      return {
+        ok: false,
+        status: 429,
+        error: 'rate-limited',
+        retryAfter: Math.max(1, Math.ceil(cooldownMs / 1000)),
+      }
+    }
     console.error('[create-report] firestore commit error:', commitData)
     return { ok: false, status: 502, error: 'firestore-write-failed' }
   }

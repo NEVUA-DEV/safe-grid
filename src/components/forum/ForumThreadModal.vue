@@ -5,8 +5,10 @@ import { useModalDialog } from '@/composables/useModalDialog'
 import { FORUM_CATEGORIES } from '@/config/categories'
 import { DISTRICT_NAMES } from '@/config/districts'
 import { createForumThread, updateForumThread } from '@/stores/data'
+import { useAuth } from '@/stores/auth'
+import { processAndUploadImage, ALLOWED_IMAGE_MIMES } from '@/utils/imageUpload'
 import { FORUM_LIMITS } from '../../../shared/depokBoundary.js'
-import { MessageSquarePlus, X, AlertTriangle, MapPin, Send } from 'lucide-vue-next'
+import { MessageSquarePlus, X, AlertTriangle, MapPin, Send, ImagePlus, Trash2 } from 'lucide-vue-next'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -17,8 +19,11 @@ const props = defineProps({
 const emit = defineEmits(['close', 'saved'])
 
 const { t } = useI18n()
+const { state: authState } = useAuth()
 const modalBoxRef = ref(null)
+const fileInputRef = ref(null)
 const saving = ref(false)
+const photoBusy = ref(false)
 const errorMsg = ref('')
 
 let lastThreadPostedAt = 0
@@ -36,6 +41,7 @@ const isEditing = computed(() => Boolean(props.editingThread?.id))
 
 function resetForm() {
   errorMsg.value = ''
+  photoBusy.value = false
   if (props.editingThread) {
     form.title = props.editingThread.title || ''
     form.category = props.editingThread.category || 'isu'
@@ -59,11 +65,37 @@ watch(
 )
 
 function close() {
-  if (saving.value) return
+  if (saving.value || photoBusy.value) return
   emit('close')
 }
 
 useModalDialog(() => props.open, modalBoxRef, close)
+
+async function onPhotoSelected(e) {
+  const file = e.target?.files?.[0]
+  if (!file) return
+  photoBusy.value = true
+  errorMsg.value = ''
+  try {
+    const res = await processAndUploadImage(file, {
+      folder: 'forum',
+      uid: authState.user?.uid || 'citizen',
+    })
+    form.imageUrl = res.url
+  } catch (err) {
+    const code = err?.code || ''
+    if (code === 'invalid-image-type' || code === 'invalid-image-file') {
+      errorMsg.value = t('report.errPhotoType')
+    } else if (code === 'image-too-large') {
+      errorMsg.value = t('report.errPhotoSize')
+    } else {
+      errorMsg.value = t('app.error')
+    }
+  } finally {
+    if (e.target) e.target.value = ''
+    photoBusy.value = false
+  }
+}
 
 async function handleSubmit() {
   errorMsg.value = ''
@@ -236,6 +268,50 @@ async function handleSubmit() {
           />
         </div>
 
+        <!-- Lampiran Foto (Opsional) -->
+        <div class="space-y-1.5">
+          <span class="block text-xs font-mono uppercase text-base-content/75">{{ t('forum.photoLabel') }}</span>
+          <input
+            ref="fileInputRef"
+            data-testid="forum-photo-input"
+            type="file"
+            :accept="ALLOWED_IMAGE_MIMES.join(',')"
+            class="hidden"
+            @change="onPhotoSelected"
+          />
+          <div
+            v-if="form.imageUrl"
+            class="inline-flex items-start gap-3 p-2 rounded-xl border border-base-300 bg-base-200/40"
+          >
+            <img
+              :src="form.imageUrl"
+              :alt="form.title || t('forum.photoLabel')"
+              class="w-24 h-24 rounded-lg object-cover border border-base-300"
+            />
+            <button
+              type="button"
+              data-testid="forum-photo-remove"
+              class="btn btn-xs btn-ghost text-error gap-1"
+              @click="form.imageUrl = ''"
+            >
+              <Trash2 class="w-3.5 h-3.5" />
+              <span>{{ t('report.photoRemove') }}</span>
+            </button>
+          </div>
+          <div v-else>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline gap-1.5"
+              :disabled="photoBusy || saving"
+              @click="fileInputRef?.click()"
+            >
+              <ImagePlus class="w-4 h-4" />
+              <span>{{ photoBusy ? t('report.photoProcessing') : t('report.photoPick') }}</span>
+            </button>
+          </div>
+          <p class="text-[11px] text-base-content/70">{{ t('report.photoHint') }}</p>
+        </div>
+
         <!-- Etika Singkat -->
         <p class="text-[11px] text-base-content/70 bg-base-200/70 border border-base-300 rounded-xl px-3 py-2">
           {{ t('forum.etiquetteHint') }}
@@ -247,14 +323,14 @@ async function handleSubmit() {
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-1">
-          <button type="button" class="btn btn-sm btn-ghost" :disabled="saving" @click="close">
+          <button type="button" class="btn btn-sm btn-ghost" :disabled="saving || photoBusy" @click="close">
             {{ t('app.cancel') }}
           </button>
           <button
             type="submit"
             data-testid="forum-submit-thread-btn"
             class="btn btn-sm btn-primary gap-1.5"
-            :disabled="saving"
+            :disabled="saving || photoBusy"
           >
             <Send class="w-3.5 h-3.5" />
             <span>{{ saving ? t('app.loading') : isEditing ? t('app.save') : t('forum.publishBtn') }}</span>
