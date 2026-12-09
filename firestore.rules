@@ -169,7 +169,7 @@ service cloud.firestore {
     function validPublicReportFields(d) {
       return d.keys().hasOnly([
           'title', 'description', 'category', 'district', 'region', 'severity',
-          'lat', 'lng', 'anonymous', 'details', 'imageUrl',
+          'lat', 'lng', 'anonymous', 'details', 'imageUrl', 'hasPhoto',
           'upvotes', 'resolveVotes', 'verified', 'status', 'adminNote', 'createdAt'
         ])
         && d.title is string && d.title.size() >= 5 && d.title.size() <= 120
@@ -181,6 +181,7 @@ service cloud.firestore {
         && (d.category != 'keamanan' || d.anonymous == true)
         && validDetails(d.get('details', {}))
         && validImageUrl(d.get('imageUrl', ''))
+        && d.get('hasPhoto', false) is bool
         && inDepok(d.lat, d.lng)
         && d.upvotes is int && d.upvotes >= 0
         && d.resolveVotes is int && d.resolveVotes >= 0
@@ -279,6 +280,14 @@ service cloud.firestore {
         && !existsAfter(/databases/$(database)/documents/events/$(eventId)/rsvps/$(request.auth.uid));
     }
 
+    // Cooldown anti-spam tulis klien (jeda minimal 4 detik per akun pada Forum & Crowd Pulse)
+    function validWriteCooldown(uid) {
+      let path = /databases/$(database)/documents/userWriteCooldowns/$(uid);
+      return existsAfter(path)
+        && getAfter(path).data.lastWriteAt == request.time
+        && (!exists(path) || request.time >= get(path).data.lastWriteAt + duration.value(4, 's'));
+    }
+
     // Helper Forum Warga Depok
     function forumThreadPath(threadId) {
       return /databases/$(database)/documents/forumThreads/$(threadId);
@@ -289,14 +298,16 @@ service cloud.firestore {
         && d.body is string && d.body.size() >= 10 && d.body.size() <= 2000
         && d.category in ['isu', 'lingkungan', 'transportasi', 'rekomendasi', 'tanya', 'obrolan']
         && ((d.district == '' && d.region == '') || validRegionForDistrict(d.district, d.region))
-        && validImageUrl(d.get('imageUrl', ''));
+        && validImageUrl(d.get('imageUrl', ''))
+        && d.get('hasPhoto', false) is bool;
     }
 
     function validForumThreadCreate() {
       let d = request.resource.data;
       return isGoogleUser()
+        && validWriteCooldown(request.auth.uid)
         && d.keys().hasOnly([
-          'title', 'body', 'category', 'district', 'region', 'imageUrl',
+          'title', 'body', 'category', 'district', 'region', 'imageUrl', 'hasPhoto',
           'authorUid', 'authorName', 'authorPhoto', 'replyCount', 'likeCount',
           'pinned', 'locked', 'lastReplyByName', 'lastReplyPreview', 'lastActivityAt', 'createdAt'
         ])
@@ -317,7 +328,7 @@ service cloud.firestore {
       return isGoogleUser()
         && resource.data.authorUid == request.auth.uid
         && resource.data.get('locked', false) != true
-        && changed.hasOnly(['title', 'body', 'category', 'district', 'region', 'imageUrl', 'updatedAt'])
+        && changed.hasOnly(['title', 'body', 'category', 'district', 'region', 'imageUrl', 'hasPhoto', 'updatedAt'])
         && validForumThreadContent(d)
         && d.updatedAt == request.time;
     }
@@ -492,10 +503,52 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Cooldown anti-spam tulis klien (Forum & Crowd Pulse, jeda minimal 4 detik per UID)
+    match /userWriteCooldowns/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lastWriteAt'])
+        && request.resource.data.lastWriteAt == request.time;
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lastWriteAt'])
+        && request.resource.data.lastWriteAt == request.time
+        && request.time >= resource.data.lastWriteAt + duration.value(4, 's');
+      allow delete: if false;
+    }
+
+    // Foto bukti laporan warga (disimpan terpisah agar daftar 100 pin peta tetap ringan < 45 KB)
+    match /reportPhotos/{reportId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.get('authorId', '') == request.auth.uid)
+        || get(/databases/$(database)/documents/reports/$(reportId)).data.verified == true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['dataUrl', 'authorId', 'createdAt'])
+        && validImageUrl(request.resource.data.dataUrl)
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isModeratorOrAbove();
+    }
+
+    // Lampiran foto topik Forum Warga Depok (lazy-fetch terpisah dari dokumen daftar utas)
+    match /forumPhotos/{threadId} {
+      allow read: if true;
+      allow create, update: if isGoogleUser()
+        && request.resource.data.keys().hasOnly(['dataUrl', 'authorUid', 'createdAt'])
+        && request.resource.data.authorUid == request.auth.uid
+        && validImageUrl(request.resource.data.dataUrl)
+        && request.resource.data.createdAt == request.time
+        && getAfter(forumThreadPath(threadId)).data.authorUid == request.auth.uid;
+      allow delete: if isModeratorOrAbove()
+        || (isGoogleUser() && resource.data.authorUid == request.auth.uid);
+    }
+
     // facilityPulse (tanpa UID publik)
     match /facilityPulse/{facilityId} {
       allow read: if true;
       allow create: if isSignedIn()
+        && validWriteCooldown(request.auth.uid)
         && facilityId.size() >= 2 && facilityId.size() <= 64
         && request.resource.data.keys().hasOnly(['status', 'updatedAt', 'count'])
         && request.resource.data.status in ['lancar', 'ramai', 'padat', 'banjir']
@@ -503,6 +556,7 @@ service cloud.firestore {
         && request.resource.data.get('count', 1) == 1
         && request.resource.data.updatedAt == request.time;
       allow update: if isSignedIn()
+        && validWriteCooldown(request.auth.uid)
         && facilityId.size() >= 2 && facilityId.size() <= 64
         && request.resource.data.keys().hasOnly(['status', 'updatedAt', 'count'])
         && request.resource.data.status in ['lancar', 'ramai', 'padat', 'banjir']
@@ -595,6 +649,7 @@ service cloud.firestore {
       match /replies/{replyId} {
         allow read: if true;
         allow create: if isGoogleUser()
+          && validWriteCooldown(request.auth.uid)
           && request.resource.data.keys().hasOnly([
             'body', 'authorUid', 'authorName', 'authorPhoto',
             'replyToReplyId', 'replyToAuthorUid', 'replyToAuthorName', 'createdAt'

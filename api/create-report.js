@@ -6,10 +6,19 @@ import {
   verifyFirebaseIdToken,
   createGoogleAccessToken,
   createVerifiedReportInFirestore,
+  cancelPendingReportInFirestore,
 } from '../shared/firebaseServerRest.js'
 
-export async function handleCreateReport({ method, headers, body, ip = '', env = {}, fetchImpl = globalThis.fetch }) {
-  if (method !== 'POST') {
+export async function handleCreateReport({
+  method,
+  headers,
+  body,
+  query = {},
+  ip = '',
+  env = {},
+  fetchImpl = globalThis.fetch,
+}) {
+  if (method !== 'POST' && method !== 'DELETE') {
     return { status: 405, payload: { success: false, error: 'method-not-allowed' } }
   }
 
@@ -22,6 +31,34 @@ export async function handleCreateReport({ method, headers, body, ip = '', env =
   }
   if (authCheck.isAnonymous && !authCheck.customClaims?.admin) {
     return { status: 403, payload: { success: false, error: 'anonymous-not-allowed' } }
+  }
+
+  if (method === 'DELETE') {
+    const reportId = String(body?.reportId || query?.id || '').trim()
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(reportId)) {
+      return { status: 400, payload: { success: false, error: 'invalid-report-id' } }
+    }
+    const sa = getServiceAccount(env)
+    if (!sa) {
+      return { status: 503, payload: { success: false, error: 'server-firebase-admin-not-configured' } }
+    }
+    try {
+      const accessToken = await createGoogleAccessToken(sa, fetchImpl)
+      const cancelRes = await cancelPendingReportInFirestore({
+        projectId: sa.project_id,
+        accessToken,
+        uid: authCheck.uid,
+        reportId,
+        fetchImpl,
+      })
+      if (!cancelRes.ok) {
+        return { status: cancelRes.status, payload: { success: false, error: cancelRes.error } }
+      }
+      return { status: 200, payload: { success: true, id: reportId } }
+    } catch (err) {
+      console.error('[cancel-report] server error:', err)
+      return { status: 502, payload: { success: false, error: 'server-write-error' } }
+    }
   }
 
   const turnstileToken = body?.turnstileToken
@@ -60,7 +97,13 @@ export async function handleCreateReport({ method, headers, body, ip = '', env =
     }
     return {
       status: 201,
-      payload: { success: true, id: writeRes.id, lat: validated.data.lat, lng: validated.data.lng },
+      payload: {
+        success: true,
+        id: writeRes.id,
+        lat: validated.data.lat,
+        lng: validated.data.lng,
+        hasPhoto: Boolean(writeRes.hasPhoto),
+      },
     }
   } catch (err) {
     console.error('[create-report] server error:', err)
@@ -77,6 +120,7 @@ export default async function handler(req, res) {
     method: req.method,
     headers: req.headers,
     body: req.body,
+    query: req.query,
     ip,
     env: process.env,
   })
