@@ -138,8 +138,13 @@ let forumLiveItems = []
 let forumOlderItems = []
 let forumTailDoc = null
 let forumHeadDoc = null
+let publicForumRefCount = 0
 let authWatcherBound = false
 let currentReportsIncludeUnverified = false
+let lastCountsFetchedAt = 0
+let lastCountsIncludeUnverified = null
+let rsvpBackfilledForUid = ''
+const COUNTS_TTL_MS = 60_000
 const knownIds = new Set()
 
 function mergeReports() {
@@ -151,15 +156,31 @@ function mergeReports() {
   store.reports = sortByNewest([...byId.values()])
 }
 
-export async function refreshCounts(forceIncludeUnverified) {
+export async function refreshCounts(forceIncludeUnverified, opts = {}) {
   try {
-    if (typeof api.getReportCounts === 'function') {
-      const { state } = useAuth()
-      const includeUnverified =
-        typeof forceIncludeUnverified === 'boolean' ? forceIncludeUnverified : Boolean(state.isAdmin)
-      const counts = await api.getReportCounts({ includeUnverified })
-      store.serverCounts = counts ? { ...counts, includeUnverified } : null
+    if (typeof api.getReportCounts !== 'function') return
+    const { state } = useAuth()
+    const includeUnverified =
+      typeof forceIncludeUnverified === 'boolean' ? forceIncludeUnverified : Boolean(state.isAdmin)
+
+    // Jika seluruh laporan sudah termuat di memori (!store.hasMore) dan tidak dipaksa, hemat 3-4 query agregasi
+    if (!opts.force && !store.hasMore) {
+      store.serverCounts = null
+      return
     }
+    const now = Date.now()
+    if (
+      !opts.force &&
+      store.serverCounts &&
+      lastCountsIncludeUnverified === includeUnverified &&
+      now - lastCountsFetchedAt < COUNTS_TTL_MS
+    ) {
+      return
+    }
+    const counts = await api.getReportCounts({ includeUnverified })
+    lastCountsFetchedAt = Date.now()
+    lastCountsIncludeUnverified = includeUnverified
+    store.serverCounts = counts ? { ...counts, includeUnverified } : null
   } catch (err) {
     store.serverCounts = null
     console.warn('[counts] gagal mengambil total server:', err)
@@ -208,7 +229,11 @@ function attachReportsListener(includeUnverified = false) {
       store.error = null
       store.loading = false
       store.lastSyncedAt = Date.now()
-      refreshCounts(currentReportsIncludeUnverified)
+      if (store.hasMore) {
+        refreshCounts(currentReportsIncludeUnverified)
+      } else {
+        store.serverCounts = null
+      }
     },
     (err) => {
       console.error('[sync:reports]', err)
@@ -225,7 +250,10 @@ function attachReportsListener(includeUnverified = false) {
 }
 
 async function syncEventRsvpsForUser(uid) {
-  if (!uid || !store.events.length || typeof api.getEventRsvpStatus !== 'function') return
+  if (!uid || rsvpBackfilledForUid === uid || !store.events.length || typeof api.getEventRsvpStatus !== 'function') {
+    return
+  }
+  rsvpBackfilledForUid = uid
   try {
     const checks = await Promise.all(
       store.events.map(async (ev) => ({
@@ -233,7 +261,10 @@ async function syncEventRsvpsForUser(uid) {
         joined: await api.getEventRsvpStatus(ev.id, uid),
       })),
     )
-    store.myEventRsvpIds = checks.filter((c) => c.joined).map((c) => c.id)
+    const foundIds = checks.filter((c) => c.joined).map((c) => c.id)
+    if (foundIds.length) {
+      store.myEventRsvpIds = [...new Set([...store.myEventRsvpIds, ...foundIds])]
+    }
   } catch (err) {
     console.warn('[eventRsvps]', err)
   }
@@ -293,8 +324,10 @@ function teardownForumListeners() {
 }
 
 function attachForumListeners(uid, isGoogle, isAdmin) {
+  const wantPublicThreads = publicForumRefCount > 0
+  const wantThreads = wantPublicThreads || Boolean(uid && (isGoogle || isAdmin))
   teardownForumListeners()
-  if (!uid || (!isGoogle && !isAdmin)) return
+  if (!wantThreads) return
 
   if (typeof api.subscribeForumThreads === 'function') {
     store.forumLoading = true
@@ -321,7 +354,7 @@ function attachForumListeners(uid, isGoogle, isAdmin) {
     )
   }
 
-  if (isGoogle && typeof api.subscribeMyForumThreads === 'function') {
+  if (uid && isGoogle && typeof api.subscribeMyForumThreads === 'function') {
     unsubMyForumThreads = api.subscribeMyForumThreads(
       uid,
       (list) => {
@@ -331,7 +364,7 @@ function attachForumListeners(uid, isGoogle, isAdmin) {
     )
   }
 
-  if (isGoogle && typeof api.subscribeForumNotifications === 'function') {
+  if (uid && isGoogle && typeof api.subscribeForumNotifications === 'function') {
     unsubForumNotifs = api.subscribeForumNotifications(
       uid,
       (list) => {
@@ -339,6 +372,22 @@ function attachForumListeners(uid, isGoogle, isAdmin) {
       },
       (err) => console.warn('[sync:forumNotifications]', err),
     )
+  }
+}
+
+export function retainPublicForumSubscription() {
+  publicForumRefCount += 1
+  if (!unsubForumThreads) {
+    const { state } = useAuth()
+    attachForumListeners(state.user?.uid, isGoogleSession(state.user), Boolean(state.isAdmin))
+  }
+}
+
+export function releasePublicForumSubscription() {
+  publicForumRefCount = Math.max(0, publicForumRefCount - 1)
+  const { state } = useAuth()
+  if (publicForumRefCount === 0 && !state.user?.uid) {
+    teardownForumListeners()
   }
 }
 
@@ -400,6 +449,7 @@ function bindAuthSubscriptions() {
       store.resolvedIds = []
       store.myEventRsvpIds = []
       store.adminLogs = []
+      rsvpBackfilledForUid = ''
 
       if (uid && typeof api.subscribeMyReports === 'function') {
         unsubMyReports = api.subscribeMyReports(
@@ -485,7 +535,9 @@ function attachListeners() {
       (list) => {
         store.events = list || []
         const { state } = useAuth()
-        if (state.user?.uid) syncEventRsvpsForUser(state.user.uid)
+        if (store.events.length && state.user?.uid && !store.myEventRsvpIds.length) {
+          syncEventRsvpsForUser(state.user.uid)
+        }
       },
       (err) => console.warn('[sync:events]', err),
     )
@@ -756,10 +808,31 @@ export async function voteResolved(report) {
   }
 }
 
+const PULSE_COOLDOWN_MS = 60_000
+const lastPulseByFacility = new Map()
+
+export function resetPulseCooldowns() {
+  lastPulseByFacility.clear()
+}
+
 export async function setPulse(facilityId, status) {
   const user = requireUser()
-  if (!user) return
-  await run(() => api.setPulse(facilityId, status, user.uid), t('pulse.thanks'))
+  if (!user || !facilityId) return
+  const key = `${user.uid}::${facilityId}`
+  const now = Date.now()
+  const prevAt = lastPulseByFacility.get(key) || 0
+  if (prevAt && now - prevAt < PULSE_COOLDOWN_MS) {
+    const waitSec = Math.ceil((PULSE_COOLDOWN_MS - (now - prevAt)) / 1000)
+    toast(t('report.errCooldown', { s: waitSec }), 'warning')
+    return
+  }
+  const existing = store.pulse[facilityId]
+  const existingFresh = existing && (now - toMillis(existing.updatedAt)) < 3 * 3600 * 1000
+  const nextCount = existingFresh && existing.status === status ? Math.min(999, (Number(existing.count) || 1) + 1) : 1
+  const ok = await run(() => api.setPulse(facilityId, status, user.uid, nextCount), t('pulse.thanks'))
+  if (ok) {
+    lastPulseByFacility.set(key, Date.now())
+  }
 }
 
 export async function toggleEventRsvp(ev) {

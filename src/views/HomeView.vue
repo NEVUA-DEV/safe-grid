@@ -171,7 +171,7 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
                 type="button"
                 data-tour="layers-toggle"
                 class="btn btn-xs sm:btn-sm rounded-full sg-chip gap-1.5 border-none hover:bg-base-100 whitespace-nowrap shrink-0 sg-anim-btn sg-btn-sliders"
-                :class="{ 'ring-2 ring-primary/40 text-primary': ui.sidebarOpen }"
+                :class="{ 'ring-2 ring-primary/40 text-primary': ui.sidebarOpen, 'lg:hidden': ui.sidebarOpen }"
                 :aria-expanded="ui.sidebarOpen"
                 @click="ui.sidebarOpen = !ui.sidebarOpen"
               >
@@ -213,7 +213,7 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
                 type="button"
                 data-tour="radar-btn"
                 class="btn btn-xs sm:btn-sm rounded-full gap-1.5 border-none shrink-0 sg-anim-btn sg-btn-radar"
-                :class="ui.radar.active ? 'btn-secondary shadow-md' : 'sg-chip hover:bg-base-100'"
+                :class="[ui.radar.active ? 'btn-secondary shadow-md' : 'sg-chip hover:bg-base-100', { 'lg:hidden': ui.sidebarOpen }]"
                 :aria-pressed="ui.radar.active"
                 @click="ui.sidebarTab = 'radar'; ui.sidebarOpen = true"
               >

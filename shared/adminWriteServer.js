@@ -11,6 +11,7 @@ import { toFirestoreValue } from './firebaseServerRest.js'
 import { verifyAdminCaller } from './adminAccountsServer.js'
 
 const SAFE_DOC_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
+const OPERATOR_ALLOWED_ACTIONS = new Set(['createReport', 'updateReport', 'deletePulse', 'addAdminLog'])
 
 function isValidDocId(id) {
   return typeof id === 'string' && SAFE_DOC_ID_RE.test(id)
@@ -130,6 +131,10 @@ export async function handleAdminWriteRequest({
   const action = typeof body?.action === 'string' ? body.action.trim() : ''
   const rawId = typeof body?.id === 'string' ? body.id.trim() : ''
   const data = body?.data
+
+  if (caller.role === 'operator' && action && !OPERATOR_ALLOWED_ACTIONS.has(action)) {
+    return { status: 403, payload: { success: false, error: 'insufficient-admin-role' } }
+  }
 
   try {
     switch (action) {

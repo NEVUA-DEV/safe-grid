@@ -15,6 +15,7 @@ import {
   startAfter,
   where,
   serverTimestamp,
+  Timestamp,
   increment,
   writeBatch,
 } from 'firebase/firestore'
@@ -319,8 +320,11 @@ export const firebaseDb = {
       onError?.(createApiError('firebase-not-configured'))
       return () => {}
     }
+    // Hanya baca dokumen Crowd Pulse dalam jendela aktif 3 jam terakhir untuk menghemat kuota read Firestore
+    const cutoff = Timestamp.fromMillis(Date.now() - 3 * 3600 * 1000)
+    const q = query(collection(db, 'facilityPulse'), where('updatedAt', '>=', cutoff))
     return onSnapshot(
-      collection(db, 'facilityPulse'),
+      q,
       (snap) => {
         const map = {}
         snap.forEach((d) => (map[d.id] = d.data({ serverTimestamps: 'estimate' })))
@@ -367,8 +371,13 @@ export const firebaseDb = {
     await batch.commit()
   },
 
-  async setPulse(facilityId, status) {
-    await setDoc(doc(db, 'facilityPulse', facilityId), { status, updatedAt: serverTimestamp() })
+  async setPulse(facilityId, status, _userId, count = 1) {
+    const safeCount = Number.isInteger(count) && count >= 1 ? count : 1
+    await setDoc(doc(db, 'facilityPulse', facilityId), {
+      status,
+      count: safeCount,
+      updatedAt: serverTimestamp(),
+    })
   },
 
   async adminDeletePulse(facilityId) {
@@ -501,14 +510,13 @@ export const firebaseDb = {
     )
   },
 
-  subscribeMyEventRsvps(_uid, cb, onError) {
-    // Status RSVP dicek per event melalui syncEventRsvpsForUser agar tidak butuh indeks collectionGroup
-    try {
-      cb(new Set())
-    } catch (err) {
-      onError?.(err)
-    }
-    return () => {}
+  subscribeMyEventRsvps(uid, cb, onError) {
+    if (!db || !uid) return () => {}
+    return onSnapshot(
+      collection(db, 'userEventRsvps', uid, 'items'),
+      (snap) => cb(new Set(snap.docs.map((d) => d.id))),
+      (err) => onError?.(err),
+    )
   },
 
   async getEventRsvpStatus(eventId, uid) {
@@ -520,12 +528,15 @@ export const firebaseDb = {
   async toggleEventRsvp(eventId, userId, currentlyJoined) {
     const batch = writeBatch(db)
     const rsvpRef = doc(db, 'events', eventId, 'rsvps', userId)
+    const userIdxRef = doc(db, 'userEventRsvps', userId, 'items', eventId)
     const evRef = doc(db, 'events', eventId)
     if (currentlyJoined) {
       batch.delete(rsvpRef)
+      batch.delete(userIdxRef)
       batch.update(evRef, { rsvpCount: increment(-1) })
     } else {
       batch.set(rsvpRef, { createdAt: serverTimestamp() })
+      batch.set(userIdxRef, { createdAt: serverTimestamp() })
       batch.update(evRef, { rsvpCount: increment(1) })
     }
     await batch.commit()
@@ -966,30 +977,50 @@ export const firebaseDb = {
   },
 
   async checkIsAdmin(userId) {
-    if (!userId || !db) return false
+    const profile = await this.getAdminProfile(userId)
+    return profile.isAdmin
+  },
+
+  async getAdminRole(userId) {
+    const profile = await this.getAdminProfile(userId)
+    return profile.isAdmin ? profile.role : ''
+  },
+
+  async getAdminProfile(userId) {
+    if (!userId || !db) return { isAdmin: false, role: '' }
+    const allowedRoles = ['superadmin', 'moderator', 'operator']
     let docStatus = null
+    let docRole = ''
     try {
       const snap = await getDoc(doc(db, 'admins', userId))
       if (snap.exists()) {
-        docStatus = snap.data()?.active !== false
+        const data = snap.data() || {}
+        docStatus = data.active !== false
+        docRole = allowedRoles.includes(data.role) ? data.role : 'moderator'
       }
     } catch {
       // Lanjut periksa custom claim jika dokumen admins belum bisa dibaca sementara
     }
-    if (docStatus === false) return false
-    if (docStatus === true) return true
+    if (docStatus === false) return { isAdmin: false, role: '' }
+    if (docStatus === true) return { isAdmin: true, role: docRole || 'moderator' }
 
     try {
       const currentUser = auth.currentUser
       if (currentUser && currentUser.uid === userId) {
         const tokenRes = await currentUser.getIdTokenResult()
-        if (tokenRes?.claims?.admin === true) return true
+        if (tokenRes?.claims?.admin === true) {
+          const claimRole = tokenRes.claims.role
+          return { isAdmin: true, role: allowedRoles.includes(claimRole) ? claimRole : 'superadmin' }
+        }
         const freshRes = await currentUser.getIdTokenResult(true)
-        if (freshRes?.claims?.admin === true) return true
+        if (freshRes?.claims?.admin === true) {
+          const claimRole = freshRes.claims.role
+          return { isAdmin: true, role: allowedRoles.includes(claimRole) ? claimRole : 'superadmin' }
+        }
       }
     } catch {
       /* abaikan */
     }
-    return false
+    return { isAdmin: false, role: '' }
   },
 }

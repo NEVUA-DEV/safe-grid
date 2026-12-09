@@ -6,3 +6,11 @@ import { initIconMotion } from './lib/iconMotion'
 
 initIconMotion()
 createApp(App).use(router).mount('#app')
+
+if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('[pwa] registrasi service worker gagal:', err)
+    })
+  })
+}

@@ -428,8 +428,8 @@ export function createMockApi() {
       }
     },
 
-    async setPulse(facilityId, status) {
-      state.pulse[facilityId] = { status, updatedAt: Date.now() }
+    async setPulse(facilityId, status, _uid, count = 1) {
+      state.pulse[facilityId] = { status, count, updatedAt: Date.now() }
       for (const cb of pulseListeners) cb({ ...state.pulse })
     },
 
@@ -916,6 +916,13 @@ export function createMockApi() {
       if (!uid) return false
       if (uid === 'admin-root') return true
       return extraAdmins.some((a) => a.uid === uid && a.active)
+    },
+
+    async getAdminRole(uid) {
+      if (!uid) return ''
+      if (uid === 'admin-root') return 'superadmin'
+      const found = extraAdmins.find((a) => a.uid === uid && a.active)
+      return found?.role || ''
     },
   }
 

@@ -39,6 +39,9 @@
 5. [Endpoint API Serverless](#endpoint-api-serverless)
 6. [Tech Stack](#tech-stack)
 7. [Cakupan Dataset & Sumber Data](#cakupan-dataset--sumber-data)
+8. [Panduan Instalasi & Menjalankan Secara Lokal](#panduan-instalasi--menjalankan-secara-lokal)
+9. [Pengujian & Kualitas Kode](#pengujian--kualitas-kode)
+10. [Panduan Deploy ke Production](#panduan-deploy-ke-production)
 
 ---
 
@@ -101,7 +104,7 @@
 | :--- | :--- | :--- | :--- |
 | `/` | Peta Interaktif (`HomeView`) | Publik | Peta 2 layer, klasterisasi, pencarian, Radar, filter aksesibilitas, mode daftar, dan panel detail |
 | `/events` | Event & Agenda (`EventsView`) | Publik (RSVP butuh login) | Daftar agenda Kota Depok, filter, RSVP warga, dan ekspor kalender `.ics` |
-| `/forum` | Forum Warga (`ForumView`) | Akun Google terverifikasi | Diskusi warga per kategori & kecamatan, balasan, suka, dan notifikasi |
+| `/forum` | Forum Warga (`ForumView`) | Publik (Aksi tulis butuh login Google) | Diskusi warga per kategori & kecamatan, balasan, suka, dan notifikasi |
 | `/stats` | Statistik Terbuka (`StatsView`) | Publik | KPI laporan, grafik analitik wilayah berbasis data BPS, dan *Crowd Pulse* aktif |
 | `/dashboard` | Dashboard Warga (`DashboardView`) | Akun Google terverifikasi | Pantauan laporan pribadi, RSVP event, aktivitas forum, dan kecamatan domisili |
 | `/about` | Tentang (`AboutView`) | Publik | Profil pilot city Depok, kategori isu, fitur, tech stack, dan akses ulang tutorial |
@@ -149,7 +152,15 @@ flowchart LR
 
 ## Endpoint API Serverless
 
-Seluruh endpoint berada di direktori [`api/`](./api/) dan dijalankan langsung sebagai **Vercel Serverless Functions** di production, serta otomatis dilayani oleh middleware `localVercelApi` di [`vite.config.js`](./vite.config.js) saat menjalankan `npm run dev`.
+Seluruh endpoint berada di direktori [`api/`](./api/) dan dijalankan langsung sebagai **Vercel Serverless Functions** (`region: sin1` Singapura) di production, serta otomatis dilayani oleh middleware `localVercelApi` di [`vite.config.js`](./vite.config.js) saat menjalankan `npm run dev`.
+
+| Endpoint | Metode | Autentikasi & Proteksi | Fungsi |
+| :--- | :---: | :--- | :--- |
+| `/api/verify-turnstile` | `POST` | Cloudflare Turnstile Secret + Validasi `action` | Memverifikasi token anti-bot sebelum login Google (`verify_account`) |
+| `/api/create-report` | `POST` | Bearer Firebase ID Token (Non-Anonim) + Turnstile + Rate Limit 15 dtk | Memvalidasi poligon 39 simpul Kota Depok, menyamarkan koordinat keamanan, dan menulis laporan warga dalam status pre-moderasi (`verified: false`) |
+| `/api/admin-login` | `POST` | Turnstile (`admin_login`) + Rate Limit Brute-Force + PBKDF2-SHA256 | Memverifikasi kredensial admin root/sub-admin dan menerbitkan Firebase Custom Token (`admin: true`) |
+| `/api/admin-accounts` | `GET` `POST` `PATCH` `DELETE` | Bearer ID Token + RBAC Khusus `superadmin` | Manajemen multi-admin (kredensial PBKDF2 maupun promosi UID/email Google) serta pencabutan akses instan |
+| `/api/admin-write` | `POST` | Bearer ID Token + Matriks RBAC (`operator` / `moderator` / `superadmin`) | Operasi tulis tervalidasi untuk moderasi laporan, fasilitas publik, agenda kota, teks pengumuman, moderasi forum, dan log audit |
 
 ---
 
@@ -187,6 +198,55 @@ Dataset fasilitas di [`src/data/depokFacilities.json`](./src/data/depokFacilitie
 - **KAI Commuter** (Jaringan KRL Jabodetabek) & **LRT Jabodebek** (Lin Cibubur — Stasiun Harjamukti)
 - **Kementerian Kesehatan RI** (Direktori RS Online) & **Kemendikdasmen RI** (Dapodik Kota Depok)
 - **OpenStreetMap / Nominatim** (Referensi batas wilayah `relation/14525364` & koordinat gerbang akses)
+
+---
+
+## Panduan Instalasi & Menjalankan Secara Lokal
+
+1. **Prasyarat:** Node.js `>= 20.19.0` (direkomendasikan Node 22 LTS) dan proyek Firebase (Authentication Google + Cloud Firestore).
+2. **Instal dependensi:**
+   ```bash
+   npm install
+   ```
+3. **Salin konfigurasi environment:**
+   ```bash
+   cp .env.example .env.local
+   ```
+   Isi kredensial klien Firebase (`VITE_FIREBASE_*`), Service Account server (`FIREBASE_SERVICE_ACCOUNT_JSON` atau pasangan `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` + `FIREBASE_PROJECT_ID`), kredensial admin utama (`ADMIN_USERNAME`, `ADMIN_PASSWORD`), dan kunci Cloudflare Turnstile (`VITE_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`).
+4. **Jalankan server pengembangan (termasuk simulasi lokal `/api/*`):**
+   ```bash
+   npm run dev
+   ```
+5. *(Opsional)* **Semai data laporan terverifikasi contoh untuk demo:**
+   ```bash
+   node --env-file=.env.local scripts/seedDemoReports.js
+   ```
+
+---
+
+## Pengujian & Kualitas Kode
+
+Jalankan rangkaian pemeriksaan lengkap (ESLint + Vitest + Production Build + generasi Service Worker PWA):
+
+```bash
+npm run lint     # Pemeriksaan statis ESLint (Vue 3 + Node Serverless)
+npm run test     # Pengujian unit, keamanan API/RBAC, poligon spasial, forum, pencarian & alur UI
+npm run build    # Build produksi Vite + pembuatan Service Worker PWA offline (dist/sw.js)
+npm run check    # Menjalankan ketiganya secara berurutan
+```
+
+---
+
+## Panduan Deploy ke Production
+
+1. **Deploy Aturan & Indeks Cloud Firestore:**
+   ```bash
+   firebase deploy --only firestore:rules,firestore:indexes
+   ```
+2. **Deploy Frontend & Serverless API ke Vercel:**
+   - Hubungkan repositori ke **Vercel** (Framework Preset: **Vite**, Node.js Version: **22.x**).
+   - Konfigurasi [`vercel.json`](./vercel.json) otomatis mengarahkan eksekusi fungsi `/api/*` ke region **`sin1` (Singapura)**, menerapkan *immutable cache* aset, *no-cache* untuk `/sw.js`, dan *security headers*.
+   - Tambahkan seluruh variabel dari `.env.example` ke **Vercel Project Settings → Environment Variables**, serta daftarkan domain produksi Anda di **Firebase Auth → Authorized domains** dan **Cloudflare Turnstile → Hostname Management**.
 
 ---
 
