@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { verifyTurnstileToken } from '../shared/turnstileServer.js'
 import { handleVerifyTurnstile } from '../api/verify-turnstile.js'
 import { handleCreateReport } from '../api/create-report.js'
-import { handleAdminLogin } from '../shared/adminAuthServer.js'
+import { handleAdminLogin, resetAdminLoginRateLimit } from '../shared/adminAuthServer.js'
 import {
   hashAdminPassword,
   verifyAdminPassword,
@@ -74,6 +74,32 @@ describe('Turnstile & /api/create-report server security', () => {
     })
     expect(mismatch.status).toBe(403)
     expect(mismatch.payload.errors).toContain('action-mismatch')
+
+    const emptyActionBypass = await handleVerifyTurnstile({
+      method: 'POST',
+      body: { token: 'ok-tok', action: 'verify_account' },
+      env: { TURNSTILE_SECRET_KEY: 'real-secret' },
+      fetchImpl: async () => new Response(JSON.stringify({ success: true, action: '' }), { status: 200 }),
+    })
+    expect(emptyActionBypass.status).toBe(403)
+    expect(emptyActionBypass.payload.errors).toContain('action-mismatch')
+  })
+
+  it('rejects anonymous Firebase sessions on /api/create-report (403)', async () => {
+    const res = await handleCreateReport({
+      method: 'POST',
+      headers: { authorization: 'Bearer anon-id-token' },
+      body: { report: {}, turnstileToken: 'tok' },
+      env: { VITE_FIREBASE_API_KEY: 'api-key', TURNSTILE_SECRET_KEY: 'sec' },
+      fetchImpl: async (url) => {
+        if (String(url).includes('identitytoolkit.googleapis.com')) {
+          return new Response(JSON.stringify({ users: [{ localId: 'anon-uid-1', providerUserInfo: [] }] }), { status: 200 })
+        }
+        throw new Error('Unexpected fetch: ' + url)
+      },
+    })
+    expect(res.status).toBe(403)
+    expect(res.payload.error).toBe('anonymous-not-allowed')
   })
 
   it('rejects unauthenticated report creation (401)', async () => {
@@ -90,7 +116,7 @@ describe('Turnstile & /api/create-report server security', () => {
   it('rejects report creation when Turnstile verification fails (403)', async () => {
     const mockFetch = vi.fn(async (url) => {
       if (String(url).includes('identitytoolkit.googleapis.com')) {
-        return new Response(JSON.stringify({ users: [{ localId: 'user-123' }] }), { status: 200 })
+        return new Response(JSON.stringify({ users: [{ localId: 'user-123', email: 'warga@depok.id' }] }), { status: 200 })
       }
       if (String(url).includes('challenges.cloudflare.com/turnstile')) {
         return new Response(JSON.stringify({ success: false, 'error-codes': ['invalid-input-response'] }), {
@@ -125,7 +151,7 @@ describe('Turnstile & /api/create-report server security', () => {
   it('rejects coordinates outside the Depok polygon before touching Firestore', async () => {
     const mockFetch = vi.fn(async (url) => {
       if (String(url).includes('identitytoolkit.googleapis.com')) {
-        return new Response(JSON.stringify({ users: [{ localId: 'user-123' }] }), { status: 200 })
+        return new Response(JSON.stringify({ users: [{ localId: 'user-123', email: 'warga@depok.id' }] }), { status: 200 })
       }
       if (String(url).includes('challenges.cloudflare.com/turnstile')) {
         return new Response(JSON.stringify({ success: true, action: 'create_report' }), { status: 200 })
@@ -162,7 +188,7 @@ describe('Turnstile & /api/create-report server security', () => {
     const mockFetch = vi.fn(async (url, opts) => {
       const u = String(url)
       if (u.includes('identitytoolkit.googleapis.com')) {
-        return new Response(JSON.stringify({ users: [{ localId: 'uid-secret-999' }] }), { status: 200 })
+        return new Response(JSON.stringify({ users: [{ localId: 'uid-secret-999', email: 'warga@depok.id' }] }), { status: 200 })
       }
       if (u.includes('challenges.cloudflare.com/turnstile')) {
         return new Response(JSON.stringify({ success: true, action: 'create_report' }), { status: 200 })
@@ -232,7 +258,7 @@ describe('Turnstile & /api/create-report server security', () => {
     const mockFetch = vi.fn(async (url) => {
       const u = String(url)
       if (u.includes('identitytoolkit.googleapis.com')) {
-        return new Response(JSON.stringify({ users: [{ localId: 'uid-fast' }] }), { status: 200 })
+        return new Response(JSON.stringify({ users: [{ localId: 'uid-fast', email: 'warga@depok.id' }] }), { status: 200 })
       }
       if (u.includes('challenges.cloudflare.com/turnstile')) {
         return new Response(JSON.stringify({ success: true }), { status: 200 })
@@ -397,7 +423,8 @@ describe('/api/admin-login server credential & Turnstile verification', () => {
     expect(noFirebase.payload.error).toBe('server-firebase-admin-not-configured')
   })
 
-  it('rejects invalid admin credentials with 401 and issues Firebase custom token for valid credentials', async () => {
+  it('rejects invalid admin credentials with 401, blocks brute-force attempts with 429, and issues Firebase custom token for valid credentials', async () => {
+    resetAdminLoginRateLimit()
     const sa = await generateTestServiceAccount()
     const env = {
       ADMIN_USERNAME: 'test-admin',
@@ -408,26 +435,59 @@ describe('/api/admin-login server credential & Turnstile verification', () => {
       FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(sa),
     }
 
+    const failFetch = async (url) => {
+      const u = String(url)
+      if (u.includes('challenges.cloudflare.com/turnstile')) {
+        return new Response(JSON.stringify({ success: true, action: 'admin_login' }), { status: 200 })
+      }
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return new Response(JSON.stringify({ access_token: 'goog-tok', expires_in: 3600 }), { status: 200 })
+      }
+      if (u.includes('/documents/adminAccounts/')) {
+        return new Response(JSON.stringify({ error: { status: 'NOT_FOUND' } }), { status: 404 })
+      }
+      throw new Error('Unexpected fetch: ' + u)
+    }
+
     const wrongRes = await handleAdminLogin({
       method: 'POST',
+      ip: '10.0.0.1',
       body: { username: 'test-admin', password: 'wrong-password', turnstileToken: 'ok-tok' },
       env,
-      fetchImpl: async (url) => {
-        const u = String(url)
-        if (u.includes('challenges.cloudflare.com/turnstile')) {
-          return new Response(JSON.stringify({ success: true, action: 'admin_login' }), { status: 200 })
-        }
-        if (u.includes('oauth2.googleapis.com/token')) {
-          return new Response(JSON.stringify({ access_token: 'goog-tok', expires_in: 3600 }), { status: 200 })
-        }
-        if (u.includes('/documents/adminAccounts/')) {
-          return new Response(JSON.stringify({ error: { status: 'NOT_FOUND' } }), { status: 404 })
-        }
-        throw new Error('Unexpected fetch: ' + u)
-      },
+      fetchImpl: failFetch,
     })
     expect(wrongRes.status).toBe(401)
     expect(wrongRes.payload.error).toBe('invalid-credentials')
+
+    for (let i = 0; i < 4; i++) {
+      await handleAdminLogin({
+        method: 'POST',
+        ip: '10.0.0.99',
+        body: { username: 'brute-user', password: 'wrong', turnstileToken: 'ok-tok' },
+        env,
+        fetchImpl: failFetch,
+      })
+    }
+    const fifthFail = await handleAdminLogin({
+      method: 'POST',
+      ip: '10.0.0.99',
+      body: { username: 'brute-user', password: 'wrong', turnstileToken: 'ok-tok' },
+      env,
+      fetchImpl: failFetch,
+    })
+    expect(fifthFail.status).toBe(401)
+
+    const lockedRes = await handleAdminLogin({
+      method: 'POST',
+      ip: '10.0.0.99',
+      body: { username: 'brute-user', password: 'wrong', turnstileToken: 'ok-tok' },
+      env,
+      fetchImpl: failFetch,
+    })
+    expect(lockedRes.status).toBe(429)
+    expect(lockedRes.payload.error).toBe('too-many-login-attempts')
+    expect(lockedRes.payload.retryAfter).toBeGreaterThan(0)
+    resetAdminLoginRateLimit()
 
     const fbRes = await handleAdminLogin({
       method: 'POST',
@@ -782,11 +842,134 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
     expect(pinWrites[1].update.name).toContain('/userForumNotifications/citizen-google-1/items/')
   })
 
-  it('enforces Google sign-in provider in firestore.rules for Forum Warga Depok collections', () => {
+  it('enforces RBAC role matrix (superadmin vs moderator vs operator) and instant session revocation when admin doc is deleted', async () => {
+    const sa = await generateTestServiceAccount()
+    const docs = new Map([
+      [
+        'admins/admin-mod',
+        {
+          name: 'projects/safegrid-test/databases/(default)/documents/admins/admin-mod',
+          fields: { active: { booleanValue: true }, role: { stringValue: 'moderator' }, username: { stringValue: 'mod' } },
+        },
+      ],
+      [
+        'admins/admin-op',
+        {
+          name: 'projects/safegrid-test/databases/(default)/documents/admins/admin-op',
+          fields: { active: { booleanValue: true }, role: { stringValue: 'operator' }, username: { stringValue: 'op' } },
+        },
+      ],
+    ])
+
+    const mockFetch = vi.fn(async (url, opts = {}) => {
+      const u = String(url)
+      if (u.includes('identitytoolkit.googleapis.com/v1/accounts:lookup')) {
+        const { idToken } = JSON.parse(opts.body)
+        if (idToken === 'mod-token') {
+          return new Response(
+            JSON.stringify({
+              users: [{ localId: 'admin-mod', customAttributes: JSON.stringify({ admin: true, role: 'moderator' }) }],
+            }),
+            { status: 200 },
+          )
+        }
+        if (idToken === 'op-token') {
+          return new Response(
+            JSON.stringify({
+              users: [{ localId: 'admin-op', customAttributes: JSON.stringify({ admin: true, role: 'operator' }) }],
+            }),
+            { status: 200 },
+          )
+        }
+        if (idToken === 'revoked-token-with-claim') {
+          return new Response(
+            JSON.stringify({
+              users: [{ localId: 'admin-deleted', customAttributes: JSON.stringify({ admin: true, role: 'superadmin' }) }],
+            }),
+            { status: 200 },
+          )
+        }
+      }
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return new Response(JSON.stringify({ access_token: 'goog-tok', expires_in: 3600 }), { status: 200 })
+      }
+      if (u.includes(':commit')) {
+        return new Response(JSON.stringify({ writeResults: [] }), { status: 200 })
+      }
+      if (u.includes('/documents/')) {
+        const path = u.split('/documents/')[1].split('?')[0]
+        const hit = docs.get(path)
+        if (!hit) return new Response(JSON.stringify({ error: { status: 'NOT_FOUND' } }), { status: 404 })
+        return new Response(JSON.stringify(hit), { status: 200 })
+      }
+      throw new Error('Unexpected fetch: ' + u)
+    })
+
+    const env = {
+      ADMIN_USERNAME: 'root',
+      ADMIN_PASSWORD: 'root-password-123',
+      VITE_FIREBASE_API_KEY: 'api-key',
+      VITE_FIREBASE_PROJECT_ID: 'safegrid-test',
+      FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(sa),
+    }
+
+    // Moderator & Operator CANNOT list or create/escalate admin accounts (403)
+    const modAcc = await handleAdminAccountsRequest({
+      method: 'POST',
+      headers: { authorization: 'Bearer mod-token' },
+      body: { mode: 'credentials', username: 'evil-super', password: 'password123', role: 'superadmin' },
+      env,
+      fetchImpl: mockFetch,
+    })
+    expect(modAcc.status).toBe(403)
+    expect(modAcc.payload.error).toBe('insufficient-admin-role')
+
+    // Operator CAN verify/update reports, but CANNOT modify facilities, ticker, or delete reports
+    const opVerify = await handleAdminWriteRequest({
+      method: 'POST',
+      headers: { authorization: 'Bearer op-token' },
+      body: { action: 'updateReport', id: 'rep-1', data: { verified: true } },
+      env,
+      fetchImpl: mockFetch,
+    })
+    expect(opVerify.status).toBe(200)
+
+    const opTicker = await handleAdminWriteRequest({
+      method: 'POST',
+      headers: { authorization: 'Bearer op-token' },
+      body: { action: 'saveTicker', data: { enabled: true, items: [] } },
+      env,
+      fetchImpl: mockFetch,
+    })
+    expect(opTicker.status).toBe(403)
+    expect(opTicker.payload.error).toBe('insufficient-admin-role')
+
+    const opDeleteRep = await handleAdminWriteRequest({
+      method: 'POST',
+      headers: { authorization: 'Bearer op-token' },
+      body: { action: 'deleteReport', id: 'rep-1' },
+      env,
+      fetchImpl: mockFetch,
+    })
+    expect(opDeleteRep.status).toBe(403)
+
+    // Deleted sub-admin still holding a 1h JWT with admin: true claim is IMMEDIATELY rejected (403)
+    const revoked = await verifyAdminCaller({
+      headers: { authorization: 'Bearer revoked-token-with-claim' },
+      env,
+      fetchImpl: mockFetch,
+    })
+    expect(revoked.ok).toBe(false)
+    expect(revoked.status).toBe(403)
+  })
+
+  it('allows public reading of Forum Warga Depok while enforcing Google sign-in for writes & RBAC for moderation in firestore.rules', () => {
     const rules = fs.readFileSync('firestore.rules', 'utf8')
     expect(rules).toContain("request.auth.token.firebase.sign_in_provider == 'google.com'")
     expect(rules).toContain('match /forumThreads/{threadId}')
-    expect(rules).toContain('allow read: if isGoogleUser() || isAdmin()')
+    expect(rules).toContain('allow read: if true;')
+    expect(rules).toContain('allow create: if validForumThreadCreate();')
+    expect(rules).toContain('function isModeratorOrAbove()')
     expect(rules).toContain('match /userForumNotifications/{targetUid}/items/{notifId}')
     expect(rules).toContain('validForumNotifSource(targetUid, request.resource.data)')
   })

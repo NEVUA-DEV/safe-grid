@@ -1,4 +1,5 @@
 <script setup>
+import { RouterLink } from 'vue-router'
 import { toasts } from '@/stores/ui'
 import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-vue-next'
 
@@ -27,6 +28,14 @@ function dismiss(id) {
         <AlertTriangle v-else-if="item.type === 'error' || item.type === 'warning'" class="w-4 h-4 shrink-0" />
         <Info v-else class="w-4 h-4 shrink-0 text-primary" />
         <span class="flex-1 leading-snug">{{ item.message }}</span>
+        <RouterLink
+          v-if="item.action?.to"
+          :to="item.action.to"
+          class="btn btn-xs btn-neutral shrink-0"
+          @click="dismiss(item.id)"
+        >
+          {{ item.action.label }}
+        </RouterLink>
         <button type="button" class="btn btn-ghost btn-xs btn-square" aria-label="Close" @click="dismiss(item.id)">
           <X class="w-3.5 h-3.5" />
         </button>

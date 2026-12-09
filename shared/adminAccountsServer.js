@@ -220,17 +220,24 @@ export async function verifyAdminCaller({ headers, env = {}, fetchImpl = globalT
 
   const accessToken = await createGoogleAccessToken(sa, fetchImpl)
   const adminDoc = await getFirestoreDoc(sa.project_id, accessToken, 'admins', authCheck.uid, fetchImpl)
-  const hasClaim = authCheck.customClaims?.admin === true
   const rootUsername = normalizeAdminUsername(env.ADMIN_USERNAME)
   const rootUid = rootUsername ? `admin-${rootUsername}` : ''
   const isRoot = Boolean(rootUid && authCheck.uid === rootUid)
 
-  if (!hasClaim && !adminDoc && !isRoot) {
+  // Pencabutan instan: selain root admin dari env, setiap admin WAJIB punya dokumen /admins/{uid} aktif.
+  // Jika dokumen dihapus atau active === false, token lama yang masih memegang custom claim tetap langsung ditolak.
+  if (!isRoot && !adminDoc) {
     return { ok: false, status: 403, error: 'admin-forbidden' }
   }
-  if (adminDoc && adminDoc.active === false) {
+  if (!isRoot && adminDoc.active === false) {
     return { ok: false, status: 403, error: 'admin-suspended' }
   }
+
+  const resolvedRole = isRoot
+    ? 'superadmin'
+    : ALLOWED_ROLES.includes(adminDoc?.role)
+      ? adminDoc.role
+      : 'moderator'
 
   return {
     ok: true,
@@ -240,7 +247,7 @@ export async function verifyAdminCaller({ headers, env = {}, fetchImpl = globalT
       uid: authCheck.uid,
       username: authCheck.customClaims?.username || adminDoc?.username || authCheck.email || authCheck.uid,
       email: authCheck.email || adminDoc?.email || '',
-      role: isRoot ? 'superadmin' : adminDoc?.role || authCheck.customClaims?.role || 'moderator',
+      role: resolvedRole,
       isRoot,
     },
   }
@@ -260,6 +267,9 @@ export async function handleAdminAccountsRequest({
   }
 
   const { sa, accessToken, caller } = auth
+  if (caller.role !== 'superadmin') {
+    return { status: 403, payload: { success: false, error: 'insufficient-admin-role' } }
+  }
   const rootUsername = normalizeAdminUsername(env.ADMIN_USERNAME)
   const rootUid = rootUsername ? `admin-${rootUsername}` : ''
 

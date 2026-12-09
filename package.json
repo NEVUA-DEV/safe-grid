@@ -15,7 +15,7 @@
     "check": "npm run lint && npm run test && npm run build"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20.19.0"
   },
   "dependencies": {
     "chart.js": "^4.6.2",

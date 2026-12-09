@@ -6,9 +6,9 @@ import { guessDistrict } from '@/utils/geo'
 export const toasts = reactive([])
 let toastId = 0
 
-export function toast(message, type = 'info', ms = 3500) {
+export function toast(message, type = 'info', ms = 3500, action = null) {
   const id = ++toastId
-  toasts.push({ id, message, type })
+  toasts.push({ id, message, type, action })
   setTimeout(() => {
     const i = toasts.findIndex((x) => x.id === id)
     if (i >= 0) toasts.splice(i, 1)

@@ -2,6 +2,7 @@
 import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { store, loadedCoverage, loadMoreReports, refreshCounts, logAdminAction } from '@/stores/data'
+import { useAuth } from '@/stores/auth'
 import { api } from '@/lib/api'
 import { toast, selectItem } from '@/stores/ui'
 import { useI18n } from '@/lib/i18n'
@@ -28,6 +29,8 @@ import {
 
 const router = useRouter()
 const { t, lang } = useI18n()
+const { state: authState } = useAuth()
+const canDeleteReports = computed(() => authState.adminRole !== 'operator')
 
 const search = ref('')
 const catFilter = ref('')
@@ -418,7 +421,7 @@ function openOnMap(r) {
         <button type="button" class="btn btn-xs btn-success" :disabled="bulkBusy" @click="runBulkAction('resolve')">
           {{ t('admin.markDone') }}
         </button>
-        <button type="button" class="btn btn-xs btn-error" :disabled="bulkBusy" @click="runBulkAction('delete')">
+        <button v-if="canDeleteReports" type="button" class="btn btn-xs btn-error" :disabled="bulkBusy" @click="runBulkAction('delete')">
           {{ t('admin.deleteSpam') }}
         </button>
       </div>
@@ -568,6 +571,7 @@ function openOnMap(r) {
                   <span class="hidden md:inline">{{ r.status === 'selesai' ? t('admin.reopen') : t('admin.markDone') }}</span>
                 </button>
                 <button
+                  v-if="canDeleteReports"
                   type="button"
                   class="btn btn-xs btn-ghost text-error"
                   :title="t('admin.deleteSpam')"

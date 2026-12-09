@@ -67,26 +67,35 @@ describe('Forum Warga Depok & Dashboard Forum Notifications', () => {
     await flushPromises()
   })
 
-  it('enforces Google login gate on /forum (blocks anonymous & non-Google sessions) and requires Turnstile', async () => {
+  it('allows public reading on /forum (lazy-subscribed) while enforcing Google + Turnstile login gate for write actions', async () => {
     const auth = useAuth()
     expect(auth.state.user).toBeNull()
+    // Before visiting /forum, unauthenticated users do NOT stream forumThreads
     expect(store.forumThreads.length).toBe(0)
 
     const forum = mount(ForumView, { attachTo: document.body })
+    await new Promise((r) => setTimeout(r, 30))
     await flushPromises()
 
-    // Unauthenticated users only see the Google login gate, never forum threads
+    // Unauthenticated visitors CAN immediately read threads & public banner without hitting a blocking wall
+    expect(forum.find('[data-testid="forum-main"]').exists()).toBe(true)
+    expect(forum.find('[data-testid="forum-public-banner"]').exists()).toBe(true)
+    expect(forum.find('[data-testid="forum-login-gate"]').exists()).toBe(false)
+    expect(forum.text()).toContain('Jalur alternatif Margonda')
+    expect(store.forumThreads.length).toBe(2)
+
+    // Clicking "Buat Topik" while logged out opens the Google + Turnstile login gate modal
+    await forum.find('[data-testid="forum-new-thread-btn"]').trigger('click')
+    await flushPromises()
     expect(forum.find('[data-testid="forum-login-gate"]').exists()).toBe(true)
-    expect(forum.find('[data-testid="forum-main"]').exists()).toBe(false)
-    expect(forum.text()).not.toContain('Jalur alternatif Margonda')
 
     // Clicking Google login before Turnstile must fail with alert
     await forum.find('[data-testid="forum-google-login-btn"]').trigger('click')
     await flushPromises()
-    expect(forum.find('[role="alert"]').exists()).toBe(true)
+    expect(forum.find('[data-testid="forum-login-gate"] [role="alert"]').exists()).toBe(true)
     expect(auth.state.user).toBeNull()
 
-    // Solve Turnstile & sign in with Google -> Forum unlocks & streams threads
+    // Solve Turnstile & sign in with Google -> Login gate closes & automatically opens New Topic composer
     await forum.find('[data-testid="turnstile-stub"] button').trigger('click')
     await forum.find('[data-testid="forum-google-login-btn"]').trigger('click')
     await new Promise((r) => setTimeout(r, 30))
@@ -94,17 +103,15 @@ describe('Forum Warga Depok & Dashboard Forum Notifications', () => {
 
     expect(verifyTurnstile).toHaveBeenCalledWith('stub-token', 'verify_account')
     expect(forum.find('[data-testid="forum-login-gate"]').exists()).toBe(false)
-    expect(forum.find('[data-testid="forum-main"]').exists()).toBe(true)
-    expect(forum.text()).toContain('Jalur alternatif Margonda')
-    expect(store.forumThreads.length).toBe(2)
+    expect(forum.find('[data-testid="forum-title-input"]').exists()).toBe(true)
 
-    // Non-Google admin session must see non-Google gate on /forum
+    // Non-Google admin session can still read threads and sees the non-Google notice banner
     await api.signOut()
     await api.signInAdmin('test-admin', 'test-admin-pass', 'stub-token')
     await new Promise((r) => setTimeout(r, 30))
     await flushPromises()
     expect(forum.find('[data-testid="forum-nongoogle-gate"]').exists()).toBe(true)
-    expect(forum.find('[data-testid="forum-main"]').exists()).toBe(false)
+    expect(forum.find('[data-testid="forum-main"]').exists()).toBe(true)
 
     forum.unmount()
   })

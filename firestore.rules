@@ -20,15 +20,25 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // Pencabutan instan: dokumen /admins/{uid} wajib ada dan active != false
+    // (root admin disinkronkan ke /admins/{uid} saat login; penghapusan dokumen langsung mencabut akses).
     function isAdminDocActive() {
-      return !hasAdminDoc()
-        || get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('active', true) != false;
+      return hasAdminDoc()
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('active', true) != false;
     }
 
     function isAdmin() {
       return isSignedIn()
         && isAdminDocActive()
         && (hasAdminClaim() || hasAdminDoc());
+    }
+
+    function adminRole() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', 'moderator');
+    }
+
+    function isModeratorOrAbove() {
+      return isAdmin() && adminRole() in ['superadmin', 'moderator'];
     }
 
     // Helper ray-casting untuk satu sisi poligon
@@ -348,7 +358,7 @@ service cloud.firestore {
 
     function validForumThreadModeration() {
       let d = request.resource.data;
-      return isAdmin()
+      return isModeratorOrAbove()
         && d.diff(resource.data).affectedKeys().hasOnly(['pinned', 'locked', 'updatedAt'])
         && d.pinned is bool && d.locked is bool
         && d.updatedAt == request.time;
@@ -403,7 +413,7 @@ service cloud.firestore {
         || validCitizenConfirm(reportId)
         || validCitizenResolve(reportId);
 
-      allow delete: if isAdmin();
+      allow delete: if isModeratorOrAbove();
 
       // Subkoleksi privat catatan konfirmasi per UID (mencegah korelasi publik)
       match /confirmations/{uid} {
@@ -440,6 +450,20 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Indeks RSVP event milik pengguna (privat per UID, menghindari N+1 query per event)
+    match /userEventRsvps/{uid}/items/{eventId} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['createdAt'])
+        && request.resource.data.createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/events/$(eventId)/rsvps/$(uid));
+      allow delete: if isSignedIn()
+        && request.auth.uid == uid
+        && !existsAfter(/databases/$(database)/documents/events/$(eventId)/rsvps/$(uid));
+      allow update: if false;
+    }
+
     // Audit pelapor (hanya admin, ditulis oleh server)
     match /reportAuthors/{reportId} {
       allow read: if isAdmin();
@@ -456,8 +480,10 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isSignedIn()
         && facilityId.size() >= 2 && facilityId.size() <= 64
-        && request.resource.data.keys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['status', 'updatedAt', 'count'])
         && request.resource.data.status in ['lancar', 'ramai', 'padat', 'banjir']
+        && request.resource.data.get('count', 1) is int
+        && request.resource.data.get('count', 1) >= 1
         && request.resource.data.updatedAt == request.time;
       allow delete: if isAdmin();
     }
@@ -473,21 +499,26 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // facilities (manajemen tempat & fasilitas oleh admin)
+    // adminLoginAttempts (pelacak rate-limit brute-force login admin, khusus server)
+    match /adminLoginAttempts/{attemptId} {
+      allow read, write: if false;
+    }
+
+    // facilities (manajemen tempat & fasilitas oleh moderator / superadmin)
     match /facilities/{facilityId} {
       allow read: if true;
-      allow create, update: if isAdmin() && validFacilityFields(request.resource.data);
-      allow delete: if isAdmin();
+      allow create, update: if isModeratorOrAbove() && validFacilityFields(request.resource.data);
+      allow delete: if isModeratorOrAbove();
     }
 
     // events (acara & agenda kota Depok)
     match /events/{eventId} {
       allow read: if true;
-      allow create: if isAdmin() && validEventFields(request.resource.data);
-      allow update: if (isAdmin() && validEventFields(request.resource.data))
+      allow create: if isModeratorOrAbove() && validEventFields(request.resource.data);
+      allow update: if (isModeratorOrAbove() && validEventFields(request.resource.data))
         || validCitizenEventRsvp(eventId)
         || validCitizenEventUnrsvp(eventId);
-      allow delete: if isAdmin();
+      allow delete: if isModeratorOrAbove();
 
       match /rsvps/{uid} {
         allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
@@ -510,7 +541,7 @@ service cloud.firestore {
     // siteSettings (teks berjalan & konfigurasi publik)
     match /siteSettings/{settingId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isModeratorOrAbove();
     }
 
     // adminLogs (jejak aktivitas admin)
@@ -519,9 +550,9 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // forumThreads (Forum Warga Depok — WAJIB login Google)
+    // forumThreads (Forum Warga Depok — baca publik terbuka, tulis/interaksi WAJIB login Google)
     match /forumThreads/{threadId} {
-      allow read: if isGoogleUser() || isAdmin();
+      allow read: if true;
       allow create: if validForumThreadCreate();
       allow update: if validForumThreadOwnerEdit()
         || validForumThreadReplyBump()
@@ -529,11 +560,11 @@ service cloud.firestore {
         || validForumThreadLike(threadId)
         || validForumThreadUnlike(threadId)
         || validForumThreadModeration();
-      allow delete: if (isGoogleUser() && resource.data.authorUid == request.auth.uid) || isAdmin();
+      allow delete: if (isGoogleUser() && resource.data.authorUid == request.auth.uid) || isModeratorOrAbove();
 
       // Balasan / komentar warga pada topik
       match /replies/{replyId} {
-        allow read: if isGoogleUser() || isAdmin();
+        allow read: if true;
         allow create: if isGoogleUser()
           && request.resource.data.keys().hasOnly([
             'body', 'authorUid', 'authorName', 'authorPhoto',

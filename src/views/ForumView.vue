@@ -1,11 +1,11 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { api, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useAuth } from '@/stores/auth'
-import { ui } from '@/stores/ui'
+import { ui, toast } from '@/stores/ui'
 import {
   store,
   isGoogleSession,
@@ -15,6 +15,8 @@ import {
   loadMoreForumThreads,
   retryForumSync,
   toggleForumLike,
+  retainPublicForumSubscription,
+  releasePublicForumSubscription,
 } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { FORUM_CATEGORIES, FORUM_CATEGORY_MAP } from '@/config/categories'
@@ -40,6 +42,7 @@ import {
   Bell,
   RefreshCw,
   Image as ImageIcon,
+  X,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -54,6 +57,8 @@ const sortBy = ref('activity') // 'activity' | 'newest' | 'popular'
 const mineOnly = ref(false)
 
 const composerOpen = ref(false)
+const loginGateOpen = ref(false)
+const pendingCreateAfterLogin = ref(false)
 const editingThread = ref(null)
 const selectedThreadId = ref('')
 const fetchedThreadFallback = ref(null)
@@ -137,9 +142,37 @@ function isLiked(threadId) {
   return store.myForumLikeIds.includes(threadId)
 }
 
+function openLoginGate(afterCreate = false) {
+  loginErr.value = ''
+  pendingCreateAfterLogin.value = Boolean(afterCreate)
+  loginGateOpen.value = true
+}
+
+function closeLoginGate() {
+  if (loginBusy.value) return
+  loginGateOpen.value = false
+  pendingCreateAfterLogin.value = false
+}
+
 function openCreateModal() {
+  if (!authState.user) {
+    openLoginGate(true)
+    return
+  }
+  if (!hasGoogleAccess.value) {
+    toast(t('forum.googleOnlyToast'), 'error')
+    return
+  }
   editingThread.value = null
   composerOpen.value = true
+}
+
+function handleLikeClick(th) {
+  if (!authState.user) {
+    openLoginGate(false)
+    return
+  }
+  toggleForumLike(th)
 }
 
 function openEditModal(thread) {
@@ -172,7 +205,6 @@ function onThreadDeleted(id) {
 }
 
 async function tryDeepLink() {
-  if (!hasGoogleAccess.value) return
   const id = route.query?.thread
   if (typeof id !== 'string' || !id.trim()) return
   const existing = findForumThread(id)
@@ -193,7 +225,13 @@ async function tryDeepLink() {
   }
 }
 
-onMounted(tryDeepLink)
+onMounted(() => {
+  retainPublicForumSubscription()
+  tryDeepLink()
+})
+onBeforeUnmount(() => {
+  releasePublicForumSubscription()
+})
 watch(() => [hasGoogleAccess.value, route.query?.thread, store.forumThreads.length], tryDeepLink)
 
 function onTurnstileError(code) {
@@ -229,100 +267,75 @@ async function handleGoogleLogin() {
     return
   }
   turnstileToken.value = ''
+  loginGateOpen.value = false
+  if (pendingCreateAfterLogin.value && hasGoogleAccess.value) {
+    pendingCreateAfterLogin.value = false
+    editingThread.value = null
+    composerOpen.value = true
+  } else {
+    pendingCreateAfterLogin.value = false
+  }
 }
 </script>
 
 <template>
   <main class="flex-1 overflow-y-auto thin-scroll p-4 sm:p-6 bg-base-200/60">
-    <!-- Gerbang Wajib Login Google (jika belum masuk) -->
-    <div
-      v-if="!authState.user"
-      data-testid="forum-login-gate"
-      class="max-w-md mx-auto my-10 sg-surface-card rounded-3xl p-6 space-y-4"
-    >
-      <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-primary/10 text-primary grid place-items-center shrink-0">
-          <MessagesSquare class="w-5 h-5" />
-        </div>
-        <div>
-          <h1 class="font-display font-bold text-xl">{{ t('forum.gateTitle') }}</h1>
-          <p class="text-xs text-base-content/75">{{ t('forum.gateSubtitle') }}</p>
-        </div>
-      </div>
+    <!-- Halaman Utama Forum Warga Depok (Baca Publik Terbuka, Aksi Tulis Wajib Akun Google) -->
+    <div data-testid="forum-main" class="max-w-6xl mx-auto space-y-5">
+      <SyncStatusBanner />
 
-      <p class="text-sm text-base-content/85 leading-relaxed">{{ t('forum.gateDesc') }}</p>
-
-      <div class="bg-base-200/70 border border-base-300 rounded-2xl p-3 text-xs text-base-content/80 space-y-1">
-        <div class="font-semibold text-base-content">{{ t('forum.gateWhyTitle') }}</div>
-        <p>{{ t('forum.gateWhyDesc') }}</p>
-      </div>
-
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-mono uppercase text-base-content/80 inline-flex items-center gap-1">
-            <ShieldCheck class="w-3.5 h-3.5 text-primary" />
-            {{ t('auth.captcha') }}
-          </span>
-          <span v-if="turnstileIsTestKey" class="badge badge-xs badge-ghost font-mono">Test Key</span>
-        </div>
-        <div class="overflow-x-auto max-w-full">
-          <VueTurnstile
-            ref="turnstileRef"
-            v-model="turnstileToken"
-            :site-key="TURNSTILE_SITE_KEY"
-            :theme="isDarkTheme ? 'dark' : 'light'"
-            :language="lang"
-            action="verify_account"
-            @error="onTurnstileError"
-            @expired="onTurnstileExpired"
-            @unsupported="onTurnstileUnsupported"
-          />
-        </div>
-      </div>
-
-      <div v-if="loginErr" role="alert" class="alert alert-error py-2 px-3 text-xs">
-        <AlertTriangle class="w-4 h-4 shrink-0" />
-        <span>{{ loginErr }}</span>
-      </div>
-
-      <button
-        type="button"
-        data-testid="forum-google-login-btn"
-        class="btn btn-primary w-full gap-2"
-        :disabled="loginBusy"
-        @click="handleGoogleLogin"
+      <!-- Banner Info Akses Publik (jika belum login) -->
+      <div
+        v-if="!authState.user"
+        data-testid="forum-public-banner"
+        class="sg-surface-card rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-primary"
       >
-        <LogIn class="w-4 h-4" />
-        <span>{{ loginBusy ? t('auth.verifying') : t('nav.loginGoogle') }}</span>
-      </button>
-    </div>
-
-    <!-- Gerbang Akun Non-Google (mis. sesi admin kredensial) -->
-    <div
-      v-else-if="!hasGoogleAccess"
-      data-testid="forum-nongoogle-gate"
-      class="max-w-md mx-auto my-10 sg-surface-card rounded-3xl p-6 space-y-4 text-center"
-    >
-      <div class="w-12 h-12 rounded-2xl bg-secondary/10 text-secondary grid place-items-center mx-auto">
-        <ShieldCheck class="w-6 h-6" />
-      </div>
-      <h1 class="font-display font-bold text-xl">{{ t('forum.nonGoogleTitle') }}</h1>
-      <p class="text-sm text-base-content/80 leading-relaxed">{{ t('forum.nonGoogleDesc') }}</p>
-      <div class="flex flex-wrap justify-center gap-2 pt-1">
-        <RouterLink v-if="authState.isAdmin" to="/admin" class="btn btn-primary btn-sm gap-1.5">
-          <ShieldCheck class="w-4 h-4" />
-          <span>{{ t('admin.title') }}</span>
-        </RouterLink>
-        <button type="button" class="btn btn-outline btn-sm gap-1.5" @click="logout">
-          <LogOut class="w-4 h-4" />
-          <span>{{ t('nav.logout') }}</span>
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-primary/10 text-primary grid place-items-center shrink-0">
+            <ShieldCheck class="w-4 h-4" />
+          </div>
+          <div class="text-xs sm:text-sm">
+            <div class="font-semibold text-base-content">{{ t('forum.gateTitle') }}</div>
+            <p class="text-xs text-base-content/75">{{ t('forum.gateWhyDesc') }}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          data-testid="forum-open-login-btn"
+          class="btn btn-xs sm:btn-sm btn-primary rounded-full gap-1.5 shrink-0"
+          @click="openLoginGate(false)"
+        >
+          <LogIn class="w-3.5 h-3.5" />
+          <span>{{ t('nav.loginGoogle') }}</span>
         </button>
       </div>
-    </div>
 
-    <!-- Halaman Utama Forum Warga Depok (Akun Google Terverifikasi) -->
-    <div v-else data-testid="forum-main" class="max-w-6xl mx-auto space-y-5">
-      <SyncStatusBanner />
+      <!-- Banner Akun Non-Google (mis. sesi admin kredensial melihat forum dalam mode baca/moderasi) -->
+      <div
+        v-else-if="!hasGoogleAccess"
+        data-testid="forum-nongoogle-gate"
+        class="sg-surface-card rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-secondary"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-secondary/10 text-secondary grid place-items-center shrink-0">
+            <ShieldCheck class="w-4 h-4" />
+          </div>
+          <div class="text-xs">
+            <div class="font-semibold text-base-content">{{ t('forum.nonGoogleTitle') }}</div>
+            <p class="text-base-content/75">{{ t('forum.nonGoogleDesc') }}</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <RouterLink v-if="authState.isAdmin" to="/admin" class="btn btn-primary btn-xs sm:btn-sm rounded-full gap-1.5">
+            <ShieldCheck class="w-3.5 h-3.5" />
+            <span>{{ t('admin.title') }}</span>
+          </RouterLink>
+          <button type="button" class="btn btn-outline btn-xs sm:btn-sm rounded-full gap-1.5" @click="logout">
+            <LogOut class="w-3.5 h-3.5" />
+            <span>{{ t('nav.logout') }}</span>
+          </button>
+        </div>
+      </div>
 
       <div
         v-if="store.forumError"
@@ -352,6 +365,7 @@ async function handleGoogleLogin() {
 
         <div class="flex flex-wrap items-center gap-2">
           <RouterLink
+            v-if="hasGoogleAccess"
             to="/dashboard"
             class="btn btn-sm btn-outline rounded-full gap-1.5"
           >
@@ -394,7 +408,7 @@ async function handleGoogleLogin() {
         <button
           type="button"
           class="sg-surface-card rounded-2xl p-3.5 sm:p-4 text-left border-t-4 border-t-base-content/30 hover:border-primary/40 transition-colors"
-          @click="mineOnly = !mineOnly"
+          @click="hasGoogleAccess ? (mineOnly = !mineOnly) : openLoginGate(false)"
         >
           <div class="text-xs font-mono uppercase text-base-content/70">{{ t('forum.kpiMine') }}</div>
           <div class="text-2xl sm:text-3xl font-display font-bold tabular-nums mt-1">{{ kpiSummary.mine }}</div>
@@ -436,7 +450,7 @@ async function handleGoogleLogin() {
             <option value="popular">{{ t('forum.sortPopular') }}</option>
           </select>
 
-          <label class="flex items-center gap-1.5 text-xs cursor-pointer px-1 sm:px-2">
+          <label v-if="hasGoogleAccess" class="flex items-center gap-1.5 text-xs cursor-pointer px-1 sm:px-2">
             <input v-model="mineOnly" type="checkbox" class="checkbox checkbox-xs checkbox-primary" />
             <span>{{ t('forum.mineOnly') }}</span>
           </label>
@@ -584,7 +598,7 @@ async function handleGoogleLogin() {
                   type="button"
                   class="btn btn-xs gap-1 sg-anim-btn sg-btn-heart"
                   :class="isLiked(th.id) ? 'btn-secondary' : 'btn-ghost border border-base-300'"
-                  @click.stop="toggleForumLike(th)"
+                  @click.stop="handleLikeClick(th)"
                 >
                   <Heart class="w-3 h-3" :class="{ 'fill-current': isLiked(th.id) }" />
                   <span class="font-mono">{{ th.likeCount || 0 }}</span>
@@ -633,6 +647,81 @@ async function handleGoogleLogin() {
       @close="closeThreadDetail"
       @edit="openEditModal"
       @deleted="onThreadDeleted"
+      @require-login="openLoginGate(false)"
     />
+
+    <!-- Modal Verifikasi Akun Google + Turnstile (hanya muncul saat pengunjung ingin berinteraksi) -->
+    <dialog
+      v-if="loginGateOpen && !authState.user"
+      class="modal modal-bottom sm:modal-middle modal-open z-[1250]"
+      role="dialog"
+      aria-modal="true"
+      data-testid="forum-login-gate"
+    >
+      <div class="modal-box max-w-md rounded-t-2xl sm:rounded-3xl p-6 space-y-4 border border-base-300 bg-base-100 relative">
+        <button
+          type="button"
+          class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3"
+          :aria-label="t('app.close')"
+          @click="closeLoginGate"
+        >
+          <X class="w-4 h-4" />
+        </button>
+
+        <div class="flex items-center gap-3 pr-6">
+          <div class="w-11 h-11 rounded-2xl bg-primary/10 text-primary grid place-items-center shrink-0">
+            <MessagesSquare class="w-5 h-5" />
+          </div>
+          <div>
+            <h2 class="font-display font-bold text-xl">{{ t('forum.gateTitle') }}</h2>
+            <p class="text-xs text-base-content/75">{{ t('forum.gateSubtitle') }}</p>
+          </div>
+        </div>
+
+        <p class="text-sm text-base-content/85 leading-relaxed">{{ t('forum.gateDesc') }}</p>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono uppercase text-base-content/80 inline-flex items-center gap-1">
+              <ShieldCheck class="w-3.5 h-3.5 text-primary" />
+              {{ t('auth.captcha') }}
+            </span>
+            <span v-if="turnstileIsTestKey" class="badge badge-xs badge-ghost font-mono">Test Key</span>
+          </div>
+          <div class="overflow-x-auto max-w-full">
+            <VueTurnstile
+              ref="turnstileRef"
+              v-model="turnstileToken"
+              :site-key="TURNSTILE_SITE_KEY"
+              :theme="isDarkTheme ? 'dark' : 'light'"
+              :language="lang"
+              action="verify_account"
+              @error="onTurnstileError"
+              @expired="onTurnstileExpired"
+              @unsupported="onTurnstileUnsupported"
+            />
+          </div>
+        </div>
+
+        <div v-if="loginErr" role="alert" class="alert alert-error py-2 px-3 text-xs">
+          <AlertTriangle class="w-4 h-4 shrink-0" />
+          <span>{{ loginErr }}</span>
+        </div>
+
+        <button
+          type="button"
+          data-testid="forum-google-login-btn"
+          class="btn btn-primary w-full gap-2"
+          :disabled="loginBusy"
+          @click="handleGoogleLogin"
+        >
+          <LogIn class="w-4 h-4" />
+          <span>{{ loginBusy ? t('auth.verifying') : t('nav.loginGoogle') }}</span>
+        </button>
+      </div>
+      <form method="dialog" class="modal-backdrop" @click="closeLoginGate">
+        <button type="button" tabindex="-1">{{ t('app.close') }}</button>
+      </form>
+    </dialog>
   </main>
 </template>

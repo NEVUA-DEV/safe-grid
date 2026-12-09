@@ -20,13 +20,16 @@ try {
 } catch {
   // ignore blocked sessionStorage
 }
-const MIN_SPLASH_MS = introSeen ? 3300 : 2850
-const MAX_SPLASH_MS = 4500
+const isSecondaryInitialPath =
+  typeof window !== 'undefined' && Boolean(window.location?.pathname) && window.location.pathname !== '/'
+const skipInitialSplash = introSeen || isSecondaryInitialPath
+const MIN_SPLASH_MS = skipInitialSplash ? 0 : 1250
+const MAX_SPLASH_MS = skipInitialSplash ? 0 : 2500
 
 const router = useRouter()
 const route = useRoute()
-const showSplash = ref(true)
-const minTimeDone = ref(false)
+const showSplash = ref(!skipInitialSplash)
+const minTimeDone = ref(skipInitialSplash)
 const routeReady = ref(false)
 let minTimer = null
 let maxTimer = null
@@ -60,13 +63,15 @@ watch(showSplash, (visible) => {
 
 onMounted(async () => {
   startDataSync()
-  minTimer = setTimeout(() => {
-    minTimeDone.value = true
-    tryHideSplash()
-  }, MIN_SPLASH_MS)
-  maxTimer = setTimeout(() => {
-    showSplash.value = false
-  }, MAX_SPLASH_MS)
+  if (!skipInitialSplash) {
+    minTimer = setTimeout(() => {
+      minTimeDone.value = true
+      tryHideSplash()
+    }, MIN_SPLASH_MS)
+    maxTimer = setTimeout(() => {
+      showSplash.value = false
+    }, MAX_SPLASH_MS)
+  }
   await router.isReady()
   routeReady.value = true
   tryHideSplash()
@@ -83,7 +88,7 @@ onUnmounted(() => {
   <div class="flex flex-col h-full min-h-screen bg-base-200 text-base-content">
     <SplashLoader
       :show="showSplash"
-      :fast="introSeen"
+      :fast="true"
       @skip="showSplash = false"
     />
     <AppHeader />

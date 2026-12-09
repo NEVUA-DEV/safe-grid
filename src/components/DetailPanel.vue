@@ -465,10 +465,11 @@ function primaryTelHref(rawPhone) {
             <span class="text-xs font-display font-bold uppercase tracking-wide">{{ t('pulse.title') }}</span>
             <span
               v-if="pulse"
-              class="badge badge-sm rounded-full text-white border-none font-semibold"
+              class="badge badge-sm rounded-full text-white border-none font-semibold gap-1"
               :style="{ background: `var(--pulse-${pulse.status})` }"
             >
-              {{ t(`pulse.${pulse.status}`) }}
+              <span>{{ t(`pulse.${pulse.status}`) }}</span>
+              <span v-if="(pulse.count || 1) > 1" class="font-mono text-[10px] opacity-90">×{{ pulse.count }}</span>
             </span>
             <span v-else class="text-xs text-base-content/75">{{ t('pulse.none') }}</span>
           </div>

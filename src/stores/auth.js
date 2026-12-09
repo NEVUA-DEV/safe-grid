@@ -6,6 +6,7 @@ import { t } from '@/lib/i18n'
 const state = reactive({
   user: null,
   isAdmin: false,
+  adminRole: '',
   ready: false,
   lastError: '',
 })
@@ -13,12 +14,22 @@ const state = reactive({
 let started = false
 let readyResolvers = []
 
+async function resolveAdminStatus(uid) {
+  if (!uid) return { isAdmin: false, role: '' }
+  const isAdmin = await api.checkIsAdmin(uid)
+  if (!isAdmin) return { isAdmin: false, role: '' }
+  const role = typeof api.getAdminRole === 'function' ? await api.getAdminRole(uid) : 'superadmin'
+  return { isAdmin: true, role: role || 'superadmin' }
+}
+
 function start() {
   if (started) return
   started = true
   api.onAuth(async (u) => {
     state.user = u
-    state.isAdmin = u ? await api.checkIsAdmin(u.uid) : false
+    const adm = await resolveAdminStatus(u?.uid)
+    state.isAdmin = adm.isAdmin
+    state.adminRole = adm.role
     state.ready = true
     readyResolvers.forEach((r) => r())
     readyResolvers = []
@@ -76,14 +87,18 @@ export function useAuth() {
         const currentUser = api.getCurrentUser?.() || state.user
         if (currentUser) {
           state.user = currentUser
-          state.isAdmin = await api.checkIsAdmin(currentUser.uid)
+          const adm = await resolveAdminStatus(currentUser.uid)
+          state.isAdmin = adm.isAdmin
+          state.adminRole = adm.role
         }
       }
       return ok
     },
     logout: () => wrap(() => api.signOut(), t('toast.logoutOk')),
     refreshAdmin: async () => {
-      state.isAdmin = state.user ? await api.checkIsAdmin(state.user.uid) : false
+      const adm = await resolveAdminStatus(state.user?.uid)
+      state.isAdmin = adm.isAdmin
+      state.adminRole = adm.role
       return state.isAdmin
     },
   }

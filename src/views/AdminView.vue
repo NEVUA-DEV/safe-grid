@@ -53,6 +53,9 @@ const loginErr = ref('')
 
 const activeTab = ref('reports')
 const isDarkTheme = computed(() => ui.theme === 'safegrid-dark')
+const adminRole = computed(() => authState.adminRole || 'superadmin')
+const canManageContent = computed(() => adminRole.value === 'superadmin' || adminRole.value === 'moderator')
+const canManageAdmins = computed(() => adminRole.value === 'superadmin')
 
 const pendingVerificationCount = computed(() => kpi.value.unverified || 0)
 
@@ -127,6 +130,10 @@ async function submitAdminLogin() {
     if (!ok) {
       if (authState.lastError === 'turnstile-failed' || authState.lastError === 'turnstile-missing') {
         loginErr.value = t('auth.errCaptchaFail')
+      } else if (authState.lastError === 'too-many-login-attempts') {
+        loginErr.value = lang.value === 'en'
+          ? 'Too many failed login attempts. Please wait 10 minutes.'
+          : 'Terlalu banyak percobaan login gagal. Silakan tunggu 10 menit.'
       } else if (authState.lastError === 'admin-credentials-not-configured') {
         loginErr.value = t('admin.errNotConfigured')
       } else if (authState.lastError === 'server-firebase-admin-not-configured') {
@@ -240,11 +247,14 @@ async function submitAdminLogin() {
       <!-- Header -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <h1 class="font-display font-bold text-2xl sm:text-3xl">{{ t('admin.title') }}</h1>
             <span class="badge badge-sm badge-primary badge-outline font-mono gap-1">
               <ShieldCheck class="w-3 h-3" />
               {{ authState.user.displayName || authState.user.email || 'Admin' }}
+            </span>
+            <span data-testid="admin-role-badge" class="badge badge-xs badge-secondary font-mono uppercase">
+              {{ t(`admin.roles.${adminRole}`) }}
             </span>
           </div>
           <p class="text-sm text-base-content/80">{{ t('admin.subtitle') }}</p>
@@ -401,6 +411,7 @@ async function submitAdminLogin() {
         </button>
 
         <button
+          v-if="canManageContent"
           type="button"
           data-testid="admin-tab-ticker"
           class="btn btn-sm gap-1.5"
@@ -413,6 +424,7 @@ async function submitAdminLogin() {
         </button>
 
         <button
+          v-if="canManageContent"
           type="button"
           data-testid="admin-tab-events"
           class="btn btn-sm gap-1.5"
@@ -425,6 +437,7 @@ async function submitAdminLogin() {
         </button>
 
         <button
+          v-if="canManageContent"
           type="button"
           data-testid="admin-tab-facilities"
           class="btn btn-sm gap-1.5"
@@ -437,6 +450,7 @@ async function submitAdminLogin() {
         </button>
 
         <button
+          v-if="canManageContent"
           type="button"
           data-testid="admin-tab-forum"
           class="btn btn-sm gap-1.5"
@@ -449,6 +463,7 @@ async function submitAdminLogin() {
         </button>
 
         <button
+          v-if="canManageAdmins"
           type="button"
           data-testid="admin-tab-admins"
           class="btn btn-sm gap-1.5"
@@ -473,11 +488,11 @@ async function submitAdminLogin() {
 
       <!-- Konten Tab Aktif -->
       <AdminReportsPanel v-if="activeTab === 'reports'" />
-      <AdminTickerPanel v-else-if="activeTab === 'ticker'" />
-      <AdminEventsPanel v-else-if="activeTab === 'events'" />
-      <AdminFacilitiesPanel v-else-if="activeTab === 'facilities'" />
-      <AdminForumPanel v-else-if="activeTab === 'forum'" />
-      <AdminAccountsPanel v-else-if="activeTab === 'admins'" />
+      <AdminTickerPanel v-else-if="activeTab === 'ticker' && canManageContent" />
+      <AdminEventsPanel v-else-if="activeTab === 'events' && canManageContent" />
+      <AdminFacilitiesPanel v-else-if="activeTab === 'facilities' && canManageContent" />
+      <AdminForumPanel v-else-if="activeTab === 'forum' && canManageContent" />
+      <AdminAccountsPanel v-else-if="activeTab === 'admins' && canManageAdmins" />
       <div v-else class="space-y-6">
         <AdminCharts :reports="store.reports" />
         <AdminLogsPanel />

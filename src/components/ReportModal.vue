@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { ui, startPickMode, selectItem, toast } from '@/stores/ui'
 import { useAuth } from '@/stores/auth'
-import { refreshCounts } from '@/stores/data'
+import { store, refreshCounts } from '@/stores/data'
 import { api, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useI18n } from '@/lib/i18n'
@@ -261,8 +261,18 @@ async function submit() {
 
     const newId = await api.createReport(payload, authState.user, turnstileToken.value)
     lastSubmitAt.value = Date.now()
-    refreshCounts()
-    toast(t('report.successPending'), 'success', 6000)
+    if (store.hasMore) refreshCounts(undefined, { force: true })
+    toast(
+      t('report.successPending'),
+      'success',
+      7500,
+      authState.isAdmin
+        ? null
+        : {
+            to: '/dashboard',
+            label: lang.value === 'en' ? 'My Dashboard →' : 'Dashboard Saya →',
+          },
+    )
     resetForm()
     ui.reportModalOpen = false
     if (authState.isAdmin) {

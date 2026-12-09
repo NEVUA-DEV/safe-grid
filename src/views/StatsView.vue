@@ -1,6 +1,6 @@
 <script setup>
-import { computed } from 'vue'
-import { store, publicReports, publicKpi, facilities, publicLoadedCoverage, loadMoreReports } from '@/stores/data'
+import { computed, onMounted } from 'vue'
+import { store, publicReports, publicKpi, facilities, publicLoadedCoverage, loadMoreReports, refreshCounts } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { isPulseStale } from '@/config/categories'
 import { toMillis, timeAgo, formatDateTime } from '@/utils/time'
@@ -9,6 +9,10 @@ import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
 import { Clock, Info } from 'lucide-vue-next'
 
 const { t, lang } = useI18n()
+
+onMounted(() => {
+  if (store.hasMore) refreshCounts(false, { force: true })
+})
 
 const livePulses = computed(() => {
   const now = Date.now()

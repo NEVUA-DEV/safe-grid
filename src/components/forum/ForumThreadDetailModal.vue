@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 import { useAuth } from '@/stores/auth'
 import {
   store,
+  isGoogleSession,
   ensureForumLikeState,
   toggleForumLike,
   replyForumThread,
@@ -31,16 +32,18 @@ import {
   Edit3,
   CornerDownRight,
   AlertTriangle,
+  LogIn,
 } from 'lucide-vue-next'
 
 const props = defineProps({
   thread: { type: Object, default: null },
 })
 
-const emit = defineEmits(['close', 'edit', 'deleted'])
+const emit = defineEmits(['close', 'edit', 'deleted', 'require-login'])
 
 const { t, lang } = useI18n()
 const { state: authState } = useAuth()
+const canPostReply = computed(() => isGoogleSession(authState.user))
 
 const modalBoxRef = ref(null)
 const replyInputRef = ref(null)
@@ -435,6 +438,26 @@ function whatsappUrl() {
         >
           <Lock class="w-4 h-4 shrink-0 text-base-content/70" />
           <span>{{ t('forum.lockedNotice') }}</span>
+        </div>
+
+        <div
+          v-else-if="!canPostReply"
+          data-testid="forum-reply-login-prompt"
+          class="rounded-2xl border border-base-300 bg-base-200/50 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <span class="text-base-content/80">
+            {{ !authState.user ? t('forum.gateWhyDesc') : t('forum.googleOnlyToast') }}
+          </span>
+          <button
+            v-if="!authState.user"
+            type="button"
+            data-testid="forum-reply-login-btn"
+            class="btn btn-xs btn-primary rounded-full gap-1.5"
+            @click="emit('require-login')"
+          >
+            <LogIn class="w-3.5 h-3.5" />
+            <span>{{ t('nav.loginGoogle') }}</span>
+          </button>
         </div>
 
         <form v-else class="space-y-2 pt-2 border-t border-base-300" @submit.prevent="handleSendReply">
