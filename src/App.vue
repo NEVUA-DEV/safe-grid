@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import { RouterView, useRouter, useRoute } from 'vue-router'
-import { store, startDataSync } from '@/stores/data'
+import { store, startShellSync, ensureCoreMapDataSync } from '@/stores/data'
 import { hasSeenOnboarding, openOnboarding, ui } from '@/stores/ui'
 import { useI18n } from '@/lib/i18n'
 import AppHeader from '@/components/AppHeader.vue'
@@ -21,14 +21,17 @@ try {
 } catch {
   // ignore blocked sessionStorage
 }
-const MIN_SPLASH_MS = introSeen ? 2300 : 2850
-const MAX_SPLASH_MS = 3500
+const isSecondaryInitialPath =
+  typeof window !== 'undefined' && Boolean(window.location?.pathname) && window.location.pathname !== '/'
+const skipInitialSplash = introSeen || isSecondaryInitialPath
+const MIN_SPLASH_MS = skipInitialSplash ? 0 : 350
+const MAX_SPLASH_MS = skipInitialSplash ? 0 : 1600
 
 const router = useRouter()
 const route = useRoute()
 const { lang } = useI18n()
-const showSplash = ref(true)
-const minTimeDone = ref(false)
+const showSplash = ref(!skipInitialSplash)
+const minTimeDone = ref(skipInitialSplash)
 const routeReady = ref(false)
 let minTimer = null
 let maxTimer = null
@@ -60,16 +63,38 @@ watch(showSplash, (visible) => {
   }
 })
 
+const STATIC_SHELL_ONLY_ROUTES = new Set(['about', 'not-found'])
+
+function syncForRoute(routeName) {
+  if (!routeName || !STATIC_SHELL_ONLY_ROUTES.has(String(routeName))) {
+    ensureCoreMapDataSync()
+  }
+}
+
+watch(
+  () => [route.name, ui.reportModalOpen],
+  ([name, reportOpen]) => {
+    if (reportOpen) {
+      ensureCoreMapDataSync()
+    } else {
+      syncForRoute(name)
+    }
+  },
+)
+
 onMounted(async () => {
-  startDataSync()
-  minTimer = setTimeout(() => {
-    minTimeDone.value = true
-    tryHideSplash()
-  }, MIN_SPLASH_MS)
-  maxTimer = setTimeout(() => {
-    showSplash.value = false
-  }, MAX_SPLASH_MS)
+  startShellSync()
+  if (!skipInitialSplash) {
+    minTimer = setTimeout(() => {
+      minTimeDone.value = true
+      tryHideSplash()
+    }, MIN_SPLASH_MS)
+    maxTimer = setTimeout(() => {
+      showSplash.value = false
+    }, MAX_SPLASH_MS)
+  }
   await router.isReady()
+  syncForRoute(route.name)
   routeReady.value = true
   tryHideSplash()
 })

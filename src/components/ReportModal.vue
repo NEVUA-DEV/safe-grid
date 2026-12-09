@@ -4,13 +4,14 @@ import { useRoute } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { ui, startPickMode, selectItem, toast } from '@/stores/ui'
 import { useAuth } from '@/stores/auth'
-import { store, refreshCounts } from '@/stores/data'
+import { store, publicReports, refreshCounts } from '@/stores/data'
 import { api, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES, SEVERITIES } from '@/config/categories'
 import { DISTRICT_NAMES, regionOf } from '@/config/districts'
 import { inDepok, guessDistrict, blurCoord, getCurrentPosition } from '@/utils/geo'
+import { haversine } from '@/utils/haversine'
 import { useModalDialog } from '@/composables/useModalDialog'
 import { processAndUploadImage, ALLOWED_IMAGE_MIMES } from '@/utils/imageUpload'
 import AdminMapPicker from '@/components/admin/AdminMapPicker.vue'
@@ -73,6 +74,26 @@ const form = reactive({
 
 const isSafety = computed(() => form.category === 'keamanan')
 const isDarkTheme = computed(() => ui.theme === 'safegrid-dark')
+
+/** Deteksi dini laporan aktif berkategori sama dalam radius <= 150 meter untuk mencegah duplikat */
+const nearbyDuplicates = computed(() => {
+  if (typeof form.lat !== 'number' || typeof form.lng !== 'number') return []
+  return publicReports.value
+    .filter((r) => r.status === 'aktif' && r.category === form.category)
+    .map((r) => ({
+      ...r,
+      distMeters: Math.round(haversine(form.lat, form.lng, r.lat, r.lng) * 1000),
+    }))
+    .filter((r) => r.distMeters <= 150)
+    .sort((a, b) => a.distMeters - b.distMeters)
+    .slice(0, 2)
+})
+
+function jumpToDuplicate(dup) {
+  close()
+  ui.viewMode = 'map'
+  selectItem('report', dup.id, true, { lat: dup.lat, lng: dup.lng })
+}
 
 function close() {
   ui.reportModalOpen = false
@@ -456,6 +477,44 @@ async function submit() {
             <span class="text-primary font-sans font-semibold">{{ form.district }}</span>
           </div>
           <div v-else class="text-xs text-base-content/75">{{ t('report.noLocation') }}</div>
+
+          <!-- Peringatan deteksi laporan duplikat terdekat (<= 150 m) -->
+          <div
+            v-if="nearbyDuplicates.length"
+            data-testid="report-duplicate-warning"
+            role="note"
+            class="rounded-xl border border-warning/40 bg-warning/10 p-3 space-y-2 text-xs"
+          >
+            <div class="flex items-start gap-2">
+              <AlertTriangle class="w-4 h-4 text-warning shrink-0 mt-0.5" />
+              <div class="space-y-0.5">
+                <p class="font-semibold text-base-content">{{ t('report.dupTitle') }}</p>
+                <p class="text-[11px] text-base-content/80 leading-relaxed">{{ t('report.dupDesc') }}</p>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <div
+                v-for="dup in nearbyDuplicates"
+                :key="dup.id"
+                class="flex items-center justify-between gap-2 bg-base-100/90 border border-base-300 rounded-lg px-2.5 py-1.5"
+              >
+                <div class="min-w-0">
+                  <div class="font-semibold truncate">{{ dup.title }}</div>
+                  <div class="text-[11px] font-mono text-base-content/70">
+                    {{ t('report.dupDist', { m: dup.distMeters }) }} · +{{ dup.upvotes || 1 }}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-testid="report-duplicate-jump-btn"
+                  class="btn btn-xs btn-warning shrink-0"
+                  @click="jumpToDuplicate(dup)"
+                >
+                  {{ t('report.dupAction') }}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Judul & Kecamatan -->

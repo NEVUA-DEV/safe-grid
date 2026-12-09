@@ -45,6 +45,10 @@ export const store = reactive({
   serverCounts: null,
   myReportIds: [],
   myReportItems: [],
+  reportPhotos: {},
+  forumPhotos: {},
+  loadingReportPhotos: {},
+  loadingForumPhotos: {},
   confirmedIds: [],
   resolvedIds: [],
   myEventRsvpIds: [],
@@ -122,6 +126,7 @@ let olderItems = []
 let headLastDoc = null
 let tailLastDoc = null
 let started = false
+let shellStarted = false
 let initialLoaded = false
 let unsubReports = null
 let unsubPulse = null
@@ -472,11 +477,22 @@ function bindAuthSubscriptions() {
   )
 }
 
-function attachListeners() {
+function attachShellTickerListener() {
+  if (unsubTicker) unsubTicker()
+  if (typeof api.subscribeTicker === 'function') {
+    unsubTicker = api.subscribeTicker(
+      (cfg) => {
+        store.ticker = cfg || { enabled: false, speed: 'normal', items: [] }
+      },
+      (err) => console.warn('[sync:ticker]', err),
+    )
+  }
+}
+
+function attachCoreListeners() {
   if (unsubPulse) unsubPulse()
   if (unsubFacilities) unsubFacilities()
   if (unsubEvents) unsubEvents()
-  if (unsubTicker) unsubTicker()
 
   const { state } = useAuth()
   attachReportsListener(Boolean(state.isAdmin))
@@ -514,22 +530,29 @@ function attachListeners() {
       (err) => console.warn('[sync:events]', err),
     )
   }
+}
 
-  if (typeof api.subscribeTicker === 'function') {
-    unsubTicker = api.subscribeTicker(
-      (cfg) => {
-        store.ticker = cfg || { enabled: false, speed: 'normal', items: [] }
-      },
-      (err) => console.warn('[sync:ticker]', err),
-    )
+/** Sinkronisasi ringan shell global (auth + ticker) — hemat kuota baca Spark pada halaman statis (/about, /404) */
+export function startShellSync() {
+  if (shellStarted) return
+  shellStarted = true
+  bindAuthSubscriptions()
+  attachShellTickerListener()
+  if (!started) {
+    store.loading = false
   }
 }
 
-export function startDataSync() {
+/** Sinkronisasi data peta, laporan, pulse, fasilitas & event (hanya dipanggil pada rute data) */
+export function ensureCoreMapDataSync() {
+  startShellSync()
   if (started) return
   started = true
-  bindAuthSubscriptions()
-  attachListeners()
+  attachCoreListeners()
+}
+
+export function startDataSync() {
+  ensureCoreMapDataSync()
 }
 
 export function retryDataSync() {
@@ -537,7 +560,75 @@ export function retryDataSync() {
   store.pulseError = null
   olderItems = []
   tailLastDoc = null
-  attachListeners()
+  shellStarted = true
+  started = true
+  attachShellTickerListener()
+  attachCoreListeners()
+}
+
+/** Ambil URL foto laporan: mendukung imageUrl langsung maupun koleksi lazy /reportPhotos */
+export function resolveReportPhoto(report) {
+  if (!report) return ''
+  if (report.imageUrl) return report.imageUrl
+  return store.reportPhotos[report.id] || ''
+}
+
+export async function ensureReportPhoto(report) {
+  if (!report?.id) return ''
+  if (report.imageUrl) return report.imageUrl
+  if (!report.hasPhoto) return ''
+  if (report.id in store.reportPhotos) return store.reportPhotos[report.id]
+  if (store.loadingReportPhotos[report.id] || typeof api.getReportPhoto !== 'function') return ''
+  store.loadingReportPhotos[report.id] = true
+  try {
+    const url = await api.getReportPhoto(report.id)
+    store.reportPhotos[report.id] = url || ''
+    return store.reportPhotos[report.id]
+  } catch (err) {
+    console.warn('[photo:report]', err)
+    return ''
+  } finally {
+    delete store.loadingReportPhotos[report.id]
+  }
+}
+
+/** Ambil URL foto topik forum: mendukung imageUrl langsung maupun koleksi lazy /forumPhotos */
+export function resolveForumPhoto(thread) {
+  if (!thread) return ''
+  if (thread.imageUrl) return thread.imageUrl
+  return store.forumPhotos[thread.id] || ''
+}
+
+export async function ensureForumPhoto(thread) {
+  if (!thread?.id) return ''
+  if (thread.imageUrl) return thread.imageUrl
+  if (!thread.hasPhoto) return ''
+  if (thread.id in store.forumPhotos) return store.forumPhotos[thread.id]
+  if (store.loadingForumPhotos[thread.id] || typeof api.getForumPhoto !== 'function') return ''
+  store.loadingForumPhotos[thread.id] = true
+  try {
+    const url = await api.getForumPhoto(thread.id)
+    store.forumPhotos[thread.id] = url || ''
+    return store.forumPhotos[thread.id]
+  } catch (err) {
+    console.warn('[photo:forum]', err)
+    return ''
+  } finally {
+    delete store.loadingForumPhotos[thread.id]
+  }
+}
+
+/** Membatalkan laporan milik pengguna sendiri selama statusnya masih menunggu verifikasi (pending) */
+export async function cancelMyPendingReport(reportId) {
+  const user = requireUser()
+  if (!user || !reportId || typeof api.cancelPendingReport !== 'function') return false
+  const ok = await run(() => api.cancelPendingReport(reportId), t('dashboard.cancelPendingDone'))
+  if (ok) {
+    store.myReportItems = store.myReportItems.filter((it) => it.id !== reportId)
+    store.myReportIds = store.myReportIds.filter((id) => id !== reportId)
+    delete store.reportPhotos[reportId]
+  }
+  return ok
 }
 
 export async function loadMoreReports() {
@@ -645,6 +736,7 @@ export const myReports = computed(() => {
       ...item,
       ...(live || {}),
       imageUrl: live?.imageUrl || item?.imageUrl || '',
+      hasPhoto: Boolean(live?.hasPhoto || item?.hasPhoto || live?.imageUrl || item?.imageUrl),
       adminNote: (live?.adminNote ?? item?.adminNote) || '',
       status: effectiveStatus,
       verified: effectiveVerified,

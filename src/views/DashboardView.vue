@@ -4,26 +4,24 @@ import { RouterLink, useRouter } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { useAuth } from '@/stores/auth'
 import {
-  store,
-  publicReports,
   myReports,
   myEvents,
   myForumThreads,
   unreadForumCount,
   isGoogleSession as checkGoogleSession,
-  facilities,
   toggleEventRsvp,
-  setPulse,
 } from '@/stores/data'
 import { ui, openReportModal, selectItem, activateRadarSimulation, toast } from '@/stores/ui'
 import { TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useI18n } from '@/lib/i18n'
-import { CATEGORIES, CATEGORY_MAP, FORUM_CATEGORY_MAP, PULSE_STATUSES, isPulseStale } from '@/config/categories'
+import { CATEGORIES, FORUM_CATEGORY_MAP } from '@/config/categories'
 import { DISTRICTS, DISTRICT_NAMES } from '@/config/districts'
 import { timeAgo, formatDateTime } from '@/utils/time'
 import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
 import ForumNotificationPanel from '@/components/ForumNotificationPanel.vue'
+import DashboardDistrictMonitor from '@/components/dashboard/DashboardDistrictMonitor.vue'
+import DashboardReportCard from '@/components/dashboard/DashboardReportCard.vue'
 import {
   LayoutDashboard,
   ShieldCheck,
@@ -33,16 +31,12 @@ import {
   Map,
   MapPin,
   Clock,
-  CheckCircle2,
-  Hourglass,
   ThumbsUp,
   MessageSquare,
   MessagesSquare,
   CalendarDays,
-  Copy,
   Search,
   AlertTriangle,
-  EyeOff,
   ExternalLink,
   HeartOff,
   Heart,
@@ -51,10 +45,7 @@ import {
   Award,
   Radar,
   Phone,
-  Activity,
-  Compass,
   Sparkles,
-  XCircle,
 } from 'lucide-vue-next'
 
 const router = useRouter()
@@ -67,8 +58,6 @@ const catFilter = ref('')
 
 // Home district monitor preference (per-user localStorage)
 const homeDistrict = ref('Beji')
-const selectedPulseFacilityId = ref('')
-const pulseBusy = ref(false)
 
 // Login gate Turnstile state
 const turnstileRef = ref(null)
@@ -97,7 +86,10 @@ watch(
   { immediate: true },
 )
 
-function onHomeDistrictChange() {
+function onHomeDistrictChange(nextDistrict) {
+  if (typeof nextDistrict === 'string' && DISTRICT_NAMES.includes(nextDistrict)) {
+    homeDistrict.value = nextDistrict
+  }
   const uid = authState.user?.uid
   if (!uid) return
   try {
@@ -157,47 +149,6 @@ const contributorProfile = computed(() => {
     progressPct,
   }
 })
-
-// Pantauan Kecamatan Favorit ("Kecamatan Saya")
-const districtReports = computed(() =>
-  publicReports.value
-    .filter((r) => r.district === homeDistrict.value && r.status === 'aktif')
-    .slice(0, 3),
-)
-
-const districtFacilities = computed(() => facilities.filter((f) => f.district === homeDistrict.value))
-
-watch(
-  districtFacilities,
-  (list) => {
-    if (!list.length) {
-      selectedPulseFacilityId.value = ''
-      return
-    }
-    if (!list.some((f) => f.id === selectedPulseFacilityId.value)) {
-      selectedPulseFacilityId.value = list[0].id
-    }
-  },
-  { immediate: true },
-)
-
-const districtLivePulses = computed(() => {
-  const now = Date.now()
-  return districtFacilities.value
-    .map((f) => {
-      const p = store.pulse[f.id]
-      if (!p || isPulseStale(p, now)) return null
-      return { facility: f, pulse: p }
-    })
-    .filter(Boolean)
-    .slice(0, 4)
-})
-
-const districtUpcomingEvents = computed(() =>
-  store.events
-    .filter((ev) => ev.district === homeDistrict.value && ev.status !== 'cancelled' && ev.status !== 'completed')
-    .slice(0, 2),
-)
 
 const filteredMyReports = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -262,16 +213,6 @@ async function activateDistrictRadar() {
     activateRadarSimulation({ lat: dist.lat, lng: dist.lng, label: dist.name }, 2)
   }
   await router.push('/')
-}
-
-async function sendQuickPulse(status) {
-  if (!selectedPulseFacilityId.value || pulseBusy.value) return
-  pulseBusy.value = true
-  try {
-    await setPulse(selectedPulseFacilityId.value, status)
-  } finally {
-    pulseBusy.value = false
-  }
 }
 
 async function viewReportOnMap(r) {
@@ -588,139 +529,13 @@ async function handleLogout() {
       <ForumNotificationPanel :home-district="homeDistrict" />
 
       <!-- Pantauan Kecamatan Saya (Selalu Live & Informatif) -->
-      <section data-testid="dashboard-district-monitor" class="sg-surface-card rounded-2xl p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-xl bg-secondary/10 text-secondary grid place-items-center shrink-0">
-              <Compass class="w-4 h-4" />
-            </div>
-            <div>
-              <h2 class="font-display font-bold text-base">{{ t('dashboard.districtTitle') }}</h2>
-              <p class="text-xs text-base-content/70">{{ t('dashboard.districtDesc') }}</p>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <select
-              v-model="homeDistrict"
-              data-testid="dashboard-district-select"
-              :aria-label="t('report.district')"
-              class="select select-xs sm:select-sm select-bordered rounded-full"
-              @change="onHomeDistrictChange"
-            >
-              <option v-for="d in DISTRICT_NAMES" :key="d" :value="d">{{ d }}</option>
-            </select>
-            <button type="button" class="btn btn-xs sm:btn-sm btn-outline btn-secondary rounded-full gap-1" @click="activateDistrictRadar">
-              <Radar class="w-3.5 h-3.5" />
-              <span class="hidden sm:inline">{{ t('home.radar') }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5 text-xs">
-          <!-- Kolom 1: Laporan Aktif Terkini di Kecamatan -->
-          <div class="border border-base-300 rounded-2xl p-3.5 bg-base-200/35 space-y-2.5">
-            <div class="flex items-center justify-between font-semibold">
-              <span>{{ t('dashboard.districtReports', { d: homeDistrict }) }}</span>
-              <span class="badge badge-xs font-mono">{{ districtReports.length }}</span>
-            </div>
-            <p v-if="!districtReports.length" class="text-base-content/70 py-2">
-              {{ t('dashboard.districtNoReports') }}
-            </p>
-            <div v-else class="space-y-1.5">
-              <button
-                v-for="r in districtReports"
-                :key="r.id"
-                type="button"
-                class="w-full text-left p-2 rounded-xl bg-base-100 border border-base-300/80 hover:border-primary transition-colors flex items-start justify-between gap-2"
-                @click="viewReportOnMap(r)"
-              >
-                <div class="min-w-0">
-                  <div class="font-semibold truncate">{{ r.title }}</div>
-                  <div class="text-[11px] text-base-content/70">{{ t(`cat.${r.category}.short`) }} · {{ timeAgo(r.createdAt, lang) }}</div>
-                </div>
-                <MapPin class="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-              </button>
-            </div>
-          </div>
-
-          <!-- Kolom 2: Update Crowd Pulse Cepat di Kecamatan -->
-          <div class="border border-base-300 rounded-2xl p-3.5 bg-base-200/35 space-y-2.5">
-            <div class="flex items-center justify-between font-semibold">
-              <span class="inline-flex items-center gap-1.5">
-                <Activity class="w-3.5 h-3.5 text-primary" />
-                {{ t('dashboard.quickPulseTitle') }}
-              </span>
-              <span class="badge badge-xs font-mono">{{ districtFacilities.length }} {{ t('home.facilities') }}</span>
-            </div>
-
-            <div v-if="districtFacilities.length" class="space-y-2">
-              <select
-                v-model="selectedPulseFacilityId"
-                :aria-label="t('list.facilities')"
-                class="select select-xs select-bordered w-full"
-              >
-                <option v-for="fac in districtFacilities" :key="fac.id" :value="fac.id">{{ fac.name }}</option>
-              </select>
-              <div class="grid grid-cols-2 gap-1.5">
-                <button
-                  v-for="ps in PULSE_STATUSES"
-                  :key="ps.id"
-                  type="button"
-                  class="btn btn-xs text-white border-none"
-                  :style="{ background: `var(${ps.colorVar})` }"
-                  :disabled="pulseBusy"
-                  @click="sendQuickPulse(ps.id)"
-                >
-                  {{ t(`pulse.${ps.id}`) }}
-                </button>
-              </div>
-              <div v-if="districtLivePulses.length" class="pt-1.5 border-t border-base-300/70 space-y-1">
-                <div
-                  v-for="item in districtLivePulses.slice(0, 2)"
-                  :key="item.facility.id"
-                  class="flex items-center justify-between gap-2 text-[11px]"
-                >
-                  <span class="truncate text-base-content/80">{{ item.facility.name }}</span>
-                  <span
-                    class="badge badge-xs text-white border-none shrink-0"
-                    :style="{ background: `var(--pulse-${item.pulse.status})` }"
-                  >
-                    {{ t(`pulse.${item.pulse.status}`) }}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <p v-else class="text-base-content/70 py-2">{{ t('app.noData') }}</p>
-          </div>
-
-          <!-- Kolom 3: Event Mendatang di Kecamatan -->
-          <div class="border border-base-300 rounded-2xl p-3.5 bg-base-200/35 space-y-2.5">
-            <div class="flex items-center justify-between font-semibold">
-              <span class="inline-flex items-center gap-1.5">
-                <CalendarDays class="w-3.5 h-3.5 text-secondary" />
-                {{ t('dashboard.districtEvents', { d: homeDistrict }) }}
-              </span>
-              <RouterLink to="/events" class="link link-primary text-[11px]">{{ t('app.all') }}</RouterLink>
-            </div>
-            <p v-if="!districtUpcomingEvents.length" class="text-base-content/70 py-2">
-              {{ t('dashboard.districtNoEvents') }}
-            </p>
-            <div v-else class="space-y-1.5">
-              <button
-                v-for="ev in districtUpcomingEvents"
-                :key="ev.id"
-                type="button"
-                class="w-full text-left p-2 rounded-xl bg-base-100 border border-base-300/80 hover:border-secondary transition-colors space-y-0.5"
-                @click="openEventDetail(ev)"
-              >
-                <div class="font-semibold truncate">{{ ev.title }}</div>
-                <div class="text-[11px] text-base-content/70 truncate">{{ formatDateTime(ev.startAt, lang) }} · {{ ev.locationName }}</div>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+      <DashboardDistrictMonitor
+        :model-value="homeDistrict"
+        @update:model-value="onHomeDistrictChange"
+        @activate-radar="activateDistrictRadar"
+        @view-report="viewReportOnMap"
+        @open-event="openEventDetail"
+      />
 
       <!-- Navigasi Tab & Filter Laporan Saya / Event Saya -->
       <section class="sg-surface-card rounded-2xl p-3 sm:p-4 space-y-4">
@@ -789,140 +604,13 @@ async function handleLogout() {
           </div>
 
           <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <article
+            <DashboardReportCard
               v-for="r in filteredMyReports"
               :key="r.id"
-              class="border border-base-300 rounded-2xl p-4 bg-base-100 flex flex-col gap-2.5 hover:border-primary/40 transition-colors"
-            >
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span
-                    class="w-2.5 h-2.5 rounded-full shrink-0"
-                    :style="{ background: `var(${CATEGORY_MAP[r.category]?.colorVar || '--color-primary'})` }"
-                  />
-                  <span class="text-xs font-mono font-semibold">
-                    {{ CATEGORY_MAP[r.category] ? t(`cat.${r.category}.short`) : r.category }}
-                  </span>
-                  <span v-if="r.severity" class="badge badge-xs badge-outline">
-                    {{ t(`severity.${r.severity}`) }}
-                  </span>
-                  <span v-if="r.anonymous" class="badge badge-xs badge-ghost gap-0.5">
-                    <EyeOff class="w-2.5 h-2.5" />
-                    {{ t('detail.anonymous') }}
-                  </span>
-                </div>
-
-                <span
-                  v-if="r.moderationState === 'pending'"
-                  class="badge badge-xs badge-warning gap-1 font-semibold"
-                >
-                  <Hourglass class="w-2.5 h-2.5" />
-                  {{ t('status.pendingVerification') }}
-                </span>
-                <span
-                  v-else-if="r.moderationState === 'rejected'"
-                  class="badge badge-xs badge-error gap-1 font-semibold"
-                >
-                  <XCircle class="w-2.5 h-2.5" />
-                  {{ t('status.ditolak') }}
-                </span>
-                <span
-                  v-else-if="r.moderationState === 'resolved'"
-                  class="badge badge-xs badge-success gap-1 font-semibold"
-                >
-                  <CheckCircle2 class="w-2.5 h-2.5" />
-                  {{ t('status.selesai') }}
-                </span>
-                <span v-else class="badge badge-xs badge-primary gap-1 font-semibold">
-                  <CheckCircle2 class="w-2.5 h-2.5" />
-                  {{ t('status.verified') }}
-                </span>
-              </div>
-
-              <div class="flex items-start gap-3">
-                <img
-                  v-if="r.imageUrl"
-                  :src="r.imageUrl"
-                  :alt="r.title"
-                  loading="lazy"
-                  class="w-16 h-16 rounded-xl object-cover border border-base-300 shrink-0"
-                />
-                <div class="space-y-1 min-w-0 flex-1">
-                  <h2 class="font-display font-bold text-base leading-snug">
-                    {{ r.title || `${t('dashboard.reportFallback')} #${r.id.slice(0, 6)}` }}
-                  </h2>
-                  <p v-if="r.description" class="text-xs text-base-content/80 line-clamp-2 leading-relaxed">
-                    {{ r.description }}
-                  </p>
-                </div>
-              </div>
-
-              <div
-                v-if="r.moderationState === 'pending'"
-                class="text-xs bg-warning/10 border border-warning/30 text-base-content/85 rounded-xl px-3 py-2 flex items-start gap-2"
-              >
-                <Hourglass class="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
-                <span>{{ t('dashboard.pendingExplain') }}</span>
-              </div>
-
-              <div
-                v-if="r.adminNote && r.moderationState === 'rejected'"
-                data-testid="dashboard-rejected-reason"
-                class="border-l-2 border-error bg-error/10 border border-error/30 p-2.5 rounded-xl text-xs space-y-0.5"
-              >
-                <div class="font-semibold text-error inline-flex items-center gap-1">
-                  <XCircle class="w-3.5 h-3.5" />
-                  <span>{{ t('dashboard.rejectedReason') }}</span>
-                </div>
-                <p class="leading-relaxed text-base-content/90">{{ r.adminNote }}</p>
-              </div>
-
-              <div
-                v-else-if="r.adminNote"
-                class="border-l-2 border-primary bg-primary/5 p-2.5 rounded-r-xl text-xs space-y-0.5"
-              >
-                <div class="font-semibold text-primary inline-flex items-center gap-1">
-                  <MessageSquare class="w-3 h-3" />
-                  <span>{{ t('detail.adminNote') }}</span>
-                </div>
-                <p class="leading-relaxed text-base-content/90">{{ r.adminNote }}</p>
-              </div>
-
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 mt-auto border-t border-base-300 text-xs">
-                <div class="text-base-content/75 flex items-center gap-1.5 truncate">
-                  <span v-if="r.district">{{ r.district }}</span>
-                  <span v-if="r.district" aria-hidden="true">·</span>
-                  <span :title="formatDateTime(r.createdAt, lang)" class="inline-flex items-center gap-1">
-                    <Clock class="w-3 h-3" />
-                    {{ timeAgo(r.createdAt, lang) }}
-                  </span>
-                </div>
-
-                <div v-if="r.verified" class="flex items-center gap-1.5 shrink-0">
-                  <span class="inline-flex items-center gap-1 font-mono font-semibold text-base-content/80 mr-1">
-                    <ThumbsUp class="w-3 h-3" />
-                    {{ r.upvotes || 0 }}
-                  </span>
-                  <button
-                    type="button"
-                    class="btn btn-xs btn-ghost px-1.5"
-                    :title="t('app.copy')"
-                    :aria-label="`${t('app.copy')}: ${r.title}`"
-                    @click="copyReportLink(r)"
-                  >
-                    <Copy class="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-xs btn-outline btn-primary gap-1"
-                    @click="viewReportOnMap(r)"
-                  >
-                    <MapPin class="w-3 h-3" />
-                    <span>{{ t('app.viewOnMap') }}</span>
-                  </button>
-                </div>
-              </div>
-            </article>
+              :report="r"
+              @view-map="viewReportOnMap"
+              @copy-link="copyReportLink"
+            />
           </div>
         </div>
 

@@ -189,7 +189,9 @@ describe('Mobile menu, add button, and responsive drawer positioning', () => {
     const aside = panel.find('aside')
     expect(aside.exists()).toBe(true)
     expect(aside.classes()).toContain('absolute')
-    expect(aside.classes()).toContain('inset-2')
+    expect(aside.classes()).toContain('left-2')
+    expect(aside.classes()).toContain('right-2')
+    expect(aside.classes()).toContain('bottom-2')
     expect(aside.classes()).not.toContain('fixed')
     expect(aside.classes()).not.toContain('inset-y-14')
 

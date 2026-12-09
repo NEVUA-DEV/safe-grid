@@ -10,6 +10,8 @@ import {
   replyForumThread,
   deleteForumThread,
   deleteForumReply,
+  resolveForumPhoto,
+  ensureForumPhoto,
 } from '@/stores/data'
 import { toast } from '@/stores/ui'
 import { useI18n } from '@/lib/i18n'
@@ -67,9 +69,11 @@ function teardownReplies() {
   repliesLoading.value = false
 }
 
+const threadPhotoUrl = computed(() => resolveForumPhoto(props.thread))
+
 watch(
-  () => props.thread?.id,
-  (id) => {
+  () => [props.thread?.id, props.thread?.hasPhoto],
+  ([id]) => {
     teardownReplies()
     replyBody.value = ''
     replyingTo.value = null
@@ -77,6 +81,7 @@ watch(
     confirmDeleteThread.value = false
     if (!id) return
     ensureForumLikeState(id)
+    if (props.thread) ensureForumPhoto(props.thread)
     if (typeof api.subscribeForumReplies === 'function') {
       repliesLoading.value = true
       unsubReplies = api.subscribeForumReplies(
@@ -320,8 +325,8 @@ function whatsappUrl() {
         {{ thread.body }}
       </p>
 
-      <figure v-if="thread.imageUrl" class="rounded-2xl overflow-hidden border border-base-300 max-h-80 bg-base-200">
-        <img :src="thread.imageUrl" :alt="thread.title" class="w-full h-full object-contain" />
+      <figure v-if="threadPhotoUrl" class="rounded-2xl overflow-hidden border border-base-300 max-h-80 bg-base-200">
+        <img :src="threadPhotoUrl" :alt="thread.title" loading="lazy" class="w-full h-full object-contain" />
       </figure>
 
       <!-- Bar Aksi (Suka, Bagikan) -->

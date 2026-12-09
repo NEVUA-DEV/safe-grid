@@ -211,7 +211,9 @@ describe('2. End-to-End Photo Attachment & Report Rejection Lifecycle', () => {
 
     const created = api.getAllReportsRaw().find((r) => r.title === reportTitle)
     expect(created).toBeTruthy()
-    expect(created.imageUrl).toMatch(/^data:image\/png;base64,/)
+    expect(created.hasPhoto).toBe(true)
+    const savedPhoto = await api.getReportPhoto(created.id)
+    expect(savedPhoto).toMatch(/^data:image\/png;base64,/)
     expect(created.verified).toBe(false)
     expect(publicReports.value.some((r) => r.id === created.id)).toBe(false)
 
@@ -280,7 +282,7 @@ describe('2. End-to-End Photo Attachment & Report Rejection Lifecycle', () => {
 
     const thumb = listEl.find(`img[alt="${reportTitle}"]`)
     expect(thumb.exists()).toBe(true)
-    expect(thumb.attributes('src')).toBe(created.imageUrl)
+    expect(thumb.attributes('src')).toBe(savedPhoto)
     dash.unmount()
   })
 })
@@ -618,6 +620,6 @@ describe('4. PWA Service Worker, Dead Filter Removal, 404 Route, Skip Link & SEO
     expect(fs.existsSync(sitemapPath)).toBe(true)
     const sitemap = fs.readFileSync(sitemapPath, 'utf8')
     expect(sitemap).toContain('<urlset')
-    expect(sitemap).toContain('https://safegrid-depok.vercel.app/')
+    expect(sitemap).toContain('https://safe-grid-depok.vercel.app/')
   })
 })

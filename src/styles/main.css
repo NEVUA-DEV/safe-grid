@@ -101,6 +101,11 @@ h3,
   z-index: 0;
 }
 
+/* Peta terang: redam sedikit saturasi tile OSM agar pin & garis rute lebih menonjol (100% OSM gratis) */
+[data-theme='safegrid'] .leaflet-tile-pane {
+  filter: saturate(0.74) contrast(0.98) brightness(1.01);
+}
+
 /* Peta gelap: balik warna tile OSM saat tema gelap */
 [data-theme='safegrid-dark'] .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.6);

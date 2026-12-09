@@ -167,12 +167,21 @@ function renderRoutes() {
   routesLayer.clearLayers()
   if (!ui.layers.routes) return
 
+  const haloColor = ui.theme === 'safegrid-dark' ? '#0f172a' : '#ffffff'
   for (const rt of routes) {
     const color = cssVar(rt.type === 'brt' ? '--route-brt' : rt.type === 'lrt' ? '--route-lrt' : '--route-krl')
+    // Halo pelindung di bawah garis rute agar jalur KRL/LRT/BISKITA tegas di atas tile OSM
+    L.polyline(rt.path, {
+      color: haloColor,
+      weight: rt.type === 'brt' ? 7.5 : 7,
+      opacity: 0.85,
+      interactive: false,
+    }).addTo(routesLayer)
+
     const line = L.polyline(rt.path, {
       color,
-      weight: rt.type === 'brt' ? 4 : 3.5,
-      opacity: 0.78,
+      weight: rt.type === 'brt' ? 4 : 3.8,
+      opacity: 0.92,
       dashArray: rt.type === 'brt' || rt.indicative ? '8 6' : undefined,
     })
     line.bindTooltip(escapeHtml(rt.name), { sticky: true })
@@ -490,6 +499,11 @@ onBeforeUnmount(() => {
   }
 })
 
+watch(() => ui.theme, () => {
+  renderBoundary()
+  renderRoutes()
+  renderRadar()
+})
 watch([() => ui.layers.routes], renderRoutes)
 watch([filteredFacilities, () => store.pulse, () => ui.selected, lang], renderFacilities, { deep: true })
 watch([filteredMapEvents, lang], renderEvents, { deep: true })

@@ -244,6 +244,10 @@ const messages = {
       photoProcessing: 'Mengompres foto…',
       errPhotoType: 'Format foto harus JPG, PNG, atau WebP (SVG tidak diizinkan).',
       errPhotoSize: 'Ukuran foto terlalu besar (maksimal 8 MB).',
+      dupTitle: 'Laporan serupa terdeteksi di sekitar lokasi ini',
+      dupDesc: 'Sudah ada laporan aktif kategori sama dalam radius 150 m. Anda bisa mendukung laporan tersebut (+1) agar tidak duplikat, atau tetap kirim jika ini kejadian berbeda.',
+      dupAction: 'Lihat & Dukung (+1)',
+      dupDist: '{m} m dari titik ini',
       location: 'Lokasi',
       useGps: 'Pakai GPS',
       pickMap: 'Pilih di peta',
@@ -298,6 +302,9 @@ const messages = {
       details: 'Detail',
       waitingAdmin: 'Menunggu admin menandai selesai',
       pendingAdminReview: 'Laporan ini masih menunggu verifikasi admin dan belum ditampilkan ke peta publik.',
+      expandSheet: 'Perluas panel detail',
+      collapseSheet: 'Kecilkan panel detail',
+      loadingPhoto: 'Memuat foto bukti…',
     },
     list: {
       reports: 'Laporan Warga',
@@ -614,6 +621,9 @@ const messages = {
       firstReportCta: 'Buat Laporan Pertama',
       reportFallback: 'Laporan Warga',
       pendingExplain: 'Laporan Anda sudah diterima dan sedang menunggu verifikasi admin agar bebas spam sebelum tampil di peta publik.',
+      cancelPending: 'Batalkan Laporan',
+      cancelPendingConfirm: 'Batalkan dan hapus laporan yang masih menunggu verifikasi ini?',
+      cancelPendingDone: 'Laporan menunggu verifikasi berhasil dibatalkan.',
       emptyEvents: 'Anda belum mendaftar minat pada Event Kota Depok mana pun.',
       browseEventsCta: 'Jelajahi Event Kota',
       cancelRsvp: 'Batalkan Minat',
@@ -938,6 +948,8 @@ export function setLang(l) {
   }
   return ensureLocaleLoaded(next)
 }
+
+export const ID_MESSAGES = messages.id
 
 export function useI18n() {
   return { t, lang, setLang, isEn: computed(() => lang.value === 'en') }

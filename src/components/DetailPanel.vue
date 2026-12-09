@@ -11,6 +11,8 @@ import {
   voteResolved,
   setPulse,
   ensureReportVoteState,
+  resolveReportPhoto,
+  ensureReportPhoto,
 } from '@/stores/data'
 import { useAuth } from '@/stores/auth'
 import { useI18n } from '@/lib/i18n'
@@ -46,20 +48,26 @@ import {
   AlertTriangle,
   MapPin,
   Phone,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-vue-next'
 
 const { t, lang } = useI18n()
 const { state: authState } = useAuth()
 const panelRef = ref(null)
+const sheetExpanded = ref(false)
 let lastFocusedEl = null
 
 const report = computed(() => (ui.selected?.kind === 'report' ? findReport(ui.selected.id) : null))
 const facility = computed(() => (ui.selected?.kind === 'facility' ? findFacility(ui.selected.id) : null))
+const reportPhotoUrl = computed(() => resolveReportPhoto(report.value))
+const reportPhotoLoading = computed(() => Boolean(report.value?.id && store.loadingReportPhotos[report.value.id]))
 
 watch(
-  () => [report.value?.id, authState.user?.uid],
-  ([repId, uid]) => {
+  () => [report.value?.id, report.value?.hasPhoto, authState.user?.uid],
+  ([repId, , uid]) => {
     if (repId && uid) ensureReportVoteState(repId)
+    if (report.value) ensureReportPhoto(report.value)
   },
   { immediate: true },
 )
@@ -76,6 +84,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
 watch(
   () => ui.selected?.id,
   (nextId, prevId) => {
+    sheetExpanded.value = false
     if (nextId) {
       if (!prevId && typeof document !== 'undefined') {
         lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -200,10 +209,24 @@ function primaryTelHref(rawPhone) {
       tabindex="-1"
       role="region"
       aria-labelledby="detail-panel-heading"
-      class="sg-glass w-auto sm:w-96 shrink-0 overflow-y-auto thin-scroll z-[970] flex flex-col absolute inset-2 sm:inset-auto sm:top-3 sm:right-3 sm:bottom-3 rounded-2xl outline-none"
+      data-testid="detail-panel"
+      class="sg-glass w-auto sm:w-96 shrink-0 overflow-y-auto thin-scroll z-[970] flex flex-col absolute left-2 right-2 bottom-2 top-auto sm:inset-auto sm:top-3 sm:right-3 sm:bottom-3 sm:max-h-none rounded-2xl outline-none transition-[max-height] duration-200"
+      :class="sheetExpanded ? 'max-h-[88dvh]' : 'max-h-[60dvh]'"
     >
+      <!-- Handle bottom-sheet khusus layar HP agar peta tetap terlihat di bagian atas -->
+      <div class="sm:hidden flex justify-center pt-2 pb-0.5 shrink-0 bg-base-100/90 backdrop-blur-md">
+        <button
+          type="button"
+          data-testid="detail-sheet-expand-btn"
+          class="w-12 h-1.5 rounded-full bg-base-content/25 hover:bg-base-content/40 transition-colors"
+          :aria-label="sheetExpanded ? t('detail.collapseSheet') : t('detail.expandSheet')"
+          :aria-expanded="sheetExpanded"
+          @click="sheetExpanded = !sheetExpanded"
+        />
+      </div>
+
       <!-- Header -->
-      <div class="flex items-center justify-between px-4 py-3 border-b border-base-300/70 sticky top-0 bg-base-100/90 backdrop-blur-md z-10">
+      <div class="flex items-center justify-between px-4 py-2.5 sm:py-3 border-b border-base-300/70 sticky top-0 bg-base-100/90 backdrop-blur-md z-10">
         <div class="flex items-center gap-2 min-w-0">
           <template v-if="report">
             <span
@@ -222,9 +245,21 @@ function primaryTelHref(rawPhone) {
             </span>
           </template>
         </div>
-        <button type="button" class="btn btn-ghost btn-xs btn-circle" :aria-label="t('app.close')" @click="clearSelection">
-          <X class="w-4 h-4" />
-        </button>
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle sm:hidden"
+            :aria-label="sheetExpanded ? t('detail.collapseSheet') : t('detail.expandSheet')"
+            :aria-expanded="sheetExpanded"
+            @click="sheetExpanded = !sheetExpanded"
+          >
+            <ChevronDown v-if="sheetExpanded" class="w-4 h-4" />
+            <ChevronUp v-else class="w-4 h-4" />
+          </button>
+          <button type="button" class="btn btn-ghost btn-xs btn-circle" :aria-label="t('app.close')" @click="clearSelection">
+            <X class="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       <!-- KONTEN LAPORAN (LAYER 1) -->
@@ -293,10 +328,17 @@ function primaryTelHref(rawPhone) {
           {{ report.description }}
         </p>
 
-        <!-- Foto (jika ada) -->
-        <figure v-if="report.imageUrl" class="rounded-box overflow-hidden border border-base-300">
+        <!-- Foto (lazy-fetch dari /reportPhotos atau imageUrl langsung) -->
+        <div
+          v-if="reportPhotoLoading && !reportPhotoUrl"
+          class="rounded-box border border-base-300 bg-base-200/70 h-36 flex items-center justify-center gap-2 text-xs text-base-content/70 animate-pulse"
+        >
+          <span class="loading loading-spinner loading-xs text-primary" />
+          <span>{{ t('detail.loadingPhoto') }}</span>
+        </div>
+        <figure v-else-if="reportPhotoUrl" class="rounded-box overflow-hidden border border-base-300">
           <img
-            :src="report.imageUrl"
+            :src="reportPhotoUrl"
             :alt="report.title"
             loading="lazy"
             decoding="async"

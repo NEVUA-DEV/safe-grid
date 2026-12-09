@@ -184,6 +184,8 @@ export function createMockApi() {
   let state = defaultFixtures()
   let currentUser = null
   let myReportMap = new Map() // uid -> Map(reportId -> snapshot)
+  let reportPhotoMap = new Map() // reportId -> dataUrl
+  let forumPhotoMap = new Map() // threadId -> dataUrl
   let rsvpMap = new Map() // eventId -> Set(uid)
   let forumLikeMap = new Map() // threadId -> Set(uid)
   let forumNotifMap = new Map() // uid -> Array(notif)
@@ -290,6 +292,8 @@ export function createMockApi() {
       state = defaultFixtures()
       currentUser = null
       myReportMap = new Map()
+      reportPhotoMap = new Map()
+      forumPhotoMap = new Map()
       rsvpMap = new Map()
       forumLikeMap = new Map()
       forumNotifMap = new Map()
@@ -374,16 +378,32 @@ export function createMockApi() {
       return () => pulseListeners.delete(cb)
     },
 
+    async getReportPhoto(reportId) {
+      return reportPhotoMap.get(reportId) || ''
+    },
+
+    async getForumPhoto(threadId) {
+      return forumPhotoMap.get(threadId) || ''
+    },
+
     async createReport(data, user, turnstileToken) {
       if (!currentUser) throw Object.assign(new Error('unauthenticated'), { code: 'unauthenticated' })
       if (!turnstileToken) throw Object.assign(new Error('turnstile-failed'), { code: 'turnstile-failed' })
       const res = validateAndSanitizeReport(data)
       if (!res.ok) throw Object.assign(new Error(res.error), { code: res.error })
       const id = genId('rep')
+      const rawImg = res.data.imageUrl || ''
+      const isInlinePhoto = rawImg.startsWith('data:image/')
+      const hasPhoto = Boolean(rawImg)
+      const storedImg = isInlinePhoto ? '' : rawImg
+      if (isInlinePhoto) {
+        reportPhotoMap.set(id, rawImg)
+      }
       const doc = {
         id,
         ...res.data,
-        imageUrl: res.data.imageUrl || '',
+        imageUrl: storedImg,
+        hasPhoto,
         upvotes: 1,
         resolveVotes: 0,
         verified: false,
@@ -405,7 +425,8 @@ export function createMockApi() {
         lat: doc.lat,
         lng: doc.lng,
         anonymous: doc.anonymous,
-        imageUrl: doc.imageUrl || '',
+        imageUrl: storedImg,
+        hasPhoto,
         status: 'aktif',
         verified: false,
         adminNote: '',
@@ -414,6 +435,26 @@ export function createMockApi() {
       emitMyReports(uid)
       emitReports()
       return id
+    },
+
+    async cancelPendingReport(reportId) {
+      if (!currentUser) throw Object.assign(new Error('unauthenticated'), { code: 'unauthenticated' })
+      const uid = currentUser.uid
+      const myMap = myReportMap.get(uid)
+      if (!myMap || !myMap.has(reportId)) {
+        throw Object.assign(new Error('not-report-owner'), { code: 'not-report-owner' })
+      }
+      const hit = state.reports.find((r) => r.id === reportId)
+      if (!hit) throw Object.assign(new Error('report-not-found'), { code: 'report-not-found' })
+      if (hit.verified || hit.status !== 'aktif') {
+        throw Object.assign(new Error('report-not-cancellable'), { code: 'report-not-cancellable' })
+      }
+      state.reports = state.reports.filter((r) => r.id !== reportId)
+      myMap.delete(reportId)
+      reportPhotoMap.delete(reportId)
+      emitMyReports(uid)
+      emitReports()
+      return reportId
     },
 
     async confirmReport(id) {
@@ -486,6 +527,7 @@ export function createMockApi() {
 
     async adminDeleteReport(id) {
       state.reports = state.reports.filter((r) => r.id !== id)
+      reportPhotoMap.delete(id)
       emitReports()
     },
 
@@ -677,9 +719,15 @@ export function createMockApi() {
       if (!res.ok) throw Object.assign(new Error(res.error), { code: res.error })
       const now = Date.now()
       const id = genId('thr')
+      const rawImg = res.data.imageUrl || ''
+      const isInlinePhoto = rawImg.startsWith('data:image/')
+      const hasPhoto = Boolean(rawImg)
+      if (isInlinePhoto) forumPhotoMap.set(id, rawImg)
       state.forumThreads.unshift({
         id,
         ...res.data,
+        imageUrl: isInlinePhoto ? '' : rawImg,
+        hasPhoto,
         authorUid: u.uid,
         authorName: u.displayName || 'Warga Depok',
         authorPhoto: u.photoURL || '',
@@ -701,7 +749,12 @@ export function createMockApi() {
       if (!res.ok) throw Object.assign(new Error(res.error), { code: res.error })
       const hit = state.forumThreads.find((t) => t.id === threadId)
       if (hit) {
-        Object.assign(hit, res.data, { updatedAt: Date.now() })
+        const rawImg = res.data.imageUrl || ''
+        const isInlinePhoto = rawImg.startsWith('data:image/')
+        const hasPhoto = Boolean(rawImg)
+        if (isInlinePhoto) forumPhotoMap.set(threadId, rawImg)
+        else if (!hasPhoto) forumPhotoMap.delete(threadId)
+        Object.assign(hit, res.data, { imageUrl: isInlinePhoto ? '' : rawImg, hasPhoto, updatedAt: Date.now() })
         emitForumThreads()
       }
     },
@@ -709,6 +762,7 @@ export function createMockApi() {
     async deleteForumThread(threadId) {
       state.forumThreads = state.forumThreads.filter((t) => t.id !== threadId)
       delete state.forumReplies[threadId]
+      forumPhotoMap.delete(threadId)
       forumLikeMap.delete(threadId)
       emitForumThreads()
       emitForumReplies(threadId)
