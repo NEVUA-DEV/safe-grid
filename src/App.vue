@@ -21,17 +21,14 @@ try {
 } catch {
   // ignore blocked sessionStorage
 }
-const isSecondaryInitialPath =
-  typeof window !== 'undefined' && Boolean(window.location?.pathname) && window.location.pathname !== '/'
-const skipInitialSplash = introSeen || isSecondaryInitialPath
-const MIN_SPLASH_MS = skipInitialSplash ? 0 : 350
-const MAX_SPLASH_MS = skipInitialSplash ? 0 : 1600
+const MIN_SPLASH_MS = introSeen ? 3300 : 2850
+const MAX_SPLASH_MS = 4500
 
 const router = useRouter()
 const route = useRoute()
 const { lang } = useI18n()
-const showSplash = ref(!skipInitialSplash)
-const minTimeDone = ref(skipInitialSplash)
+const showSplash = ref(true)
+const minTimeDone = ref(false)
 const routeReady = ref(false)
 let minTimer = null
 let maxTimer = null
@@ -65,15 +62,13 @@ watch(showSplash, (visible) => {
 
 onMounted(async () => {
   startDataSync()
-  if (!skipInitialSplash) {
-    minTimer = setTimeout(() => {
-      minTimeDone.value = true
-      tryHideSplash()
-    }, MIN_SPLASH_MS)
-    maxTimer = setTimeout(() => {
-      showSplash.value = false
-    }, MAX_SPLASH_MS)
-  }
+  minTimer = setTimeout(() => {
+    minTimeDone.value = true
+    tryHideSplash()
+  }, MIN_SPLASH_MS)
+  maxTimer = setTimeout(() => {
+    showSplash.value = false
+  }, MAX_SPLASH_MS)
   await router.isReady()
   routeReady.value = true
   tryHideSplash()
@@ -97,7 +92,7 @@ onUnmounted(() => {
     </a>
     <SplashLoader
       :show="showSplash"
-      :fast="true"
+      :fast="introSeen"
       @skip="showSplash = false"
     />
     <AppHeader />
