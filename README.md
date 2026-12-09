@@ -4,7 +4,7 @@
 
 **Platform Smart City partisipatif berbasis peta interaktif 2 layer untuk pelaporan masalah perkotaan, pemantauan fasilitas publik, radar keamanan sekitar, forum warga, dan agenda kota.**
 
-*Pilot City: **Kota Depok** (11 Kecamatan · 3 Wilayah · 2.173.248 Jiwa) · Sub-tema Technology — Young Innovators, Global Explorers*
+*Pilot City: **Kota Depok** (11 Kecamatan · 3 Wilayah · 2.173.248 Jiwa)*
 
 <div align="center">
   <img src="https://img.shields.io/badge/Vue_3.5-0f172a?style=flat-square&logo=vuedotjs&logoColor=4FC08D" alt="Vue 3.5" />

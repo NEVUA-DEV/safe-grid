@@ -61,11 +61,6 @@ const router = createRouter({
   ],
 })
 
-/**
- * Guard rute `/admin`:
- * Menunggu status autentikasi selesai dimuat, menyegarkan status admin,
- * lalu meneruskan hasil verifikasi ke AdminView (memblokir akses data/aksi jika bukan admin).
- */
 router.beforeEach(async (to) => {
   if (to.meta?.title) document.title = to.meta.title
   if (!to.meta?.requiresAdmin) return true

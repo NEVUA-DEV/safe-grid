@@ -14,8 +14,7 @@ import {
 } from '@/utils/search'
 import facilitiesData from '@/data/depokFacilities.json'
 
-/* ---------- Data dasar fasilitas (Layer 2) — digabung reaktif dengan Firestore ---------- */
-export const BASE_FACILITIES = facilitiesData.facilities.map((f) => ({
+const BASE_FACILITIES = facilitiesData.facilities.map((f) => ({
   ...f,
   group: FACILITY_TYPE_MAP[f.type]?.group || 'transport',
   region: regionOf(f.district),
@@ -29,7 +28,6 @@ export const facilities = reactive(BASE_FACILITIES.map((f) => ({ ...f })))
 export const routes = facilitiesData.routes
 export const facilitiesMeta = facilitiesData.meta
 
-/* ---------- Data dinamis (Layer 1, Event, Fasilitas, Teks Berjalan, Log Admin) ---------- */
 export const store = reactive({
   reports: [],
   pulse: {},
@@ -226,7 +224,7 @@ function attachReportsListener(includeUnverified = false) {
   )
 }
 
-export async function syncEventRsvpsForUser(uid) {
+async function syncEventRsvpsForUser(uid) {
   if (!uid || !store.events.length || typeof api.getEventRsvpStatus !== 'function') return
   try {
     const checks = await Promise.all(
@@ -719,7 +717,6 @@ export const publicLoadedCoverage = computed(() => {
   }
 })
 
-/* ---------- Aksi warga (butuh login) ---------- */
 function requireUser() {
   const { state } = useAuth()
   if (!state.user) {
@@ -786,7 +783,6 @@ export async function logAdminAction(action, target = '', detail = '') {
   await api.addAdminLog({ actor, action, target, detail })
 }
 
-/* ---------- Aksi Forum Warga Depok (wajib login Google) ---------- */
 function requireGoogleUser() {
   const { state } = useAuth()
   if (!state.user) {

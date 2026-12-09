@@ -8,11 +8,6 @@ import {
   createVerifiedReportInFirestore,
 } from '../shared/firebaseServerRest.js'
 
-/**
- * Vercel Serverless Function: POST /api/create-report
- * Memverifikasi Firebase Auth ID Token + Cloudflare Turnstile + validasi payload & poligon Depok
- * sebelum menulis ke Firestore via Service Account (sehingga klien tidak dapat melewati Turnstile).
- */
 export async function handleCreateReport({ method, headers, body, ip = '', env = {}, fetchImpl = globalThis.fetch }) {
   if (method !== 'POST') {
     return { status: 405, payload: { success: false, error: 'method-not-allowed' } }

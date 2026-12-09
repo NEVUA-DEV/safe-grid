@@ -56,7 +56,6 @@ const stackedOptions = {
   },
 }
 
-// 1. Masalah per kategori (dipisah Terverifikasi vs Belum Diverifikasi)
 const categoryChart = computed(() => {
   const verifiedCounts = CATEGORIES.map(
     (c) => props.reports.filter((r) => r.category === c.id && r.verified).length,
@@ -83,7 +82,6 @@ const categoryChart = computed(() => {
   }
 })
 
-// 2. Ringkasan deskriptif Depok Barat vs Tengah vs Timur (dengan konteks populasi BPS & status verifikasi)
 const regionStats = computed(() =>
   REGIONS.map((reg) => {
     const regReports = props.reports.filter((r) => (r.region || regionOf(r.district)) === reg)
@@ -124,7 +122,6 @@ const regionChart = computed(() => ({
   ],
 }))
 
-// 3. Fasilitas terdata per 100rb penduduk
 const densityChart = computed(() => ({
   labels: regionStats.value.map((s) => t(`region.${s.region}`)),
   datasets: [
@@ -137,7 +134,6 @@ const densityChart = computed(() => ({
   ],
 }))
 
-// 4. Komposisi Status
 const statusChart = computed(() => {
   const active = props.reports.filter((r) => r.status === 'aktif').length
   const done = props.reports.filter((r) => r.status === 'selesai').length
@@ -153,7 +149,6 @@ const statusChart = computed(() => {
   }
 })
 
-// 5. Tren 14 hari terakhir
 const trendChart = computed(() => {
   const days = []
   const now = new Date()
@@ -186,7 +181,6 @@ const trendChart = computed(() => {
   }
 })
 
-// 6. Laporan aktif per 11 kecamatan
 const districtChart = computed(() => {
   const counts = DISTRICT_NAMES.map(
     (name) => props.reports.filter((r) => r.status === 'aktif' && r.district === name).length,

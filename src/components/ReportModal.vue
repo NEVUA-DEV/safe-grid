@@ -6,6 +6,7 @@ import { ui, startPickMode, selectItem, toast } from '@/stores/ui'
 import { useAuth } from '@/stores/auth'
 import { refreshCounts } from '@/stores/data'
 import { api, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
+import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES, SEVERITIES } from '@/config/categories'
 import { DISTRICT_NAMES, regionOf } from '@/config/districts'
@@ -103,6 +104,36 @@ watch(
   },
   { deep: true },
 )
+
+function onLoginTurnstileError(code) {
+  loginTurnstileToken.value = ''
+  loginErrorMsg.value = formatTurnstileWidgetError(code, t)
+}
+
+function onLoginTurnstileExpired() {
+  loginTurnstileToken.value = ''
+  loginErrorMsg.value = t('auth.errCaptchaExpired')
+}
+
+function onLoginTurnstileUnsupported() {
+  loginTurnstileToken.value = ''
+  loginErrorMsg.value = t('auth.errCaptchaUnsupported')
+}
+
+function onReportTurnstileError(code) {
+  turnstileToken.value = ''
+  errorMsg.value = formatTurnstileWidgetError(code, t)
+}
+
+function onReportTurnstileExpired() {
+  turnstileToken.value = ''
+  errorMsg.value = t('auth.errCaptchaExpired')
+}
+
+function onReportTurnstileUnsupported() {
+  turnstileToken.value = ''
+  errorMsg.value = t('auth.errCaptchaUnsupported')
+}
 
 async function handleGateLogin() {
   loginErrorMsg.value = ''
@@ -296,6 +327,9 @@ async function submit() {
               :theme="isDarkTheme ? 'dark' : 'light'"
               :language="lang"
               action="verify_account"
+              @error="onLoginTurnstileError"
+              @expired="onLoginTurnstileExpired"
+              @unsupported="onLoginTurnstileUnsupported"
             />
           </div>
         </div>
@@ -572,6 +606,9 @@ async function submit() {
               :theme="isDarkTheme ? 'dark' : 'light'"
               :language="lang"
               action="create_report"
+              @error="onReportTurnstileError"
+              @expired="onReportTurnstileExpired"
+              @unsupported="onReportTurnstileUnsupported"
             />
           </div>
         </div>

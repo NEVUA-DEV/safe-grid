@@ -1,8 +1,5 @@
 import { handleAdminLogin } from '../shared/adminAuthServer.js'
 
-/**
- * Vercel Serverless Function: POST /api/admin-login
- */
 export default async function handler(req, res) {
   const ip =
     (typeof req.headers?.['x-forwarded-for'] === 'string' && req.headers['x-forwarded-for'].split(',')[0].trim()) ||

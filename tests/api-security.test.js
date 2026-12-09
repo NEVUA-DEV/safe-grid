@@ -13,6 +13,8 @@ import {
 import { handleAdminWriteRequest } from '../shared/adminWriteServer.js'
 import { DEPOK_POLYGON } from '../shared/depokBoundary.js'
 import { createGoogleAccessToken } from '../shared/firebaseServerRest.js'
+import { formatTurnstileWidgetError } from '../src/utils/turnstile.js'
+import { useI18n } from '../src/lib/i18n.js'
 
 async function generateTestServiceAccount() {
   const { privateKey } = await globalThis.crypto.subtle.generateKey(
@@ -273,6 +275,21 @@ describe('Turnstile & /api/create-report server security', () => {
 
     expect(res.status).toBe(429)
     expect(res.payload.error).toBe('rate-limited')
+  })
+
+  it('maps Cloudflare Turnstile client error codes (110200, 110100, 200100, 200500) to actionable messages', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { t, setLang } = useI18n()
+    setLang('id')
+    try {
+      expect(formatTurnstileWidgetError('110200', t)).toContain('110200')
+      expect(formatTurnstileWidgetError('110200', t)).toContain('Hostname Management')
+      expect(formatTurnstileWidgetError('110100', t)).toContain('VITE_TURNSTILE_SITE_KEY')
+      expect(formatTurnstileWidgetError('200100', t)).toContain('200100')
+      expect(formatTurnstileWidgetError('200500', t)).toContain('200500')
+    } finally {
+      errSpy.mockRestore()
+    }
   })
 
   it('signs Google OAuth JWT using Web Crypto RS256', async () => {

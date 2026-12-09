@@ -4,6 +4,7 @@ import VueTurnstile from 'vue-turnstile'
 import { ui } from '@/stores/ui'
 import { useAuth } from '@/stores/auth'
 import { TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
+import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useI18n } from '@/lib/i18n'
 import { useModalDialog } from '@/composables/useModalDialog'
 import { LogIn, X, AlertTriangle, ShieldCheck } from 'lucide-vue-next'
@@ -21,6 +22,21 @@ const isDarkTheme = computed(() => ui.theme === 'safegrid-dark')
 function resetTurnstile() {
   turnstileToken.value = ''
   turnstileRef.value?.reset?.()
+}
+
+function onTurnstileError(code) {
+  turnstileToken.value = ''
+  errorMsg.value = formatTurnstileWidgetError(code, t)
+}
+
+function onTurnstileExpired() {
+  turnstileToken.value = ''
+  errorMsg.value = t('auth.errCaptchaExpired')
+}
+
+function onTurnstileUnsupported() {
+  turnstileToken.value = ''
+  errorMsg.value = t('auth.errCaptchaUnsupported')
 }
 
 function close() {
@@ -109,6 +125,9 @@ async function handleLogin() {
             :theme="isDarkTheme ? 'dark' : 'light'"
             :language="lang"
             action="verify_account"
+            @error="onTurnstileError"
+            @expired="onTurnstileExpired"
+            @unsupported="onTurnstileUnsupported"
           />
         </div>
       </div>

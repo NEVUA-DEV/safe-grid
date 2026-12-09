@@ -17,6 +17,7 @@ import {
 } from '@/stores/data'
 import { ui, openReportModal, selectItem, activateRadarSimulation, toast } from '@/stores/ui'
 import { TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
+import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES, CATEGORY_MAP, FORUM_CATEGORY_MAP, PULSE_STATUSES, isPulseStale } from '@/config/categories'
 import { DISTRICTS, DISTRICT_NAMES } from '@/config/districts'
@@ -211,6 +212,21 @@ const filteredMyReports = computed(() => {
   })
 })
 
+function onTurnstileError(code) {
+  turnstileToken.value = ''
+  loginErr.value = formatTurnstileWidgetError(code, t)
+}
+
+function onTurnstileExpired() {
+  turnstileToken.value = ''
+  loginErr.value = t('auth.errCaptchaExpired')
+}
+
+function onTurnstileUnsupported() {
+  turnstileToken.value = ''
+  loginErr.value = t('auth.errCaptchaUnsupported')
+}
+
 async function handleGoogleLogin() {
   loginErr.value = ''
   if (!turnstileToken.value) {
@@ -320,6 +336,9 @@ async function handleLogout() {
             :theme="isDarkTheme ? 'dark' : 'light'"
             :language="lang"
             action="verify_account"
+            @error="onTurnstileError"
+            @expired="onTurnstileExpired"
+            @unsupported="onTurnstileUnsupported"
           />
         </div>
       </div>

@@ -348,7 +348,6 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="max-h-[min(62vh,400px)] overflow-y-auto thin-scroll">
-          <!-- State 1: Belum mengetik — tampilkan saran cepat & riwayat -->
           <div v-if="!hasQuery" class="p-3 space-y-3">
             <div v-if="recentSearches.length" class="space-y-1.5">
               <div class="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-base-content/65">
@@ -395,7 +394,6 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- State 2: Hasil ditemukan -->
           <div v-else-if="shownCount > 0" class="divide-y divide-base-300/60">
             <!-- Grup Lokasi Fasilitas -->
             <section v-if="searchResults.facilities.length" class="py-1.5">
@@ -535,7 +533,6 @@ onBeforeUnmount(() => {
             </section>
           </div>
 
-          <!-- State 3: Kosong -->
           <div v-else class="p-4 text-center space-y-2">
             <p class="text-xs font-semibold text-base-content/85">
               {{ t('search.empty', { q: ui.search.trim() }) }}

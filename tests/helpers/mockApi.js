@@ -605,7 +605,7 @@ export function createMockApi() {
       for (const cb of adminLogListeners) cb([...adminLogs])
     },
 
-    // ---------- Forum Warga Depok (Mock) ----------
+    // Forum Warga Depok (Mock)
     subscribeForumThreads(cb, _onError, pageSize = 50) {
       const sub = { cb, pageSize }
       forumThreadListeners.add(sub)

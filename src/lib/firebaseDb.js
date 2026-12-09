@@ -1,8 +1,3 @@
-/**
- * Implementasi Firestore + Firebase Auth dengan pagination kursor,
- * agregasi jumlah dokumen server, pembuatan laporan terverifikasi via /api/create-report,
- * manajemen multi-admin via /api/admin-accounts, serta sinkronisasi event, fasilitas & teks berjalan.
- */
 import {
   collection,
   doc,
@@ -444,7 +439,6 @@ export const firebaseDb = {
     )
   },
 
-  // ---------- Fasilitas Kota ----------
   subscribeFacilities(cb, onError) {
     if (!db) return () => {}
     return onSnapshot(
@@ -497,7 +491,6 @@ export const firebaseDb = {
     )
   },
 
-  // ---------- Event Kota ----------
   subscribeEvents(cb, onError) {
     if (!db) return () => {}
     const q = query(collection(db, 'events'), orderBy('startAt', 'asc'))
@@ -508,14 +501,8 @@ export const firebaseDb = {
     )
   },
 
-  subscribeMyEventRsvps(uid, cb, onError) {
-    // Cek RSVP per event melalui listener ringan: pakai collectionGroup atau baca saat detail;
-    // untuk efisiensi Spark Plan, kita baca status RSVP saat user membuka /events atau detail event,
-    // serta cache di memory/local saat toggle.
-    // Namun agar reaktif across views, query events yang ada atau simpan subkoleksi?
-    // Karena rules `match /events/{eventId}/rsvps/{uid}` membatasi read per uid, kita bisa cek batch saat daftar event berubah
-    // atau gunakan listener pada collectionGroup? CollectionGroup memerlukan index & rules `match /{path=**}/rsvps/{uid}`.
-    // Maka kita sediakan helper sync via getDocs per event id di store, dan trigger initial cb(new Set()).
+  subscribeMyEventRsvps(_uid, cb, onError) {
+    // Status RSVP dicek per event melalui syncEventRsvpsForUser agar tidak butuh indeks collectionGroup
     try {
       cb(new Set())
     } catch (err) {
@@ -581,7 +568,6 @@ export const firebaseDb = {
     )
   },
 
-  // ---------- Teks Berjalan (Announcement Ticker) ----------
   subscribeTicker(cb, onError) {
     if (!db) return () => {}
     return onSnapshot(
@@ -620,7 +606,6 @@ export const firebaseDb = {
     )
   },
 
-  // ---------- Manajemen Multi-Admin ----------
   async listAdminAccounts() {
     return callAdminAccountsApi('GET')
   },
@@ -638,7 +623,6 @@ export const firebaseDb = {
     await callAdminAccountsApi('DELETE', null, `?uid=${encodeURIComponent(uid)}`)
   },
 
-  // ---------- Log Aktivitas Admin ----------
   subscribeAdminLogs(cb, onError) {
     if (!db) return () => {}
     const q = query(collection(db, 'adminLogs'), orderBy('createdAt', 'desc'), limit(100))
@@ -666,7 +650,6 @@ export const firebaseDb = {
     }
   },
 
-  // ---------- Forum Warga Depok (wajib login Google) ----------
   subscribeForumThreads(cb, onError, pageSize = FORUM_PAGE_SIZE) {
     if (!db) {
       onError?.(createApiError('firebase-not-configured'))
@@ -935,7 +918,6 @@ export const firebaseDb = {
     )
   },
 
-  // ---------- Auth ----------
   getCurrentUser() {
     return auth ? mapUser(auth.currentUser) : null
   },

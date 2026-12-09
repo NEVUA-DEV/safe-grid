@@ -2,7 +2,6 @@
 @plugin "daisyui" {
   themes: false;
 }
-/* 🎨 Semua warna ada di file ini ↓ */
 @import './theme.css';
 @import './animations.css';
 
@@ -38,7 +37,7 @@ h3,
   outline-offset: 2px;
 }
 
-/* ---------- Permukaan Modern (Glass & Elevated Cards) ---------- */
+/* Kartu & panel kaca */
 .sg-glass {
   background: color-mix(in srgb, var(--color-base-100) 88%, transparent);
   backdrop-filter: blur(16px) saturate(160%);
@@ -95,7 +94,7 @@ h3,
   box-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.45);
 }
 
-/* ---------- Leaflet ---------- */
+/* Kustomisasi Leaflet */
 .leaflet-container {
   font-family: var(--font-sans);
   background: var(--color-base-200);

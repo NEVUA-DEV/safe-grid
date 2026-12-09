@@ -1,7 +1,3 @@
-/**
- * Inisialisasi Firebase (Auth & Firestore).
- * Variabel environment VITE_FIREBASE_* wajib dikonfigurasi di .env.local / Vercel.
- */
 import { initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
