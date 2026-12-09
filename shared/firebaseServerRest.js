@@ -270,6 +270,11 @@ export async function createVerifiedReportInFirestore({
   }
 
   const reportId = generateDocId()
+  const rawImageUrl = typeof reportData.imageUrl === 'string' ? reportData.imageUrl.trim() : ''
+  const isInlinePhoto = rawImageUrl.startsWith('data:image/')
+  const hasPhoto = Boolean(rawImageUrl)
+  const storedImageUrl = isInlinePhoto ? '' : rawImageUrl
+
   const publicFields = {
     title: toFirestoreValue(reportData.title),
     description: toFirestoreValue(reportData.description),
@@ -281,7 +286,8 @@ export async function createVerifiedReportInFirestore({
     lng: toFirestoreValue(reportData.lng, true),
     anonymous: toFirestoreValue(reportData.anonymous),
     details: toFirestoreValue(reportData.details),
-    imageUrl: toFirestoreValue(reportData.imageUrl),
+    imageUrl: toFirestoreValue(storedImageUrl),
+    hasPhoto: toFirestoreValue(hasPhoto),
     upvotes: toFirestoreValue(1),
     resolveVotes: toFirestoreValue(0),
     verified: toFirestoreValue(false),
@@ -322,7 +328,8 @@ export async function createVerifiedReportInFirestore({
           lat: toFirestoreValue(reportData.lat, true),
           lng: toFirestoreValue(reportData.lng, true),
           anonymous: toFirestoreValue(reportData.anonymous),
-          imageUrl: toFirestoreValue(reportData.imageUrl),
+          imageUrl: toFirestoreValue(storedImageUrl),
+          hasPhoto: toFirestoreValue(hasPhoto),
           status: toFirestoreValue('aktif'),
           verified: toFirestoreValue(false),
           adminNote: toFirestoreValue(''),
@@ -348,6 +355,20 @@ export async function createVerifiedReportInFirestore({
       ...(ratePrecondition ? { currentDocument: ratePrecondition } : {}),
     },
   ]
+
+  if (isInlinePhoto) {
+    writes.push({
+      update: {
+        name: `${baseDocPath}/reportPhotos/${reportId}`,
+        fields: {
+          dataUrl: toFirestoreValue(rawImageUrl),
+          authorId: toFirestoreValue(uid),
+        },
+      },
+      updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: false },
+    })
+  }
 
   const commitRes = await fetchImpl(`https://firestore.googleapis.com/v1/${baseDocPath}:commit`, {
     method: 'POST',
@@ -377,5 +398,71 @@ export async function createVerifiedReportInFirestore({
     return { ok: false, status: 502, error: 'firestore-write-failed' }
   }
 
-  return { ok: true, status: 201, id: reportId }
+  return { ok: true, status: 201, id: reportId, hasPhoto }
+}
+
+/**
+ * Membatalkan laporan milik warga sendiri selama statusnya masih menunggu verifikasi
+ * (verified === false && status === 'aktif'). Menghapus seluruh dokumen terkait secara atomik.
+ */
+export async function cancelPendingReportInFirestore({
+  projectId,
+  accessToken,
+  uid,
+  reportId,
+  fetchImpl = globalThis.fetch,
+}) {
+  if (typeof reportId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(reportId)) {
+    return { ok: false, status: 400, error: 'invalid-report-id' }
+  }
+  const baseDocPath = `projects/${projectId}/databases/(default)/documents`
+  const apiBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
+  const authHeader = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+
+  const [reportRes, authorRes] = await Promise.all([
+    fetchImpl(`${apiBase}/reports/${encodeURIComponent(reportId)}`, { headers: authHeader }),
+    fetchImpl(`${apiBase}/reportAuthors/${encodeURIComponent(reportId)}`, { headers: authHeader }),
+  ])
+
+  if (reportRes.status === 404 || authorRes.status === 404) {
+    return { ok: false, status: 404, error: 'report-not-found' }
+  }
+  if (!reportRes.ok || !authorRes.ok) {
+    return { ok: false, status: 502, error: 'firestore-read-failed' }
+  }
+
+  const [reportDoc, authorDoc] = await Promise.all([
+    reportRes.json().catch(() => null),
+    authorRes.json().catch(() => null),
+  ])
+  const authorId = authorDoc?.fields?.authorId?.stringValue || ''
+  if (!authorId || authorId !== uid) {
+    return { ok: false, status: 403, error: 'not-report-owner' }
+  }
+
+  const isVerified = Boolean(reportDoc?.fields?.verified?.booleanValue)
+  const status = reportDoc?.fields?.status?.stringValue || 'aktif'
+  if (isVerified || status !== 'aktif') {
+    return { ok: false, status: 409, error: 'report-not-cancellable' }
+  }
+
+  const writes = [
+    { delete: `${baseDocPath}/reports/${reportId}` },
+    { delete: `${baseDocPath}/reportAuthors/${reportId}` },
+    { delete: `${baseDocPath}/reportPhotos/${reportId}` },
+    { delete: `${baseDocPath}/reports/${reportId}/confirmations/${uid}` },
+    { delete: `${baseDocPath}/userReports/${uid}/items/${reportId}` },
+  ]
+
+  const commitRes = await fetchImpl(`https://firestore.googleapis.com/v1/${baseDocPath}:commit`, {
+    method: 'POST',
+    headers: authHeader,
+    body: JSON.stringify({ writes }),
+  })
+  if (!commitRes.ok) {
+    const commitData = await commitRes.json().catch(() => ({}))
+    console.error('[cancel-report] firestore commit error:', commitData)
+    return { ok: false, status: 502, error: 'firestore-write-failed' }
+  }
+  return { ok: true, status: 200, id: reportId }
 }

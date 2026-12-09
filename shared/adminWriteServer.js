@@ -225,29 +225,40 @@ export async function handleAdminWriteRequest({
         const res = validateAndSanitizeReport(data)
         if (!res.ok) return { status: 400, payload: { success: false, error: res.error } }
         const reportId = generateId()
+        const rawImg = typeof res.data.imageUrl === 'string' ? res.data.imageUrl.trim() : ''
+        const isInlineImg = rawImg.startsWith('data:image/')
+        const hasPhoto = Boolean(rawImg)
         const docPayload = {
           ...res.data,
+          imageUrl: isInlineImg ? '' : rawImg,
+          hasPhoto,
           upvotes: 1,
           resolveVotes: 0,
           verified: data?.verified !== false,
           status: data?.status === 'selesai' ? 'selesai' : 'aktif',
           adminNote: typeof data?.adminNote === 'string' ? data.adminNote.trim().slice(0, 500) : '',
         }
-        await commitWrites(
-          sa.project_id,
-          accessToken,
-          [
-            {
-              update: {
-                name: `${baseDocPath}/reports/${reportId}`,
-                fields: mapFields(docPayload, new Set(['lat', 'lng'])),
-              },
-              updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
-              currentDocument: { exists: false },
+        const createWrites = [
+          {
+            update: {
+              name: `${baseDocPath}/reports/${reportId}`,
+              fields: mapFields(docPayload, new Set(['lat', 'lng'])),
             },
-          ],
-          fetchImpl,
-        )
+            updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+            currentDocument: { exists: false },
+          },
+        ]
+        if (isInlineImg) {
+          createWrites.push({
+            update: {
+              name: `${baseDocPath}/reportPhotos/${reportId}`,
+              fields: mapFields({ dataUrl: rawImg, authorId: caller.uid }),
+            },
+            updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+            currentDocument: { exists: false },
+          })
+        }
+        await commitWrites(sa.project_id, accessToken, createWrites, fetchImpl)
         return { status: 201, payload: { success: true, id: reportId } }
       }
 
@@ -340,6 +351,11 @@ export async function handleAdminWriteRequest({
       case 'deleteReport': {
         if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
         await deleteDoc(sa.project_id, accessToken, 'reports', rawId, fetchImpl)
+        try {
+          await deleteDoc(sa.project_id, accessToken, 'reportPhotos', rawId, fetchImpl)
+        } catch {
+          /* best-effort hapus foto lazy jika ada */
+        }
         return { status: 200, payload: { success: true, id: rawId } }
       }
 
@@ -450,9 +466,10 @@ export async function handleAdminWriteRequest({
           listSubcollectionDocNames(sa.project_id, accessToken, parentPath, 'likes', fetchImpl),
         ])
         const writes = [...replyNames, ...likeNames].slice(0, 480).map((name) => ({ delete: name }))
+        writes.push({ delete: `${baseDocPath}/forumPhotos/${rawId}` })
         writes.push({ delete: `${baseDocPath}/${parentPath}` })
         await commitWrites(sa.project_id, accessToken, writes, fetchImpl)
-        return { status: 200, payload: { success: true, id: rawId, removed: writes.length - 1 } }
+        return { status: 200, payload: { success: true, id: rawId, removed: writes.length - 2 } }
       }
 
       default:

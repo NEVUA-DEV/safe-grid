@@ -114,10 +114,10 @@ onUnmounted(() => {
   --sg-line-dur: 0.4s;
   --sg-line-delay: 1.08s;
   --sg-title-dur: 0.56s;
-  --sg-title-delay: 1.38s;
-  --sg-sub-delay: 1.52s;
-  --sg-status-delay: 1.78s;
-  --sg-progress-dur: 2.35s;
+  --sg-title-delay: 0.38s;
+  --sg-sub-delay: 0.52s;
+  --sg-status-delay: 0.78s;
+  --sg-progress-dur: 1.35s;
   --sg-skip-delay: 1s;
 }
 

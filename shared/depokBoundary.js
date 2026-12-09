@@ -150,11 +150,72 @@ export function blurCoord(n) {
   return Math.round(n * 1000) / 1000
 }
 
+function decodeBase64PrefixBytes(b64, maxChars = 24) {
+  const clean = b64.slice(0, Math.min(b64.length, maxChars))
+  const alignedLen = clean.length - (clean.length % 4)
+  if (alignedLen < 4) return null
+  const slice = clean.slice(0, alignedLen)
+  try {
+    if (typeof atob === 'function') {
+      const bin = atob(slice)
+      const bytes = new Uint8Array(bin.length)
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+      return bytes
+    }
+    return new Uint8Array(Buffer.from(slice, 'base64'))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Verifikasi magic bytes header biner asli untuk data URL raster (PNG / JPEG / WebP)
+ * agar payload Base64 palsu atau korup ditolak sejak lapisan validator.
+ */
+export function hasValidRasterMagicBytes(dataUrl) {
+  if (typeof dataUrl !== 'string') return false
+  const m = dataUrl.match(/^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/)
+  if (!m) return false
+  const [, fmt, b64] = m
+  const bytes = decodeBase64PrefixBytes(b64, 24)
+  if (!bytes) return false
+  if (fmt === 'png') {
+    return (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    )
+  }
+  if (fmt === 'jpeg') {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+  }
+  if (fmt === 'webp') {
+    return (
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    )
+  }
+  return false
+}
+
 export function isValidImageUrl(url) {
   if (url === '' || url == null) return true
   if (typeof url !== 'string') return false
   if (url.startsWith('data:')) {
-    return url.length <= MAX_DATA_IMAGE_CHARS && SAFE_DATA_IMAGE_RE.test(url)
+    return url.length <= MAX_DATA_IMAGE_CHARS && SAFE_DATA_IMAGE_RE.test(url) && hasValidRasterMagicBytes(url)
   }
   if (url.length > 500) return false
   try {
