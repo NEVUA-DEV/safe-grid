@@ -38,11 +38,7 @@
 4. [Arsitektur & Keamanan](#arsitektur--keamanan)
 5. [Endpoint API Serverless](#endpoint-api-serverless)
 6. [Tech Stack](#tech-stack)
-7. [Struktur Direktori](#struktur-direktori)
-8. [Panduan Instalasi & Menjalankan Secara Lokal](#panduan-instalasi--menjalankan-secara-lokal)
-9. [Pengujian & Kualitas Kode](#pengujian--kualitas-kode)
-10. [Panduan Deploy ke Production](#panduan-deploy-ke-production)
-11. [Cakupan Dataset & Sumber Data](#cakupan-dataset--sumber-data)
+7. [Cakupan Dataset & Sumber Data](#cakupan-dataset--sumber-data)
 
 ---
 
