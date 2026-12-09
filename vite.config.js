@@ -230,7 +230,6 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isCacheableRuntime =
-    url.hostname.includes('basemaps.cartocdn.com') ||
     url.hostname.includes('tile.openstreetmap.org') ||
     url.hostname.includes('fonts.googleapis.com') ||
     url.hostname.includes('fonts.gstatic.com');

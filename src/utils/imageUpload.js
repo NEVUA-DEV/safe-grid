@@ -135,8 +135,8 @@ export async function compressImageDataUrl(rawDataUrl, { maxDim = 720, quality =
 }
 
 /**
- * Memvalidasi, menghapus EXIF, mengompresi foto di sisi klien, dan secara opsional
- * mengunggah ke Firebase Storage (dengan fallback aman ke Data URL terkompresi inline).
+ * Memvalidasi, menghapus EXIF, dan mengompresi foto di sisi klien menjadi Data URL inline
+ * (tanpa Firebase Storage / layanan berbayar).
  */
 export async function processAndUploadImage(file, opts = {}) {
   const check = validateRawImageFile(file)
@@ -163,49 +163,6 @@ export async function processAndUploadImage(file, opts = {}) {
     throw makeError('image-too-large')
   }
 
-  if (
-    opts.enableFirebaseStorage !== false &&
-    typeof import.meta !== 'undefined' &&
-    import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET
-  ) {
-    let timerId
-    try {
-      const { app } = await import('@/lib/firebase')
-      if (app) {
-        const uploadPromise = (async () => {
-          const { getStorage, ref, uploadString, getDownloadURL } = await import('firebase/storage')
-          const storage = getStorage(app)
-          const ext = dataUrl.startsWith('data:image/jpeg')
-            ? 'jpg'
-            : dataUrl.startsWith('data:image/png')
-              ? 'png'
-              : 'webp'
-          const folder =
-            typeof opts.folder === 'string' && /^[a-zA-Z0-9_-]+$/.test(opts.folder) ? opts.folder : 'uploads'
-          const key = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`
-          const storageRef = ref(storage, `${folder}/${key}`)
-          await uploadString(storageRef, dataUrl, 'data_url')
-          return getDownloadURL(storageRef)
-        })()
-        const timeoutPromise = new Promise((_, reject) => {
-          timerId = setTimeout(() => reject(makeError('storage-timeout')), 3500)
-        })
-        const downloadUrl = await Promise.race([uploadPromise, timeoutPromise])
-        if (
-          typeof downloadUrl === 'string' &&
-          downloadUrl.startsWith('https://') &&
-          downloadUrl.length <= 500 &&
-          isValidImageUrl(downloadUrl)
-        ) {
-          return { url: downloadUrl, source: 'storage' }
-        }
-      }
-    } catch {
-      /* fallback ke data URL terkompresi inline */
-    } finally {
-      if (timerId) clearTimeout(timerId)
-    }
-  }
-
+  // Gratis: foto disimpan inline (Data URL terkompresi di dokumen Firestore), tanpa Firebase Storage berbayar.
   return { url: dataUrl, source: 'inline' }
 }

@@ -29,7 +29,7 @@ vi.mock('vue-turnstile', () => ({
 
 import { api } from '@/lib/api'
 import { useAuth } from '@/stores/auth'
-import { store, publicReports, startDataSync } from '@/stores/data'
+import { publicReports, startDataSync } from '@/stores/data'
 import { ui, resetFilters } from '@/stores/ui'
 import router from '@/router/index.js'
 import App from '@/App.vue'

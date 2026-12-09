@@ -108,7 +108,7 @@ watch(
       form.district = guessDistrict(form.lat, form.lng).name
     }
   },
-  { deep: true },
+  { deep: true, immediate: true },
 )
 
 function onLoginTurnstileError(code) {
