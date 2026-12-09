@@ -49,7 +49,7 @@ export async function verifyTurnstileToken({
         errors: data?.['error-codes'] || ['turnstile-verification-failed'],
       }
     }
-    if (configuredSecret && expectedAction && data.action && data.action !== expectedAction) {
+    if (configuredSecret && expectedAction && typeof data.action === 'string' && data.action !== expectedAction) {
       return {
         success: false,
         status: 403,

@@ -35,7 +35,9 @@ import ReportModal from '@/components/ReportModal.vue'
 import NearbyRadar from '@/components/NearbyRadar.vue'
 import EventsView from '@/views/EventsView.vue'
 import DashboardView from '@/views/DashboardView.vue'
+import AboutView from '@/views/AboutView.vue'
 import AdminView from '@/views/AdminView.vue'
+import AdminTickerPanel from '@/components/admin/AdminTickerPanel.vue'
 import AdminCharts from '@/components/AdminCharts.vue'
 
 const routerPushMock = vi.fn(async () => {})
@@ -722,5 +724,122 @@ describe('End-to-end flows: Turnstile Auth & Reports, Pre-Moderation, Sync Alert
     expect(dash.find('[data-testid="dashboard-events-list"]').text()).toContain('Car Free Day Margonda')
 
     dash.unmount()
+  })
+
+  it('renders Contact section in AboutView with email and GitHub Issues links', async () => {
+    const about = mount(AboutView, {
+      global: {
+        stubs: {
+          RouterLink: defineComponent({
+            props: { to: { type: [String, Object], default: '/' } },
+            template: '<a :href="typeof to === \'string\' ? to : \'/\'" v-bind="$attrs"><slot /></a>',
+          }),
+        },
+      },
+    })
+    await flushPromises()
+
+    const contactSection = about.find('[data-testid="about-contact"]')
+    expect(contactSection.exists()).toBe(true)
+
+    const emailLink = contactSection.find('[data-testid="about-contact-email"]')
+    expect(emailLink.exists()).toBe(true)
+    expect(emailLink.attributes('href')).toBe('mailto:nvictoriaxiii@gmail.com')
+    expect(contactSection.text()).toContain('nvictoriaxiii@gmail.com')
+
+    const issuesLink = contactSection.find('[data-testid="about-contact-issues"]')
+    expect(issuesLink.exists()).toBe(true)
+    expect(issuesLink.attributes('href')).toBe('https://github.com/NEVUA-DEV/safe-grid/issues')
+    expect(issuesLink.attributes('target')).toBe('_blank')
+    expect(issuesLink.attributes('rel')).toContain('noopener')
+
+    const writeTextMock = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    })
+    await contactSection.find('[data-testid="about-copy-email"]').trigger('click')
+    await flushPromises()
+    expect(writeTextMock).toHaveBeenCalledWith('nvictoriaxiii@gmail.com')
+
+    about.unmount()
+  })
+
+  it('supports editing existing running text items in AdminTickerPanel without creating duplicates', async () => {
+    const auth = useAuth()
+    await auth.loginAdmin('test-admin', 'test-admin-pass', 'stub-token')
+    await flushPromises()
+
+    await api.adminSaveTicker({
+      enabled: true,
+      speed: 'normal',
+      items: [
+        {
+          id: 'tkr-initial-1',
+          text: 'Info CFD Margonda Minggu Pagi',
+          tone: 'event',
+          link: '/events',
+          active: true,
+          order: 1,
+        },
+      ],
+    })
+    await flushPromises()
+
+    const panel = mount(AdminTickerPanel, { attachTo: document.body })
+    await flushPromises()
+
+    expect(store.ticker.items).toHaveLength(1)
+    expect(panel.find('[data-testid="ticker-item-tkr-initial-1"]').text()).toContain('Info CFD Margonda Minggu Pagi')
+
+    // Click Edit -> loads item into edit form
+    await panel.find('[data-testid="ticker-edit-btn"]').trigger('click')
+    await flushPromises()
+
+    const textInput = panel.find('[data-testid="ticker-text-input"]')
+    const toneSelect = panel.find('[data-testid="ticker-tone-select"]')
+    const linkInput = panel.find('[data-testid="ticker-link-input"]')
+    expect(textInput.element.value).toBe('Info CFD Margonda Minggu Pagi')
+    expect(toneSelect.element.value).toBe('event')
+    expect(linkInput.element.value).toBe('/events')
+    expect(panel.find('[data-testid="ticker-cancel-edit-btn"]').exists()).toBe(true)
+
+    // Validation keeps edit mode open if text is too short
+    await textInput.setValue('Ab')
+    await panel.find('[data-testid="ticker-form"]').trigger('submit.prevent')
+    await flushPromises()
+    expect(store.ticker.items).toHaveLength(1)
+    expect(store.ticker.items[0].text).toBe('Info CFD Margonda Minggu Pagi')
+    expect(panel.find('[data-testid="ticker-cancel-edit-btn"]').exists()).toBe(true)
+
+    // Cancel edit restores add mode without changing item
+    await panel.find('[data-testid="ticker-cancel-edit-btn"]').trigger('click')
+    await flushPromises()
+    expect(panel.find('[data-testid="ticker-cancel-edit-btn"]').exists()).toBe(false)
+    expect(textInput.element.value).toBe('')
+
+    // Edit again and save -> updates existing item in-place (same id, still 1 item)
+    await panel.find('[data-testid="ticker-edit-btn"]').trigger('click')
+    await flushPromises()
+    await textInput.setValue('Info CFD Margonda Digeser ke GDC')
+    await toneSelect.setValue('warning')
+    await linkInput.setValue('/stats')
+    await panel.find('[data-testid="ticker-form"]').trigger('submit.prevent')
+    await new Promise((r) => setTimeout(r, 60))
+    await flushPromises()
+
+    expect(store.ticker.items).toHaveLength(1)
+    expect(store.ticker.items[0]).toMatchObject({
+      id: 'tkr-initial-1',
+      text: 'Info CFD Margonda Digeser ke GDC',
+      tone: 'warning',
+      link: '/stats',
+      active: true,
+      order: 1,
+    })
+    expect(panel.find('[data-testid="ticker-cancel-edit-btn"]').exists()).toBe(false)
+    expect(panel.find('[data-testid="ticker-item-tkr-initial-1"]').text()).toContain('Info CFD Margonda Digeser ke GDC')
+
+    panel.unmount()
   })
 })
