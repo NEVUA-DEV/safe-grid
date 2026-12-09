@@ -21,8 +21,8 @@ try {
 } catch {
   // ignore blocked sessionStorage
 }
-const MIN_SPLASH_MS = introSeen ? 3300 : 2850
-const MAX_SPLASH_MS = 4500
+const MIN_SPLASH_MS = introSeen ? 2300 : 2850
+const MAX_SPLASH_MS = 3500
 
 const router = useRouter()
 const route = useRoute()

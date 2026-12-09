@@ -1,6 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /admin
-Disallow: /api/
 
-Sitemap: https://safegrid-depok.vercel.app/sitemap.xml
+Sitemap: https://safe-grid-depok.vercel.app/sitemap.xml
