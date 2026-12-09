@@ -233,7 +233,7 @@ function fmtDate(ms) {
             <th>{{ t('admin.eventTimeLabel') }}</th>
             <th>{{ t('layer.district') }}</th>
             <th>{{ t('layer.status') }}</th>
-            <th>❤️</th>
+            <th aria-label="RSVP"><Heart class="w-3.5 h-3.5 inline" /></th>
             <th class="text-right">{{ t('admin.actions') }}</th>
           </tr>
         </thead>

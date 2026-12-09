@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { api, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
+import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useAuth } from '@/stores/auth'
 import { ui } from '@/stores/ui'
 import {
@@ -195,6 +196,21 @@ async function tryDeepLink() {
 onMounted(tryDeepLink)
 watch(() => [hasGoogleAccess.value, route.query?.thread, store.forumThreads.length], tryDeepLink)
 
+function onTurnstileError(code) {
+  turnstileToken.value = ''
+  loginErr.value = formatTurnstileWidgetError(code, t)
+}
+
+function onTurnstileExpired() {
+  turnstileToken.value = ''
+  loginErr.value = t('auth.errCaptchaExpired')
+}
+
+function onTurnstileUnsupported() {
+  turnstileToken.value = ''
+  loginErr.value = t('auth.errCaptchaUnsupported')
+}
+
 async function handleGoogleLogin() {
   loginErr.value = ''
   if (!turnstileToken.value) {
@@ -257,6 +273,9 @@ async function handleGoogleLogin() {
             :theme="isDarkTheme ? 'dark' : 'light'"
             :language="lang"
             action="verify_account"
+            @error="onTurnstileError"
+            @expired="onTurnstileExpired"
+            @unsupported="onTurnstileUnsupported"
           />
         </div>
       </div>

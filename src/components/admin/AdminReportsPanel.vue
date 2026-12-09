@@ -23,6 +23,7 @@ import {
   X,
   CheckSquare,
   Sparkles,
+  ThumbsUp,
 } from 'lucide-vue-next'
 
 const router = useRouter()
@@ -441,7 +442,7 @@ function openOnMap(r) {
             <th>{{ t('report.category') }}</th>
             <th>{{ t('report.district') }}</th>
             <th>{{ t('layer.status') }}</th>
-            <th>👍</th>
+            <th aria-label="Dukungan"><ThumbsUp class="w-3.5 h-3.5 inline" /></th>
             <th class="text-right">{{ t('admin.actions') }}</th>
           </tr>
         </thead>

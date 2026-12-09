@@ -1,9 +1,5 @@
 import { verifyTurnstileToken, ALLOWED_TURNSTILE_ACTIONS } from '../shared/turnstileServer.js'
 
-/**
- * Handler server-side untuk POST /api/verify-turnstile
- * Dipakai untuk memverifikasi Cloudflare Turnstile pada verifikasi akun (login warga).
- */
 export async function handleVerifyTurnstile({
   method,
   body = {},
@@ -37,9 +33,6 @@ export async function handleVerifyTurnstile({
   }
 }
 
-/**
- * Vercel Serverless Function: POST /api/verify-turnstile
- */
 export default async function handler(req, res) {
   const ip =
     (typeof req.headers?.['x-forwarded-for'] === 'string' && req.headers['x-forwarded-for'].split(',')[0].trim()) ||

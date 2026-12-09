@@ -1,11 +1,6 @@
-/* ==========================================================================
-   🎨  SAFEGRID — FILE WARNA (SATU-SATUNYA TEMPAT UNTUK GANTI WARNA)
-   --------------------------------------------------------------------------
-   Semua warna website diatur dari file ini dan memenuhi rasio kontras WCAG AA
-   (≥ 4.5:1) untuk teks maupun badge/pin.
-   ========================================================================== */
+/* Palet tema SafeGrid (kontras memenuhi WCAG AA >= 4.5:1) */
 
-/* ---------- 1. TEMA TERANG ---------- */
+/* Tema terang */
 @plugin "daisyui/theme" {
   name: "safegrid";
   default: true;
@@ -48,7 +43,7 @@
   --noise: 0;
 }
 
-/* ---------- 2. TEMA GELAP ---------- */
+/* Tema gelap */
 @plugin "daisyui/theme" {
   name: "safegrid-dark";
   default: false;
@@ -88,7 +83,7 @@
   --noise: 0;
 }
 
-/* ---------- 3. WARNA PIN KATEGORI (kontras ≥ 4.5:1 dengan teks putih) ---------- */
+/* Token warna pin peta, rute, pulse, wilayah & forum */
 :root {
   /* Layer 1 — laporan masalah warga */
   --cat-macet: #c2410c;

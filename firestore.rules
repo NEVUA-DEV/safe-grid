@@ -266,7 +266,7 @@ service cloud.firestore {
         && !existsAfter(/databases/$(database)/documents/events/$(eventId)/rsvps/$(request.auth.uid));
     }
 
-    // ---------- Helper Forum Warga Depok ----------
+    // Helper Forum Warga Depok
     function forumThreadPath(threadId) {
       return /databases/$(database)/documents/forumThreads/$(threadId);
     }
@@ -387,7 +387,7 @@ service cloud.firestore {
           && get(forumThreadPath(d.threadId)).data.authorUid == targetUid);
     }
 
-    // ---------- Koleksi 1: reports (dokumen publik, TANPA authorId/UID) ----------
+    // reports (dokumen publik, TANPA authorId/UID)
     match /reports/{reportId} {
       // Pre-moderasi anti-spam: publik HANYA dapat membaca laporan yang sudah diverifikasi admin;
       // admin dapat membaca seluruh laporan termasuk yang masih menunggu verifikasi.
@@ -434,24 +434,24 @@ service cloud.firestore {
       }
     }
 
-    // ---------- Koleksi 2: Indeks laporan milik pengguna (privat per UID) ----------
+    // Indeks laporan milik pengguna (privat per UID)
     match /userReports/{uid}/items/{reportId} {
       allow read: if isSignedIn() && request.auth.uid == uid;
       allow write: if false;
     }
 
-    // ---------- Koleksi 3: Audit pelapor (hanya admin, ditulis oleh server) ----------
+    // Audit pelapor (hanya admin, ditulis oleh server)
     match /reportAuthors/{reportId} {
       allow read: if isAdmin();
       allow write: if false;
     }
 
-    // ---------- Koleksi 4: Rate limit server-side ----------
+    // Rate limit server-side
     match /userRateLimits/{uid} {
       allow read, write: if false;
     }
 
-    // ---------- Koleksi 5: facilityPulse (tanpa UID publik) ----------
+    // facilityPulse (tanpa UID publik)
     match /facilityPulse/{facilityId} {
       allow read: if true;
       allow create, update: if isSignedIn()
@@ -462,25 +462,25 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ---------- Koleksi 6: admins (dikelola via /api/admin-accounts) ----------
+    // admins (dikelola via /api/admin-accounts)
     match /admins/{uid} {
       allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
       allow write: if false;
     }
 
-    // ---------- Koleksi 7: adminAccounts (kredensial terenkripsi PBKDF2, khusus server) ----------
+    // adminAccounts (kredensial terenkripsi PBKDF2, khusus server)
     match /adminAccounts/{username} {
       allow read, write: if false;
     }
 
-    // ---------- Koleksi 8: facilities (manajemen tempat & fasilitas oleh admin) ----------
+    // facilities (manajemen tempat & fasilitas oleh admin)
     match /facilities/{facilityId} {
       allow read: if true;
       allow create, update: if isAdmin() && validFacilityFields(request.resource.data);
       allow delete: if isAdmin();
     }
 
-    // ---------- Koleksi 9: events (acara & agenda kota Depok) ----------
+    // events (acara & agenda kota Depok)
     match /events/{eventId} {
       allow read: if true;
       allow create: if isAdmin() && validEventFields(request.resource.data);
@@ -507,19 +507,19 @@ service cloud.firestore {
       }
     }
 
-    // ---------- Koleksi 10: siteSettings (teks berjalan & konfigurasi publik) ----------
+    // siteSettings (teks berjalan & konfigurasi publik)
     match /siteSettings/{settingId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // ---------- Koleksi 11: adminLogs (jejak aktivitas admin) ----------
+    // adminLogs (jejak aktivitas admin)
     match /adminLogs/{logId} {
       allow read, create: if isAdmin();
       allow update, delete: if false;
     }
 
-    // ---------- Koleksi 12: forumThreads (Forum Warga Depok — WAJIB login Google) ----------
+    // forumThreads (Forum Warga Depok — WAJIB login Google)
     match /forumThreads/{threadId} {
       allow read: if isGoogleUser() || isAdmin();
       allow create: if validForumThreadCreate();
@@ -576,7 +576,7 @@ service cloud.firestore {
       }
     }
 
-    // ---------- Koleksi 13: userForumNotifications (kotak masuk notifikasi forum privat per UID Google) ----------
+    // userForumNotifications (kotak masuk notifikasi forum privat per UID Google)
     match /userForumNotifications/{targetUid}/items/{notifId} {
       allow read, delete: if isGoogleUser() && request.auth.uid == targetUid;
       allow update: if isGoogleUser()

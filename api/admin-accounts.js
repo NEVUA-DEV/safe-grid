@@ -1,8 +1,5 @@
 import { handleAdminAccountsRequest } from '../shared/adminAccountsServer.js'
 
-/**
- * Vercel Serverless Function: GET / POST / PATCH / DELETE /api/admin-accounts
- */
 export default async function handler(req, res) {
   const result = await handleAdminAccountsRequest({
     method: req.method,

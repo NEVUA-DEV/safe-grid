@@ -250,7 +250,6 @@ export async function createVerifiedReportInFirestore({
   const apiBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
   const authHeader = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
 
-  // 1. Cek rate-limit server-side per user
   const rateRes = await fetchImpl(`${apiBase}/userRateLimits/${encodeURIComponent(uid)}`, { headers: authHeader })
   if (rateRes.ok) {
     const rateDoc = await rateRes.json().catch(() => null)
@@ -264,7 +263,6 @@ export async function createVerifiedReportInFirestore({
     }
   }
 
-  // 2. Commit atomik: dokumen publik (tanpa authorId/UID) + jejak privat & konfirmasi awal
   const reportId = generateDocId()
   const publicFields = {
     title: toFirestoreValue(reportData.title),

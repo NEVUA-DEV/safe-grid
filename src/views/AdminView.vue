@@ -6,6 +6,7 @@ import { store, kpi, facilities } from '@/stores/data'
 import { ui } from '@/stores/ui'
 import { useAuth } from '@/stores/auth'
 import { TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
+import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useI18n } from '@/lib/i18n'
 import { DISTRICT_NAMES } from '@/config/districts'
 import { isPulseStale } from '@/config/categories'
@@ -98,6 +99,21 @@ const topHotspots = computed(() =>
     .sort((a, b) => b.active - a.active)
     .slice(0, 3),
 )
+
+function onTurnstileError(code) {
+  turnstileToken.value = ''
+  loginErr.value = formatTurnstileWidgetError(code, t)
+}
+
+function onTurnstileExpired() {
+  turnstileToken.value = ''
+  loginErr.value = t('auth.errCaptchaExpired')
+}
+
+function onTurnstileUnsupported() {
+  turnstileToken.value = ''
+  loginErr.value = t('auth.errCaptchaUnsupported')
+}
 
 async function submitAdminLogin() {
   loginErr.value = ''
@@ -198,6 +214,9 @@ async function submitAdminLogin() {
               :theme="isDarkTheme ? 'dark' : 'light'"
               :language="lang"
               action="admin_login"
+              @error="onTurnstileError"
+              @expired="onTurnstileExpired"
+              @unsupported="onTurnstileUnsupported"
             />
           </div>
         </div>

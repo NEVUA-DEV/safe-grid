@@ -1,19 +1,12 @@
-/**
- * Lapisan data tunggal yang dipakai seluruh komponen (Firebase Auth & Firestore).
- */
 import { firebaseDb } from './firebaseDb'
 
 export const api = firebaseDb
 
-/** Site key Cloudflare Turnstile (diambil dari VITE_TURNSTILE_SITE_KEY) */
-export const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '1x00000000000000000000AA'
-export const turnstileIsTestKey = !import.meta.env.VITE_TURNSTILE_SITE_KEY
+const rawTurnstileSiteKey = String(import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim()
 
-/**
- * Verifikasi token Cloudflare Turnstile di server: POST /api/verify-turnstile
- * Dipakai untuk verifikasi akun sebelum autentikasi Google, sedangkan
- * `/api/create-report` dan `/api/admin-login` memverifikasi Turnstile secara atomik di server.
- */
+export const TURNSTILE_SITE_KEY = rawTurnstileSiteKey || '1x00000000000000000000AA'
+export const turnstileIsTestKey = !rawTurnstileSiteKey
+
 export async function verifyTurnstile(token, action = 'verify_account') {
   if (!token || typeof token !== 'string') return false
   try {

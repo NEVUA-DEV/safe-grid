@@ -69,10 +69,8 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
 
 <template>
   <div class="flex flex-col flex-1 min-h-0 overflow-hidden relative">
-    <!-- Banner error sinkronisasi (agar gangguan koneksi terlihat jelas) -->
     <SyncStatusBanner />
 
-    <!-- Toolbar atas khusus Mode Daftar (Mode Peta memakai HUD mengambang bergaya Google Maps) -->
     <div
       v-if="ui.viewMode === 'list'"
       class="bg-base-100/90 backdrop-blur-md border-b border-base-300/80 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 relative z-[950]"
@@ -142,9 +140,7 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
       </div>
     </div>
 
-    <!-- Workspace utama: Peta Full-Bleed + Floating Glass Drawer & Pills -->
     <div class="flex flex-1 min-h-0 relative overflow-hidden">
-      <!-- Backdrop mobile saat sidebar terbuka -->
       <transition name="fade">
         <div
           v-if="ui.sidebarOpen"
@@ -156,7 +152,6 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
       <LayerSidebar />
 
       <main class="flex-1 min-w-0 h-full relative">
-        <!-- Floating Top HUD Controls (Mode Peta) -->
         <div
           v-if="ui.viewMode === 'map' && !ui.pickMode && !ui.radarPickMode"
           class="absolute top-3 z-[950] pointer-events-none flex flex-col gap-1.5 transition-all duration-200"
@@ -165,9 +160,7 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
             hasSelectedPanel ? 'right-3 lg:right-[408px]' : 'right-3',
           ]"
         >
-          <!-- Baris 1: Search Bar + Tombol Kontrol + Status Ringkas -->
           <div class="relative z-20 flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <!-- Search Bar lokasi fasilitas & masalah -->
             <div class="pointer-events-auto w-full md:w-80 lg:w-72 xl:w-80 max-w-full min-w-0">
               <SearchBar variant="map" />
             </div>
@@ -248,7 +241,6 @@ watch(() => [store.reports.length, store.events.length], tryDeepLink)
             </div>
           </div>
 
-          <!-- Baris 2: Bilah filter cepat bergaya Google Maps chips -->
           <div class="relative z-10 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -my-0.5 max-w-full">
             <div class="pointer-events-auto inline-flex items-center gap-1.5 px-0.5">
               <button

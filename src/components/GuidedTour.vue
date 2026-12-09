@@ -119,7 +119,6 @@ const cardStyle = computed(() => {
   const cardH = 205
   const r = targetRect.value
 
-  // 1. Place below if room exists
   if (r.top + r.height + cardH + 20 <= vh) {
     return {
       position: 'fixed',
@@ -129,7 +128,6 @@ const cardStyle = computed(() => {
     }
   }
 
-  // 2. Place above if room exists
   if (r.top >= cardH + 20) {
     return {
       position: 'fixed',
@@ -139,7 +137,6 @@ const cardStyle = computed(() => {
     }
   }
 
-  // 3. Place to the right for tall sidebars
   if (r.left + r.width + cardW + 28 <= vw) {
     return {
       position: 'fixed',
@@ -149,7 +146,6 @@ const cardStyle = computed(() => {
     }
   }
 
-  // 4. Fallback inside bottom of viewport
   return {
     position: 'fixed',
     bottom: '16px',

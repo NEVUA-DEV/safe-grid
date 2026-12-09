@@ -136,6 +136,7 @@ export default defineConfig(({ mode }) => ({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (id.includes('firestore')) return 'vendor-firestore'
             if (id.includes('firebase') || id.includes('@firebase')) return 'vendor-firebase'
             if (id.includes('leaflet')) return 'vendor-map'
             if (id.includes('chart.js') || id.includes('vue-chartjs')) return 'vendor-chart'

@@ -1,10 +1,4 @@
-/* ==========================================================================
-   SafeGrid — Animasi Khas untuk Tombol Navbar & Aksi Pilihan
-   --------------------------------------------------------------------------
-   Setiap tombol utama memiliki gerak ikon atau perubahan warna tersendiri saat
-   disentuh (:hover / :focus-visible), ditekan (:active), maupun diklik
-   ([data-sg-animating="1"] untuk perangkat sentuh).
-   ========================================================================== */
+/* Animasi mikro tombol navigasi & kontrol utama */
 
 .sg-anim-btn,
 .sg-logo-link {
@@ -27,7 +21,7 @@
   transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* ---------- 1. Logo SafeGrid: berubah warna saat disentuh / ditekan ---------- */
+/* Logo header */
 .sg-logo-link {
   padding: 0.25rem 0.55rem 0.25rem 0.25rem;
   margin-left: -0.25rem;
@@ -88,7 +82,7 @@
   transform: scale(0.96) rotate(4deg);
 }
 
-/* ---------- 2. Tombol Emergency (112): ikon telepon bergetar / berdering ---------- */
+/* Tombol darurat 112 */
 .sg-btn-emergency:hover svg.lucide-phone,
 .sg-btn-emergency:focus-visible svg.lucide-phone {
   animation: sgEmergencyRing 0.56s ease-in-out infinite;
@@ -102,7 +96,7 @@
   animation: sgEmergencyRing 0.52s ease-in-out 2;
 }
 
-/* ---------- 3. Tombol Tambah Laporan (+): ikon tambah berputar terbalik ---------- */
+/* Tombol lapor (+) */
 .sg-btn-report-flip svg.lucide-plus {
   transition: transform 0.46s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -120,8 +114,7 @@
   animation: sgPlusFlip 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* ---------- 4. Tombol Navigasi Navbar & Mode Tampilan ---------- */
-/* Peta: miring seperti membuka peta */
+/* Menu navigasi utama */
 .sg-nav-map:hover svg.lucide-map,
 .sg-nav-map:focus-visible svg.lucide-map {
   transform: rotate(-12deg) scale(1.16);
@@ -174,7 +167,7 @@
   animation: sgWobble 0.5s ease-in-out;
 }
 
-/* ---------- 5. Aksi Cepat Navbar (Tutorial, Bahasa, Tema, Akun, Menu) ---------- */
+/* Aksi cepat header */
 .sg-btn-help:hover svg.lucide-help-circle,
 .sg-btn-help:focus-visible svg.lucide-help-circle,
 .sg-btn-help[data-sg-animating='1'] svg.lucide-help-circle {
@@ -233,7 +226,7 @@
   animation: sgMenuSquish 0.44s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* ---------- 6. Tombol Pilihan Lain (Peta, Radar, Detail, Event) ---------- */
+/* Kontrol filter, radar & interaksi */
 .sg-btn-sliders:hover svg.lucide-sliders-horizontal,
 .sg-btn-sliders:focus-visible svg.lucide-sliders-horizontal {
   transform: translateX(2.5px) scale(1.14);
@@ -317,7 +310,7 @@
   transform: rotate(180deg) scale(1.14);
 }
 
-/* ---------- Keyframes ---------- */
+/* Keyframes */
 @keyframes sgEmergencyRing {
   0%,
   100% {
