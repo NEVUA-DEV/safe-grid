@@ -12,6 +12,7 @@ dist-ssr/
 
 # Environment & secret files (WAJIB tidak pernah masuk Git!)
 .env
+.env.local
 .env.*
 !.env.example
 *.local
