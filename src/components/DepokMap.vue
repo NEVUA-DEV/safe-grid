@@ -23,11 +23,9 @@ import { formatDateTime } from '@/utils/time'
 const router = useRouter()
 const { t, lang } = useI18n()
 const mapEl = ref(null)
-const usingOsmFallback = ref(false)
 const currentZoom = ref(DEFAULT_ZOOM)
 
 let map = null
-let baseTileLayer = null
 let boundaryLayer = null
 let routesLayer = null
 let zonesLayer = null
@@ -429,44 +427,9 @@ function handleMapClick(e) {
   }, 0)
 }
 
-const TILE_CARTO_LIGHT = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
-const TILE_CARTO_DARK = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-const TILE_OSM_FALLBACK = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-const TILE_ATTRIBUTION_CARTO =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
-const TILE_ATTRIBUTION_OSM =
+const TILE_OSM_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-
-function applyBasemap(themeName) {
-  if (!map) return
-  if (baseTileLayer) {
-    map.removeLayer(baseTileLayer)
-    baseTileLayer = null
-  }
-  if (usingOsmFallback.value) {
-    baseTileLayer = L.tileLayer(TILE_OSM_FALLBACK, {
-      attribution: TILE_ATTRIBUTION_OSM,
-      maxZoom: 19,
-    }).addTo(map)
-    return
-  }
-
-  const url = themeName === 'safegrid-dark' ? TILE_CARTO_DARK : TILE_CARTO_LIGHT
-  let tileErrors = 0
-  const layer = L.tileLayer(url, {
-    attribution: TILE_ATTRIBUTION_CARTO,
-    subdomains: 'abcd',
-    maxZoom: 20,
-  })
-  layer.on('tileerror', () => {
-    tileErrors += 1
-    if (tileErrors >= 4 && !usingOsmFallback.value) {
-      usingOsmFallback.value = true
-      applyBasemap(ui.theme)
-    }
-  })
-  baseTileLayer = layer.addTo(map)
-}
 
 onMounted(() => {
   const bounds = L.latLngBounds(
@@ -483,7 +446,10 @@ onMounted(() => {
   })
   L.control.zoom({ position: 'bottomright' }).addTo(map)
 
-  applyBasemap(ui.theme)
+  L.tileLayer(TILE_OSM_URL, {
+    attribution: TILE_ATTRIBUTION,
+    maxZoom: 19,
+  }).addTo(map)
 
   boundaryLayer = L.layerGroup().addTo(map)
   routesLayer = L.layerGroup().addTo(map)
@@ -518,22 +484,11 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (clickPopup) clickPopup = null
-  baseTileLayer = null
   if (map) {
     map.remove()
     map = null
   }
 })
-
-watch(
-  () => ui.theme,
-  (themeName) => {
-    applyBasemap(themeName)
-    renderBoundary()
-    renderRoutes()
-    renderRadar()
-  },
-)
 
 watch([() => ui.layers.routes], renderRoutes)
 watch([filteredFacilities, () => store.pulse, () => ui.selected, lang], renderFacilities, { deep: true })
@@ -553,10 +508,7 @@ watch(
 </script>
 
 <template>
-  <div
-    class="relative w-full h-full sg-home-map"
-    :class="{ 'is-picking': ui.pickMode || ui.radarPickMode, 'is-osm-fallback': usingOsmFallback }"
-  >
+  <div class="relative w-full h-full sg-home-map" :class="{ 'is-picking': ui.pickMode || ui.radarPickMode }">
     <div
       ref="mapEl"
       role="region"
