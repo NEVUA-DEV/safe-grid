@@ -101,8 +101,8 @@ h3,
   z-index: 0;
 }
 
-/* Peta gelap memakai native dark basemap (CARTO Dark Matter); filter hanya aktif bila fallback OSM digunakan */
-[data-theme='safegrid-dark'] .leaflet-tile-pane.is-osm-fallback {
+/* Peta gelap: balik warna tile OSM saat tema gelap */
+[data-theme='safegrid-dark'] .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.6);
 }
 
