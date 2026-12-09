@@ -26,8 +26,6 @@ const mapEl = ref(null)
 const currentZoom = ref(DEFAULT_ZOOM)
 
 let map = null
-let baseTileLayer = null
-let tileFallbackActive = false
 let boundaryLayer = null
 let routesLayer = null
 let zonesLayer = null
@@ -429,19 +427,11 @@ function handleMapClick(e) {
   }, 0)
 }
 
-const TILE_LIGHT_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
-const TILE_DARK_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-const TILE_FALLBACK_OSM_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+const TILE_OSM_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
 const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
-
-function currentTileUrl() {
-  if (tileFallbackActive) return TILE_FALLBACK_OSM_URL
-  return ui.theme === 'safegrid-dark' ? TILE_DARK_URL : TILE_LIGHT_URL
-}
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
 
 onMounted(() => {
-  tileFallbackActive = false
   const bounds = L.latLngBounds(
     [DEPOK_BOUNDS.south - 0.03, DEPOK_BOUNDS.west - 0.03],
     [DEPOK_BOUNDS.north + 0.03, DEPOK_BOUNDS.east + 0.03],
@@ -456,20 +446,10 @@ onMounted(() => {
   })
   L.control.zoom({ position: 'bottomright' }).addTo(map)
 
-  let tileErrors = 0
-  baseTileLayer = L.tileLayer(currentTileUrl(), {
+  L.tileLayer(TILE_OSM_URL, {
     attribution: TILE_ATTRIBUTION,
-    subdomains: 'abcd',
     maxZoom: 19,
   }).addTo(map)
-
-  baseTileLayer.on('tileerror', () => {
-    tileErrors += 1
-    if (!tileFallbackActive && tileErrors >= 4 && baseTileLayer) {
-      tileFallbackActive = true
-      baseTileLayer.setUrl(TILE_FALLBACK_OSM_URL)
-    }
-  })
 
   boundaryLayer = L.layerGroup().addTo(map)
   routesLayer = L.layerGroup().addTo(map)
@@ -504,21 +484,11 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (clickPopup) clickPopup = null
-  baseTileLayer = null
   if (map) {
     map.remove()
     map = null
   }
 })
-
-watch(
-  () => ui.theme,
-  () => {
-    if (baseTileLayer && !tileFallbackActive) {
-      baseTileLayer.setUrl(currentTileUrl())
-    }
-  },
-)
 
 watch([() => ui.layers.routes], renderRoutes)
 watch([filteredFacilities, () => store.pulse, () => ui.selected, lang], renderFacilities, { deep: true })
