@@ -383,6 +383,7 @@ export function createMockApi() {
       const doc = {
         id,
         ...res.data,
+        imageUrl: res.data.imageUrl || '',
         upvotes: 1,
         resolveVotes: 0,
         verified: false,
@@ -404,7 +405,10 @@ export function createMockApi() {
         lat: doc.lat,
         lng: doc.lng,
         anonymous: doc.anonymous,
-        imageUrl: doc.imageUrl,
+        imageUrl: doc.imageUrl || '',
+        status: 'aktif',
+        verified: false,
+        adminNote: '',
         createdAt: doc.createdAt,
       })
       emitMyReports(uid)
@@ -459,8 +463,24 @@ export function createMockApi() {
     async adminUpdateReport(id, patch) {
       const hit = state.reports.find((r) => r.id === id)
       if (!hit) return
+      const prevStatus = hit.status
       Object.assign(hit, patch)
+      if (patch.status === 'ditolak') {
+        if (patch.verified === true) hit.status = 'aktif'
+        else hit.verified = false
+      } else if (patch.verified === true && prevStatus === 'ditolak' && !patch.status) {
+        hit.status = 'aktif'
+      }
       if (patch.district) hit.region = regionOf(patch.district)
+      for (const [uid, map] of myReportMap.entries()) {
+        const item = map.get(id)
+        if (item) {
+          item.status = hit.status
+          item.verified = Boolean(hit.verified)
+          item.adminNote = hit.adminNote || ''
+          emitMyReports(uid)
+        }
+      }
       emitReports()
     },
 

@@ -1,7 +1,7 @@
 <script setup>
-import { watch, onMounted, computed } from 'vue'
-import { useRoute } from 'vue-router'
-import { ui, openReportModal, selectItem, flyTo, resetFilters, hasActiveFilters } from '@/stores/ui'
+import { watch, onMounted, computed, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ui, openReportModal, selectItem, clearSelection, flyTo, resetFilters, hasActiveFilters } from '@/stores/ui'
 import { store, publicReports, filteredReports, filteredFacilities, findReport, findFacility, findEvent, publicKpi } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES } from '@/config/categories'
@@ -14,7 +14,9 @@ import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
 import { Map, List, SlidersHorizontal, Radar, Plus, Layers, RotateCcw } from 'lucide-vue-next'
 
 const route = useRoute()
+const router = useRouter()
 const { t } = useI18n()
+let syncingFromRoute = false
 
 const hasSelectedPanel = computed(() => {
   if (!ui.selected) return false
@@ -44,27 +46,70 @@ function toggleQuickFacilities() {
 }
 
 function tryDeepLink() {
-  const repId = route.query.report
-  const facId = route.query.facility
-  const evId = route.query.event
-  if (typeof repId === 'string') {
-    const r = findReport(repId)
-    if (r) selectItem('report', r.id, true, { lat: r.lat, lng: r.lng })
-  } else if (typeof facId === 'string') {
-    const f = findFacility(facId)
-    if (f) selectItem('facility', f.id, true, { lat: f.lat, lng: f.lng })
-  } else if (typeof evId === 'string') {
-    const ev = findEvent(evId)
-    if (ev) {
-      ui.layers.events = true
-      ui.viewMode = 'map'
-      flyTo(ev.lat, ev.lng, 16)
+  const repId = route.query?.report
+  const facId = route.query?.facility
+  const evId = route.query?.event
+  syncingFromRoute = true
+  try {
+    if (typeof repId === 'string' && repId) {
+      const r = findReport(repId)
+      if (r) selectItem('report', r.id, true, { lat: r.lat, lng: r.lng })
+    } else if (typeof facId === 'string' && facId) {
+      const f = findFacility(facId)
+      if (f) selectItem('facility', f.id, true, { lat: f.lat, lng: f.lng })
+    } else if (typeof evId === 'string' && evId) {
+      const ev = findEvent(evId)
+      if (ev) {
+        ui.layers.events = true
+        ui.viewMode = 'map'
+        flyTo(ev.lat, ev.lng, 16)
+      }
     }
+  } finally {
+    nextTick(() => {
+      syncingFromRoute = false
+    })
   }
 }
 
 onMounted(tryDeepLink)
 watch(() => [store.reports.length, store.events.length], tryDeepLink)
+
+watch(
+  () => [route.query?.report, route.query?.facility, route.query?.event],
+  ([repId, facId, evId]) => {
+    if (repId || facId || evId) {
+      tryDeepLink()
+    }
+    if (!repId && !facId && ui.selected) {
+      syncingFromRoute = true
+      clearSelection()
+      nextTick(() => {
+        syncingFromRoute = false
+      })
+    }
+  },
+)
+
+watch(
+  () => ui.selected,
+  (sel) => {
+    if (route.name !== 'home' || syncingFromRoute) return
+    const curQuery = route.query || {}
+    const nextQuery = { ...curQuery }
+    delete nextQuery.report
+    delete nextQuery.facility
+    if (sel?.kind === 'report' && sel?.id) {
+      nextQuery.report = sel.id
+    } else if (sel?.kind === 'facility' && sel?.id) {
+      nextQuery.facility = sel.id
+    }
+    if (nextQuery.report !== curQuery.report || nextQuery.facility !== curQuery.facility) {
+      router.replace?.({ query: nextQuery })?.catch?.(() => {})
+    }
+  },
+  { deep: true },
+)
 </script>
 
 <template>

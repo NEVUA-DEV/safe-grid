@@ -272,29 +272,68 @@ export async function handleAdminWriteRequest({
           safePatch.severity = patch.severity
         }
         if (typeof patch.verified === 'boolean') safePatch.verified = patch.verified
-        if (patch.status === 'aktif' || patch.status === 'selesai') safePatch.status = patch.status
+        if (patch.status === 'aktif' || patch.status === 'selesai' || patch.status === 'ditolak') {
+          safePatch.status = patch.status
+        }
+        if (safePatch.status === 'ditolak') {
+          safePatch.verified = false
+        }
         if (typeof patch.adminNote === 'string') safePatch.adminNote = patch.adminNote.slice(0, 500)
         if (Object.keys(safePatch).length === 0) {
           return { status: 400, payload: { success: false, error: 'empty-update-patch' } }
         }
 
         const fields = mapFields(safePatch)
-        await commitWrites(
-          sa.project_id,
-          accessToken,
-          [
-            {
-              update: {
-                name: `${baseDocPath}/reports/${rawId}`,
-                fields,
-              },
-              updateMask: { fieldPaths: Object.keys(fields) },
-              updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
-              currentDocument: { exists: true },
+        const writes = [
+          {
+            update: {
+              name: `${baseDocPath}/reports/${rawId}`,
+              fields,
             },
-          ],
-          fetchImpl,
-        )
+            updateMask: { fieldPaths: Object.keys(fields) },
+            updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+            currentDocument: { exists: true },
+          },
+        ]
+
+        if ('status' in safePatch || 'verified' in safePatch || 'adminNote' in safePatch) {
+          try {
+            const firestoreBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
+            const authorRes = await fetchImpl(`${firestoreBase}/reportAuthors/${encodeURIComponent(rawId)}`, {
+              headers: { Authorization: `Bearer ${accessToken}` },
+            })
+            if (authorRes.ok) {
+              const authorDoc = await authorRes.json().catch(() => null)
+              const authorId = authorDoc?.fields?.authorId?.stringValue
+              if (typeof authorId === 'string' && isValidDocId(authorId)) {
+                const userReportPath = `userReports/${encodeURIComponent(authorId)}/items/${encodeURIComponent(rawId)}`
+                const userReportRes = await fetchImpl(`${firestoreBase}/${userReportPath}`, {
+                  headers: { Authorization: `Bearer ${accessToken}` },
+                })
+                if (userReportRes.ok) {
+                  const mirrorPatch = {}
+                  if ('status' in safePatch) mirrorPatch.status = safePatch.status
+                  if ('verified' in safePatch) mirrorPatch.verified = safePatch.verified
+                  if ('adminNote' in safePatch) mirrorPatch.adminNote = safePatch.adminNote
+                  const mirrorFields = mapFields(mirrorPatch)
+                  writes.push({
+                    update: {
+                      name: `${baseDocPath}/userReports/${authorId}/items/${rawId}`,
+                      fields: mirrorFields,
+                    },
+                    updateMask: { fieldPaths: Object.keys(mirrorFields) },
+                    updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+                    currentDocument: { exists: true },
+                  })
+                }
+              }
+            }
+          } catch {
+            /* abaikan jika reportAuthors / userReports tidak tersedia */
+          }
+        }
+
+        await commitWrites(sa.project_id, accessToken, writes, fetchImpl)
         return { status: 200, payload: { success: true, id: rawId } }
       }
 

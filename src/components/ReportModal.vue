@@ -12,6 +12,7 @@ import { CATEGORIES, SEVERITIES } from '@/config/categories'
 import { DISTRICT_NAMES, regionOf } from '@/config/districts'
 import { inDepok, guessDistrict, blurCoord, getCurrentPosition } from '@/utils/geo'
 import { useModalDialog } from '@/composables/useModalDialog'
+import { processAndUploadImage, ALLOWED_IMAGE_MIMES } from '@/utils/imageUpload'
 import AdminMapPicker from '@/components/admin/AdminMapPicker.vue'
 import {
   X,
@@ -22,6 +23,8 @@ import {
   LogIn,
   Send,
   AlertTriangle,
+  ImagePlus,
+  Trash2,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -39,6 +42,8 @@ const loginTurnstileToken = ref('')
 const loginBusy = ref(false)
 const loginErrorMsg = ref('')
 const busy = ref(false)
+const photoBusy = ref(false)
+const fileInputRef = ref(null)
 const locating = ref(false)
 const errorMsg = ref('')
 const lastSubmitAt = ref(0)
@@ -52,6 +57,7 @@ const form = reactive({
   lng: null,
   district: 'Pancoran Mas',
   anonymous: false,
+  imageUrl: '',
   details: {
     peakTime: 'pagi',
     waterLevel: 30,
@@ -203,9 +209,37 @@ function resetForm() {
   form.lat = null
   form.lng = null
   form.anonymous = false
+  form.imageUrl = ''
+  photoBusy.value = false
   turnstileToken.value = ''
   turnstileRef.value?.reset?.()
   ui.draft = null
+}
+
+async function onPhotoSelected(e) {
+  const file = e.target?.files?.[0]
+  if (!file) return
+  photoBusy.value = true
+  errorMsg.value = ''
+  try {
+    const res = await processAndUploadImage(file, {
+      folder: 'reports',
+      uid: authState.user?.uid || 'citizen',
+    })
+    form.imageUrl = res.url
+  } catch (err) {
+    const code = err?.code || ''
+    if (code === 'invalid-image-type' || code === 'invalid-image-file') {
+      errorMsg.value = t('report.errPhotoType')
+    } else if (code === 'image-too-large') {
+      errorMsg.value = t('report.errPhotoSize')
+    } else {
+      errorMsg.value = t('app.error')
+    }
+  } finally {
+    if (e.target) e.target.value = ''
+    photoBusy.value = false
+  }
 }
 
 function mapSubmitError(e) {
@@ -256,7 +290,7 @@ async function submit() {
       lng,
       anonymous: isSafety.value ? true : Boolean(form.anonymous),
       details: buildCategoryDetails(),
-      imageUrl: '',
+      imageUrl: form.imageUrl || '',
     }
 
     const newId = await api.createReport(payload, authState.user, turnstileToken.value)
@@ -593,6 +627,50 @@ async function submit() {
           </template>
         </div>
 
+        <!-- Lampiran Foto Bukti (Opsional) -->
+        <div class="space-y-1.5">
+          <span class="text-xs font-mono uppercase text-base-content/80 block">{{ t('report.photoLabel') }}</span>
+          <input
+            ref="fileInputRef"
+            data-testid="report-photo-input"
+            type="file"
+            :accept="ALLOWED_IMAGE_MIMES.join(',')"
+            class="hidden"
+            @change="onPhotoSelected"
+          />
+          <div
+            v-if="form.imageUrl"
+            class="inline-flex items-start gap-3 p-2 rounded-xl border border-base-300 bg-base-200/40"
+          >
+            <img
+              :src="form.imageUrl"
+              :alt="form.title || t('report.photoLabel')"
+              class="w-24 h-24 rounded-lg object-cover border border-base-300"
+            />
+            <button
+              type="button"
+              data-testid="report-photo-remove"
+              class="btn btn-xs btn-ghost text-error gap-1"
+              @click="form.imageUrl = ''"
+            >
+              <Trash2 class="w-3.5 h-3.5" />
+              <span>{{ t('report.photoRemove') }}</span>
+            </button>
+          </div>
+          <div v-else class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline gap-1.5"
+              :disabled="photoBusy || busy"
+              @click="fileInputRef?.click()"
+            >
+              <ImagePlus class="w-4 h-4" />
+              <span>{{ photoBusy ? t('report.photoProcessing') : t('report.photoPick') }}</span>
+            </button>
+          </div>
+          <p class="text-[11px] text-base-content/70">{{ t('report.photoHint') }}</p>
+        </div>
+
         <!-- Opsi Anonim -->
         <div v-if="!isSafety" class="flex flex-wrap items-center justify-end gap-3">
           <label class="flex items-center gap-2 text-xs cursor-pointer">
@@ -630,7 +708,7 @@ async function submit() {
 
         <div class="modal-action pt-2">
           <button type="button" class="btn btn-ghost btn-sm" @click="close">{{ t('app.cancel') }}</button>
-          <button type="submit" class="btn btn-primary btn-sm gap-1.5" :disabled="busy">
+          <button type="submit" class="btn btn-primary btn-sm gap-1.5" :disabled="busy || photoBusy">
             <Send class="w-3.5 h-3.5" />
             <span>{{ busy ? t('report.submitting') : t('report.submit') }}</span>
           </button>

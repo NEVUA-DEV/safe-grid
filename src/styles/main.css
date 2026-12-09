@@ -101,8 +101,8 @@ h3,
   z-index: 0;
 }
 
-/* Peta gelap: balik warna tile OSM saat tema gelap */
-[data-theme='safegrid-dark'] .leaflet-tile-pane {
+/* Peta gelap fallback: balik warna tile OSM hanya saat Carto gagal dan fallback ke OSM */
+[data-theme='safegrid-dark'] .sg-home-map.is-osm-fallback .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.6);
 }
 

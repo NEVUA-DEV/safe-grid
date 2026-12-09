@@ -8,6 +8,7 @@ const DashboardView = () => import('@/views/DashboardView.vue')
 const AdminView = () => import('@/views/AdminView.vue')
 const StatsView = () => import('@/views/StatsView.vue')
 const AboutView = () => import('@/views/AboutView.vue')
+const NotFoundView = () => import('@/views/NotFoundView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -56,7 +57,9 @@ const router = createRouter({
     },
     {
       path: '/:pathMatch(.*)*',
-      redirect: '/',
+      name: 'not-found',
+      component: NotFoundView,
+      meta: { title: '404 — SafeGrid Depok' },
     },
   ],
 })
