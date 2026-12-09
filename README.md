@@ -6,6 +6,17 @@
 
 *Pilot City: **Kota Depok** (11 Kecamatan · 3 Wilayah · 2.173.248 Jiwa) · Sub-tema Technology — Young Innovators, Global Explorers*
 
+<div align="center">
+  <img src="https://img.shields.io/badge/Vue_3.5-0f172a?style=flat-square&logo=vuedotjs&logoColor=4FC08D" alt="Vue 3.5" />
+  <img src="https://img.shields.io/badge/Vite_8-0f172a?style=flat-square&logo=vite&logoColor=646CFF" alt="Vite 8" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS_v4-0f172a?style=flat-square&logo=tailwindcss&logoColor=06B6D4" alt="Tailwind CSS v4" />
+  <img src="https://img.shields.io/badge/Leaflet_1.9-0f172a?style=flat-square&logo=leaflet&logoColor=199900" alt="Leaflet 1.9" />
+  <img src="https://img.shields.io/badge/Firebase-0f172a?style=flat-square&logo=firebase&logoColor=FFCA28" alt="Firebase" />
+  <img src="https://img.shields.io/badge/Cloudflare_Turnstile-0f172a?style=flat-square&logo=cloudflare&logoColor=F38020" alt="Cloudflare Turnstile" />
+  <img src="https://img.shields.io/badge/Vercel-0f172a?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
+</div>
+
+
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-4FC08D?style=for-the-badge&logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
