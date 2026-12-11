@@ -10,9 +10,11 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "typecheck": "tsc -p jsconfig.json --noEmit",
+    "typecheck:vue": "vue-tsc -p jsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run lint && npm run test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "engines": {
     "node": ">=20.19.0"
@@ -20,6 +22,7 @@
   "dependencies": {
     "chart.js": "^4.6.2",
     "firebase": "^13.4.0",
+    "geofire-common": "^6.0.0",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
     "lucide-vue-next": "^1.0.0",
@@ -39,7 +42,9 @@
     "globals": "^17.14.0",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "vue-tsc": "^3.4.1"
   }
 }

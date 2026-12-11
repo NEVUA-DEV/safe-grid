@@ -4,6 +4,7 @@ import { resolveReportPhoto, ensureReportPhoto, cancelMyPendingReport } from '@/
 import { useI18n } from '@/lib/i18n'
 import { CATEGORY_MAP } from '@/config/categories'
 import { timeAgo, formatDateTime } from '@/utils/time'
+import ReportTimeline from '@/components/ReportTimeline.vue'
 import {
   MapPin,
   Clock,
@@ -115,6 +116,8 @@ async function handleCancelPending() {
       <Hourglass class="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
       <span>{{ t('dashboard.pendingExplain') }}</span>
     </div>
+
+    <ReportTimeline :report="report" compact />
 
     <div
       v-if="report.adminNote && report.moderationState === 'rejected'"

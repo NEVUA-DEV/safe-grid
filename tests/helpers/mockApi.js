@@ -1,3 +1,4 @@
+import { geohashForLocation, geohashQueryBounds } from 'geofire-common'
 import {
   regionOf,
   validateAndSanitizeReport,
@@ -185,6 +186,7 @@ export function createMockApi() {
   let currentUser = null
   let myReportMap = new Map() // uid -> Map(reportId -> snapshot)
   let reportPhotoMap = new Map() // reportId -> dataUrl
+  let notifPrefsMap = new Map() // uid -> prefs
   let forumPhotoMap = new Map() // threadId -> dataUrl
   let rsvpMap = new Map() // eventId -> Set(uid)
   let forumLikeMap = new Map() // threadId -> Set(uid)
@@ -435,6 +437,31 @@ export function createMockApi() {
       emitMyReports(uid)
       emitReports()
       return id
+    },
+
+    async getReport(reportId) {
+      const hit = state.reports.find((r) => r.id === reportId)
+      if (!hit) return null
+      const adminOk = currentUser ? await mockApi.checkIsAdmin(currentUser.uid) : false
+      if (!hit.verified && !adminOk) return null
+      return { ...hit }
+    },
+
+    seedExtraReports(extra = []) {
+      state.reports = [...state.reports, ...extra]
+      emitReports()
+    },
+
+    async fetchReportsInBounds({ centerLat, centerLng, radiusMeters = 3500 } = {}) {
+      if (typeof centerLat !== 'number' || typeof centerLng !== 'number') return []
+      const bounds = geohashQueryBounds([centerLat, centerLng], radiusMeters)
+      return state.reports
+        .filter((r) => Boolean(r.verified) && r.status !== 'ditolak')
+        .filter((r) => {
+          const gh = r.geohash || geohashForLocation([r.lat, r.lng], 9)
+          return bounds.some(([start, end]) => gh >= start && gh <= end)
+        })
+        .map((r) => ({ ...r }))
     },
 
     async cancelPendingReport(reportId) {
@@ -1000,6 +1027,19 @@ export function createMockApi() {
       if (uid === 'admin-root') return 'superadmin'
       const found = extraAdmins.find((a) => a.uid === uid && a.active)
       return found?.role || ''
+    },
+
+    async getNotificationPrefs(uid) {
+      return notifPrefsMap.get(uid) || { pushEnabled: false, emailEnabled: false, fcmTokens: [], email: '' }
+    },
+
+    async saveNotificationPrefs(uid, prefs) {
+      notifPrefsMap.set(uid, {
+        pushEnabled: Boolean(prefs?.pushEnabled),
+        emailEnabled: Boolean(prefs?.emailEnabled),
+        fcmTokens: Array.isArray(prefs?.fcmTokens) ? [...prefs.fcmTokens] : [],
+        email: String(prefs?.email || ''),
+      })
     },
   }
 

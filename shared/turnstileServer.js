@@ -4,7 +4,13 @@
  * agar test dummy secret tidak pernah lolos diam-diam.
  */
 export const DUMMY_TEST_SECRET = '1x0000000000000000000000000000000AA'
-export const ALLOWED_TURNSTILE_ACTIONS = ['verify_account', 'admin_login', 'create_report']
+export const ALLOWED_TURNSTILE_ACTIONS = [
+  'verify_account',
+  'admin_login',
+  'create_report',
+  'forum_post',
+  'crowd_pulse',
+]
 
 export function isProductionEnv(env = {}) {
   return (
@@ -13,6 +19,7 @@ export function isProductionEnv(env = {}) {
   )
 }
 
+/** @param {{ token?: any, ip?: string, env?: Record<string, any>, expectedAction?: string, fetchImpl?: typeof fetch }} opts */
 export async function verifyTurnstileToken({
   token,
   ip = '',

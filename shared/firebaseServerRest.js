@@ -3,6 +3,8 @@
  * menggunakan Service Account + Web Crypto API (kompatibel Node/Vercel Serverless).
  */
 
+import { geohashForLocation } from 'geofire-common'
+
 const tokenCache = new Map()
 
 export function getFirebaseApiKey(env = {}) {
@@ -197,15 +199,28 @@ export function fromFirestoreValue(val) {
   return null
 }
 
+/**
+ * @param {Record<string, any>} [fields]
+ * @returns {Record<string, any>}
+ */
+export function fromFirestoreFields(fields) {
+  /** @type {Record<string, any>} */
+  const out = {}
+  for (const [k, v] of Object.entries(fields || {})) {
+    out[k] = fromFirestoreValue(v)
+  }
+  return out
+}
+
+/**
+ * @param {any} docObj
+ * @returns {Record<string, any> | null}
+ */
 export function fromFirestoreDoc(docObj) {
   if (!docObj?.name) return null
   const parts = docObj.name.split('/')
   const id = parts[parts.length - 1]
-  const out = { id }
-  for (const [k, v] of Object.entries(docObj.fields || {})) {
-    out[k] = fromFirestoreValue(v)
-  }
-  return out
+  return { id, ...fromFirestoreFields(docObj.fields) }
 }
 
 export function toFirestoreValue(val, forceDouble = false) {
@@ -284,6 +299,7 @@ export async function createVerifiedReportInFirestore({
     severity: toFirestoreValue(reportData.severity),
     lat: toFirestoreValue(reportData.lat, true),
     lng: toFirestoreValue(reportData.lng, true),
+    geohash: toFirestoreValue(geohashForLocation([reportData.lat, reportData.lng], 9)),
     anonymous: toFirestoreValue(reportData.anonymous),
     details: toFirestoreValue(reportData.details),
     imageUrl: toFirestoreValue(storedImageUrl),
@@ -295,6 +311,7 @@ export async function createVerifiedReportInFirestore({
     adminNote: toFirestoreValue(''),
   }
 
+  /** @type {any[]} */
   const writes = [
     {
       update: {
@@ -468,6 +485,7 @@ export async function cancelPendingReportInFirestore({
     return { ok: false, status: 409, error: 'report-not-cancellable' }
   }
 
+  /** @type {any[]} */
   const writes = [
     { delete: `${baseDocPath}/reports/${reportId}` },
     { delete: `${baseDocPath}/reportAuthors/${reportId}` },

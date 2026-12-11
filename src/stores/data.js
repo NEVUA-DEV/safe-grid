@@ -1,35 +1,60 @@
 import { reactive, computed, watch } from 'vue'
 import { api } from '@/lib/api'
-import { ui, toast } from './ui'
+import { toast } from './ui'
 import { useAuth } from './auth'
 import { t } from '@/lib/i18n'
 import { regionOf } from '@/config/districts'
 import { FACILITY_TYPE_MAP } from '@/config/categories'
 import { toMillis } from '@/utils/time'
-import {
-  matchesSearchTokens,
-  buildFacilitySearchText,
-  buildReportSearchText,
-  buildEventSearchText,
-} from '@/utils/search'
-import facilitiesData from '@/data/depokFacilities.json'
+import { createDerivedViews, sortByNewest } from './data/derived'
+import { createDataActions } from './data/actions'
 
-const BASE_FACILITIES = facilitiesData.facilities.map((f) => ({
-  ...f,
-  group: FACILITY_TYPE_MAP[f.type]?.group || 'transport',
-  region: regionOf(f.district),
-  active: true,
-  deleted: false,
-  source: 'builtin',
-}))
-const BASE_FACILITY_IDS = new Set(BASE_FACILITIES.map((f) => f.id))
+export { sortByNewest }
 
-export const facilities = reactive(BASE_FACILITIES.map((f) => ({ ...f })))
-export const routes = facilitiesData.routes
-export const facilitiesMeta = facilitiesData.meta
+let BASE_FACILITIES = []
+let BASE_FACILITY_IDS = new Set()
+let facilitiesLoadPromise = null
+
+export const facilities = reactive([])
+export const routes = reactive([])
+export const facilitiesMeta = reactive({})
+
+/**
+ * Muat dataset 88 fasilitas Kota Depok secara on-demand (EP-07) agar chunk
+ * `depok-facilities` (~72 kB / 14 kB gzip) tidak masuk ke initial preload HTML.
+ */
+export function ensureFacilitiesLoaded() {
+  if (BASE_FACILITIES.length > 0) return Promise.resolve(facilities)
+  if (!facilitiesLoadPromise) {
+    facilitiesLoadPromise = import('@/data/depokFacilities.json')
+      .then((mod) => {
+        const data = mod.default || mod
+        BASE_FACILITIES = (data.facilities || []).map((f) => ({
+          ...f,
+          group: FACILITY_TYPE_MAP[f.type]?.group || 'transport',
+          region: regionOf(f.district),
+          active: true,
+          deleted: false,
+          source: 'builtin',
+        }))
+        BASE_FACILITY_IDS = new Set(BASE_FACILITIES.map((f) => f.id))
+        routes.splice(0, routes.length, ...(data.routes || []))
+        Object.assign(facilitiesMeta, data.meta || {})
+        rebuildFacilities()
+        return facilities
+      })
+      .catch((err) => {
+        facilitiesLoadPromise = null
+        console.warn('[facilities] gagal memuat dataset fasilitas:', err)
+        return facilities
+      })
+  }
+  return facilitiesLoadPromise
+}
 
 export const store = reactive({
   reports: [],
+  deepLinkedReport: null,
   pulse: {},
   customFacilities: [],
   events: [],
@@ -532,12 +557,52 @@ function attachCoreListeners() {
   }
 }
 
+async function hydrateFromMapSnapshot() {
+  if (import.meta.env?.MODE === 'test' || typeof fetch !== 'function') return
+  try {
+    const res = await fetch('/api/map-snapshot', { method: 'GET', headers: { Accept: 'application/json' } })
+    if (!res.ok) return
+    const snap = await res.json().catch(() => null)
+    if (!snap?.success) return
+    if (!initialLoaded && Array.isArray(snap.reports) && snap.reports.length) {
+      liveItems = snap.reports
+      snap.reports.forEach((r) => knownIds.add(r.id))
+      mergeReports()
+      store.loading = false
+      store.lastSyncedAt = snap.generatedAt || Date.now()
+    }
+    if (snap.pulse && typeof snap.pulse === 'object' && Object.keys(store.pulse).length === 0) {
+      store.pulse = snap.pulse
+    }
+    if (Array.isArray(snap.events) && snap.events.length && store.events.length === 0) {
+      store.events = snap.events
+    }
+    if (snap.ticker && !store.ticker.items?.length) {
+      store.ticker = snap.ticker
+    }
+  } catch {
+    /* fallback senyap ke listener Firestore penuh */
+  }
+}
+
 /** Sinkronisasi ringan shell global (auth + ticker) — hemat kuota baca Spark pada halaman statis (/about, /404) */
 export function startShellSync() {
   if (shellStarted) return
   shellStarted = true
-  bindAuthSubscriptions()
-  attachShellTickerListener()
+  if (import.meta.env?.MODE === 'test') {
+    bindAuthSubscriptions()
+    attachShellTickerListener()
+  } else {
+    const idleAttach = () => {
+      bindAuthSubscriptions()
+      attachShellTickerListener()
+    }
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(idleAttach, { timeout: 1200 })
+    } else {
+      setTimeout(idleAttach, 350)
+    }
+  }
   if (!started) {
     store.loading = false
   }
@@ -545,10 +610,25 @@ export function startShellSync() {
 
 /** Sinkronisasi data peta, laporan, pulse, fasilitas & event (hanya dipanggil pada rute data) */
 export function ensureCoreMapDataSync() {
+  ensureFacilitiesLoaded()
   startShellSync()
   if (started) return
   started = true
-  attachCoreListeners()
+  if (import.meta.env?.MODE === 'test') {
+    attachCoreListeners()
+    return
+  }
+  hydrateFromMapSnapshot()
+  const upgradeToLive = () => {
+    bindAuthSubscriptions()
+    attachShellTickerListener()
+    attachCoreListeners()
+  }
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(upgradeToLive, { timeout: 1500 })
+  } else {
+    setTimeout(upgradeToLive, 600)
+  }
 }
 
 export function startDataSync() {
@@ -566,69 +646,87 @@ export function retryDataSync() {
   attachCoreListeners()
 }
 
-/** Ambil URL foto laporan: mendukung imageUrl langsung maupun koleksi lazy /reportPhotos */
-export function resolveReportPhoto(report) {
-  if (!report) return ''
-  if (report.imageUrl) return report.imageUrl
-  return store.reportPhotos[report.id] || ''
+const derived = createDerivedViews({ store, facilities })
+export const {
+  findReport,
+  findFacility,
+  findEvent,
+  findForumThread,
+  myForumThreads,
+  unreadForumCount,
+  publicReports,
+  myReports,
+  myEvents,
+  filteredReports,
+  filteredFacilities,
+  filteredMapEvents,
+  kpi,
+  publicKpi,
+  loadedCoverage,
+  publicLoadedCoverage,
+} = derived
+
+const actions = createDataActions({ store, isGoogleSession, findReport })
+export const {
+  resolveReportPhoto,
+  ensureReportPhoto,
+  resolveForumPhoto,
+  ensureForumPhoto,
+  ensureReportById,
+  cancelMyPendingReport,
+  ensureReportVoteState,
+  confirmReport,
+  voteResolved,
+  resetPulseCooldowns,
+  setPulse,
+  toggleEventRsvp,
+  logAdminAction,
+  ensureForumLikeState,
+  createForumThread,
+  updateForumThread,
+  deleteForumThread,
+  replyForumThread,
+  deleteForumReply,
+  toggleForumLike,
+  markForumNotificationRead,
+  markAllForumNotificationsRead,
+  deleteForumNotification,
+} = actions
+
+const viewportCache = new Map()
+const VIEWPORT_CACHE_TTL_MS = 45_000
+
+export function clearViewportCache() {
+  viewportCache.clear()
 }
 
-export async function ensureReportPhoto(report) {
-  if (!report?.id) return ''
-  if (report.imageUrl) return report.imageUrl
-  if (!report.hasPhoto) return ''
-  if (report.id in store.reportPhotos) return store.reportPhotos[report.id]
-  if (store.loadingReportPhotos[report.id] || typeof api.getReportPhoto !== 'function') return ''
-  store.loadingReportPhotos[report.id] = true
+/**
+ * Muat pin tambahan pada area viewport Leaflet via Geohash (EP-02) dengan spatial cache
+ * sehingga geseran peta kecil tidak memicu baca Firestore berulang.
+ */
+export async function fetchViewportReports({ centerLat, centerLng, radiusMeters = 3500 } = {}) {
+  if (typeof api.fetchReportsInBounds !== 'function') return []
+  if (typeof centerLat !== 'number' || typeof centerLng !== 'number') return []
+  const cacheKey = `${centerLat.toFixed(3)}:${centerLng.toFixed(3)}:${Math.round(radiusMeters / 500)}`
+  const cached = viewportCache.get(cacheKey)
+  if (cached && Date.now() - cached.at < VIEWPORT_CACHE_TTL_MS) return cached.items
+
   try {
-    const url = await api.getReportPhoto(report.id)
-    store.reportPhotos[report.id] = url || ''
-    return store.reportPhotos[report.id]
-  } catch (err) {
-    console.warn('[photo:report]', err)
-    return ''
-  } finally {
-    delete store.loadingReportPhotos[report.id]
+    const items = await api.fetchReportsInBounds({ centerLat, centerLng, radiusMeters })
+    viewportCache.set(cacheKey, { at: Date.now(), items })
+    if (viewportCache.size > 40) viewportCache.delete(viewportCache.keys().next().value)
+    if (Array.isArray(items) && items.length) {
+      const seen = new Set(olderItems.map((r) => r.id))
+      const fresh = items.filter((r) => r?.id && !seen.has(r.id))
+      if (fresh.length) {
+        olderItems = [...olderItems, ...fresh]
+        mergeReports()
+      }
+    }
+    return items || []
+  } catch {
+    return []
   }
-}
-
-/** Ambil URL foto topik forum: mendukung imageUrl langsung maupun koleksi lazy /forumPhotos */
-export function resolveForumPhoto(thread) {
-  if (!thread) return ''
-  if (thread.imageUrl) return thread.imageUrl
-  return store.forumPhotos[thread.id] || ''
-}
-
-export async function ensureForumPhoto(thread) {
-  if (!thread?.id) return ''
-  if (thread.imageUrl) return thread.imageUrl
-  if (!thread.hasPhoto) return ''
-  if (thread.id in store.forumPhotos) return store.forumPhotos[thread.id]
-  if (store.loadingForumPhotos[thread.id] || typeof api.getForumPhoto !== 'function') return ''
-  store.loadingForumPhotos[thread.id] = true
-  try {
-    const url = await api.getForumPhoto(thread.id)
-    store.forumPhotos[thread.id] = url || ''
-    return store.forumPhotos[thread.id]
-  } catch (err) {
-    console.warn('[photo:forum]', err)
-    return ''
-  } finally {
-    delete store.loadingForumPhotos[thread.id]
-  }
-}
-
-/** Membatalkan laporan milik pengguna sendiri selama statusnya masih menunggu verifikasi (pending) */
-export async function cancelMyPendingReport(reportId) {
-  const user = requireUser()
-  if (!user || !reportId || typeof api.cancelPendingReport !== 'function') return false
-  const ok = await run(() => api.cancelPendingReport(reportId), t('dashboard.cancelPendingDone'))
-  if (ok) {
-    store.myReportItems = store.myReportItems.filter((it) => it.id !== reportId)
-    store.myReportIds = store.myReportIds.filter((id) => id !== reportId)
-    delete store.reportPhotos[reportId]
-  }
-  return ok
 }
 
 export async function loadMoreReports() {
@@ -651,404 +749,4 @@ export async function loadMoreReports() {
   } finally {
     store.loadingMore = false
   }
-}
-
-export async function ensureReportVoteState(reportId) {
-  const { state } = useAuth()
-  const uid = state.user?.uid
-  if (!uid || !reportId || typeof api.getUserReportVotes !== 'function') return
-  try {
-    const res = await api.getUserReportVotes(reportId, uid)
-    if (res.confirmed && !store.confirmedIds.includes(reportId)) {
-      store.confirmedIds = [...store.confirmedIds, reportId]
-    }
-    if (res.resolved && !store.resolvedIds.includes(reportId)) {
-      store.resolvedIds = [...store.resolvedIds, reportId]
-    }
-  } catch (err) {
-    console.warn('[votes]', err)
-  }
-}
-
-export function findReport(id) {
-  return store.reports.find((r) => r.id === id)
-}
-
-export function findFacility(id) {
-  return facilities.find((f) => f.id === id)
-}
-
-export function findEvent(id) {
-  return store.events.find((e) => e.id === id)
-}
-
-export function findForumThread(id) {
-  return store.forumThreads.find((th) => th.id === id) || store.myForumThreads.find((th) => th.id === id)
-}
-
-export const myForumThreads = computed(() => {
-  const { state } = useAuth()
-  const uid = state.user?.uid
-  if (!uid) return []
-  const byId = new Map()
-  for (const th of store.myForumThreads) byId.set(th.id, th)
-  for (const th of store.forumThreads) {
-    if (th.authorUid === uid) byId.set(th.id, th)
-  }
-  return sortByNewest([...byId.values()])
-})
-
-export const unreadForumCount = computed(() => store.forumNotifications.filter((n) => !n.read).length)
-
-/** Hanya laporan yang sudah diverifikasi admin untuk tampilan publik (anti-spam/jahil) */
-export const publicReports = computed(() => store.reports.filter((r) => Boolean(r.verified) && r.status !== 'ditolak'))
-
-/** Laporan milik pengguna yang sedang login (gabungan snapshot pribadi + status live terverifikasi) */
-export const myReports = computed(() => {
-  const liveById = new Map(store.reports.map((r) => [r.id, r]))
-  const merged = store.myReportItems.map((item) => {
-    const live = liveById.get(item.id)
-    const effectiveStatus = live?.status || item?.status || 'aktif'
-    const effectiveVerified =
-      effectiveStatus === 'ditolak'
-        ? false
-        : typeof live?.verified === 'boolean'
-          ? live.verified
-          : Boolean(item?.verified)
-    const moderationState =
-      effectiveStatus === 'ditolak'
-        ? 'rejected'
-        : effectiveVerified
-          ? effectiveStatus === 'selesai'
-            ? 'resolved'
-            : 'verified'
-          : 'pending'
-    return {
-      title: '',
-      description: '',
-      category: 'macet',
-      district: '',
-      region: '',
-      severity: 'sedang',
-      anonymous: false,
-      upvotes: 1,
-      resolveVotes: 0,
-      ...item,
-      ...(live || {}),
-      imageUrl: live?.imageUrl || item?.imageUrl || '',
-      hasPhoto: Boolean(live?.hasPhoto || item?.hasPhoto || live?.imageUrl || item?.imageUrl),
-      adminNote: (live?.adminNote ?? item?.adminNote) || '',
-      status: effectiveStatus,
-      verified: effectiveVerified,
-      moderationState,
-    }
-  })
-  return sortByNewest(merged)
-})
-
-/** Event Kota yang sedang diikuti (RSVP) oleh pengguna yang login */
-export const myEvents = computed(() => {
-  const rsvpSet = new Set(store.myEventRsvpIds)
-  return store.events
-    .filter((ev) => rsvpSet.has(ev.id))
-    .sort((a, b) => (a.startAt || 0) - (b.startAt || 0))
-})
-
-/** Laporan publik setelah filter kategori / status / kecamatan / pencarian */
-export const filteredReports = computed(() => {
-  const f = ui.filters
-  const q = ui.search.trim()
-  const mySet = new Set(store.myReportIds)
-  return publicReports.value.filter((r) => {
-    if (!f.categories.includes(r.category)) return false
-    if (f.status !== 'semua' && r.status !== f.status) return false
-    if (f.district && r.district !== f.district) return false
-    if (f.mine && !mySet.has(r.id)) return false
-    if (q && !matchesSearchTokens(buildReportSearchText(r), q)) return false
-    return true
-  })
-})
-
-/** Fasilitas setelah filter layer / aksesibilitas / kecamatan / pencarian */
-export const filteredFacilities = computed(() => {
-  const f = ui.filters
-  const q = ui.search.trim()
-  return facilities.filter((fac) => {
-    if (!ui.layers[fac.group]) return false
-    if (f.district && fac.district !== f.district) return false
-    if (f.a11y.length && !f.a11y.every((k) => fac.a11y?.[k])) return false
-    if (q && !matchesSearchTokens(buildFacilitySearchText(fac), q)) return false
-    return true
-  })
-})
-
-/** Event aktif/akan datang di peta setelah filter layer / kecamatan / pencarian */
-export const filteredMapEvents = computed(() => {
-  if (!ui.layers.events) return []
-  const f = ui.filters
-  const q = ui.search.trim()
-  return store.events.filter((ev) => {
-    if (ev.status === 'cancelled' || ev.status === 'completed') return false
-    if (f.district && ev.district !== f.district) return false
-    if (q && !matchesSearchTokens(buildEventSearchText(ev), q)) return false
-    return true
-  })
-})
-
-export const kpi = computed(() => {
-  if (store.serverCounts && store.serverCounts.includeUnverified) {
-    return store.serverCounts
-  }
-  const r = store.reports
-  return {
-    total: r.length,
-    unverified: r.filter((x) => !x.verified).length,
-    active: r.filter((x) => x.status === 'aktif').length,
-    done: r.filter((x) => x.status === 'selesai').length,
-  }
-})
-
-export const publicKpi = computed(() => {
-  if (store.serverCounts && !store.serverCounts.includeUnverified) {
-    return store.serverCounts
-  }
-  const r = publicReports.value
-  return {
-    total: r.length,
-    unverified: 0,
-    active: r.filter((x) => x.status === 'aktif').length,
-    done: r.filter((x) => x.status === 'selesai').length,
-  }
-})
-
-export const loadedCoverage = computed(() => {
-  const loaded = store.reports.length
-  const total = Math.max(loaded, kpi.value.total)
-  return {
-    loaded,
-    total,
-    truncated: store.hasMore || loaded < total,
-  }
-})
-
-export const publicLoadedCoverage = computed(() => {
-  const loaded = publicReports.value.length
-  const total = Math.max(loaded, publicKpi.value.total)
-  return {
-    loaded,
-    total,
-    truncated: store.hasMore || loaded < total,
-  }
-})
-
-function requireUser() {
-  const { state } = useAuth()
-  if (!state.user) {
-    ui.loginModalOpen = true
-    return null
-  }
-  return state.user
-}
-
-async function run(fn, okMsg) {
-  try {
-    await fn()
-    if (okMsg) toast(okMsg, 'success')
-    return true
-  } catch (e) {
-    console.error(e)
-    toast(`${t('toast.actionFail')}: ${e?.code || e?.message || e}`, 'error')
-    return false
-  }
-}
-
-export async function confirmReport(report) {
-  const user = requireUser()
-  if (!user || store.confirmedIds.includes(report.id)) return
-  const ok = await run(() => api.confirmReport(report.id, user.uid))
-  if (ok && !store.confirmedIds.includes(report.id)) {
-    store.confirmedIds = [...store.confirmedIds, report.id]
-  }
-}
-
-export async function voteResolved(report) {
-  const user = requireUser()
-  if (!user || store.resolvedIds.includes(report.id) || report.status !== 'aktif') return
-  const ok = await run(() => api.voteResolved(report.id, user.uid))
-  if (ok && !store.resolvedIds.includes(report.id)) {
-    store.resolvedIds = [...store.resolvedIds, report.id]
-  }
-}
-
-const PULSE_COOLDOWN_MS = 60_000
-const lastPulseByFacility = new Map()
-
-export function resetPulseCooldowns() {
-  lastPulseByFacility.clear()
-}
-
-export async function setPulse(facilityId, status) {
-  const user = requireUser()
-  if (!user || !facilityId) return
-  const key = `${user.uid}::${facilityId}`
-  const now = Date.now()
-  const prevAt = lastPulseByFacility.get(key) || 0
-  if (prevAt && now - prevAt < PULSE_COOLDOWN_MS) {
-    const waitSec = Math.ceil((PULSE_COOLDOWN_MS - (now - prevAt)) / 1000)
-    toast(t('report.errCooldown', { s: waitSec }), 'warning')
-    return
-  }
-  const existing = store.pulse[facilityId]
-  const existingFresh = existing && (now - toMillis(existing.updatedAt)) < 3 * 3600 * 1000
-  const nextCount = existingFresh && existing.status === status ? Math.min(999, (Number(existing.count) || 1) + 1) : 1
-  const ok = await run(() => api.setPulse(facilityId, status, user.uid, nextCount), t('pulse.thanks'))
-  if (ok) {
-    lastPulseByFacility.set(key, Date.now())
-  }
-}
-
-export async function toggleEventRsvp(ev) {
-  const user = requireUser()
-  if (!user || !ev) return
-  const joined = store.myEventRsvpIds.includes(ev.id)
-  const ok = await run(() => api.toggleEventRsvp(ev.id, user.uid, joined))
-  if (ok) {
-    if (joined) {
-      store.myEventRsvpIds = store.myEventRsvpIds.filter((id) => id !== ev.id)
-    } else {
-      store.myEventRsvpIds = [...store.myEventRsvpIds, ev.id]
-    }
-  }
-}
-
-export async function logAdminAction(action, target = '', detail = '') {
-  if (typeof api.addAdminLog !== 'function') return
-  const { state } = useAuth()
-  const actor = state.user?.displayName || state.user?.email || state.user?.uid || 'admin'
-  await api.addAdminLog({ actor, action, target, detail })
-}
-
-function requireGoogleUser() {
-  const { state } = useAuth()
-  if (!state.user) {
-    ui.loginModalOpen = true
-    return null
-  }
-  if (!isGoogleSession(state.user)) {
-    toast(t('forum.googleOnlyToast'), 'error')
-    return null
-  }
-  return state.user
-}
-
-export async function ensureForumLikeState(threadId) {
-  const { state } = useAuth()
-  const uid = state.user?.uid
-  if (!uid || !isGoogleSession(state.user) || !threadId || typeof api.getForumLikeStatus !== 'function') return
-  try {
-    const liked = await api.getForumLikeStatus(threadId, uid)
-    const has = store.myForumLikeIds.includes(threadId)
-    if (liked && !has) {
-      store.myForumLikeIds = [...store.myForumLikeIds, threadId]
-    } else if (!liked && has) {
-      store.myForumLikeIds = store.myForumLikeIds.filter((id) => id !== threadId)
-    }
-  } catch (err) {
-    console.warn('[forum:likes]', err)
-  }
-}
-
-export async function createForumThread(rawData) {
-  const user = requireGoogleUser()
-  if (!user) return null
-  try {
-    const id = await api.createForumThread(rawData, user)
-    toast(t('forum.toastCreated'), 'success')
-    return id
-  } catch (e) {
-    console.error(e)
-    toast(`${t('toast.actionFail')}: ${e?.code || e?.message || e}`, 'error')
-    return null
-  }
-}
-
-export async function updateForumThread(threadId, rawData) {
-  const user = requireGoogleUser()
-  if (!user || !threadId) return false
-  return run(() => api.updateForumThread(threadId, rawData), t('forum.toastUpdated'))
-}
-
-export async function deleteForumThread(threadId) {
-  const { state } = useAuth()
-  if (!state.user || !threadId) return false
-  const ok = await run(() => api.deleteForumThread(threadId), t('forum.toastDeleted'))
-  if (ok) {
-    store.myForumLikeIds = store.myForumLikeIds.filter((id) => id !== threadId)
-  }
-  return ok
-}
-
-export async function replyForumThread(thread, rawData) {
-  const user = requireGoogleUser()
-  if (!user || !thread) return null
-  try {
-    const id = await api.replyForumThread(thread, rawData, user)
-    toast(t('forum.toastReplied'), 'success')
-    return id
-  } catch (e) {
-    console.error(e)
-    toast(`${t('toast.actionFail')}: ${e?.code || e?.message || e}`, 'error')
-    return null
-  }
-}
-
-export async function deleteForumReply(threadId, replyId) {
-  const { state } = useAuth()
-  if (!state.user || !threadId || !replyId) return false
-  return run(() => api.deleteForumReply(threadId, replyId), t('forum.toastReplyDeleted'))
-}
-
-export async function toggleForumLike(thread) {
-  const user = requireGoogleUser()
-  if (!user || !thread) return false
-  const liked = store.myForumLikeIds.includes(thread.id)
-  const ok = await run(() => api.toggleForumLike(thread, user, liked))
-  if (ok) {
-    if (liked) {
-      store.myForumLikeIds = store.myForumLikeIds.filter((id) => id !== thread.id)
-    } else {
-      store.myForumLikeIds = [...store.myForumLikeIds, thread.id]
-    }
-  }
-  return ok
-}
-
-export async function markForumNotificationRead(notif) {
-  const { state } = useAuth()
-  const uid = state.user?.uid
-  if (!uid || !notif?.id || notif.read || typeof api.markForumNotificationRead !== 'function') return
-  try {
-    await api.markForumNotificationRead(uid, notif.id)
-  } catch (err) {
-    console.warn('[forum:notifRead]', err)
-  }
-}
-
-export async function markAllForumNotificationsRead() {
-  const { state } = useAuth()
-  const uid = state.user?.uid
-  const unreadIds = store.forumNotifications.filter((n) => !n.read).map((n) => n.id)
-  if (!uid || !unreadIds.length || typeof api.markAllForumNotificationsRead !== 'function') return false
-  return run(() => api.markAllForumNotificationsRead(uid, unreadIds), t('forum.notifAllReadOk'))
-}
-
-export async function deleteForumNotification(notifId) {
-  const { state } = useAuth()
-  const uid = state.user?.uid
-  if (!uid || !notifId || typeof api.deleteForumNotification !== 'function') return false
-  return run(() => api.deleteForumNotification(uid, notifId))
-}
-
-export function sortByNewest(list) {
-  return [...list].sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
 }

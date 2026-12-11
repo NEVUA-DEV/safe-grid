@@ -110,12 +110,20 @@ const selectedEvent = computed(() =>
 
 function closeDetail() {
   selectedEventId.value = ''
+  if (route.query?.event) {
+    const rest = { ...route.query }
+    delete rest.event
+    router.replace?.({ path: '/events', query: rest })?.catch?.(() => {})
+  }
 }
 
 useModalDialog(() => Boolean(selectedEvent.value), detailModalRef, closeDetail)
 
 function openDetail(ev) {
   selectedEventId.value = ev.id
+  if (route.query?.event !== ev.id) {
+    router.replace?.({ path: '/events', query: { ...route.query, event: ev.id } })?.catch?.(() => {})
+  }
 }
 
 function tryDeepLink() {

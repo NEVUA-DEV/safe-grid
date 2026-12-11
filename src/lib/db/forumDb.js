@@ -19,8 +19,11 @@ import {
 import {
   validateAndSanitizeForumThread,
   validateAndSanitizeForumReply,
-  forumPreview,
 } from '../../../shared/depokBoundary.js'
+import { acquireTurnstileToken } from '../../utils/turnstileClient'
+
+const TURNSTILE_SITE_KEY =
+  import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || '1x00000000000000000000AA'
 
 export const FORUM_PAGE_SIZE = 50
 export const FORUM_NOTIF_LIMIT = 30
@@ -44,7 +47,7 @@ export function createForumDb({ auth, db, mapDoc, createApiError, ensureDb, runA
         const ref = docId ? doc(col, docId) : doc(col)
         await setDoc(ref, { ...data, read: false, createdAt: serverTimestamp() })
       } catch (err) {
-        console.warn('[forum:notify]', err?.code || err)
+        console.warn('[forum:notify]', /** @type {any} */ (err)?.code || err)
       }
     }
   }
@@ -139,58 +142,55 @@ export function createForumDb({ auth, db, mapDoc, createApiError, ensureDb, runA
       )
     },
 
-    async createForumThread(rawData, user) {
+    async createForumThread(rawData, user, turnstileToken = '') {
       ensureDb()
       const res = validateAndSanitizeForumThread(rawData)
       if (!res.ok) throw createApiError(res.error)
       const author = forumAuthor(user)
-      if (!author.uid) throw createApiError('unauthenticated')
+      const currentUser = auth?.currentUser
+      if (!author.uid || !currentUser) throw createApiError('unauthenticated')
 
-      const rawImg = res.data.imageUrl || ''
-      const isInlinePhoto = rawImg.startsWith('data:image/')
-      const hasPhoto = Boolean(rawImg)
-      const threadRef = doc(collection(db, 'forumThreads'))
-      const batch = writeBatch(db)
-      batch.set(threadRef, {
-        ...res.data,
-        imageUrl: isInlinePhoto ? '' : rawImg,
-        hasPhoto,
-        authorUid: author.uid,
-        authorName: author.name,
-        authorPhoto: author.photo,
-        replyCount: 0,
-        likeCount: 0,
-        pinned: false,
-        locked: false,
-        lastReplyByName: '',
-        lastReplyPreview: '',
-        lastActivityAt: serverTimestamp(),
-        createdAt: serverTimestamp(),
+      const token = turnstileToken || (await acquireTurnstileToken(TURNSTILE_SITE_KEY, 'forum_post'))
+      if (!token) throw createApiError('turnstile-failed')
+
+      const idToken = await currentUser.getIdToken()
+      const apiRes = await fetch('/api/forum-post', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'createThread',
+          turnstileToken: token,
+          authorName: author.name,
+          authorPhoto: author.photo,
+          thread: res.data,
+        }),
       })
-      if (isInlinePhoto) {
-        batch.set(doc(db, 'forumPhotos', threadRef.id), {
-          dataUrl: rawImg,
-          authorUid: author.uid,
-          createdAt: serverTimestamp(),
+      const data = await apiRes.json().catch(() => ({}))
+      if (!apiRes.ok || !data?.success) {
+        throw createApiError(data?.error || `http-${apiRes.status}`, {
+          status: apiRes.status,
+          retryAfter: data?.retryAfter,
         })
       }
-      batch.set(doc(db, 'userWriteCooldowns', author.uid), { lastWriteAt: serverTimestamp() })
-      await batch.commit()
-      return threadRef.id
+      return data.id
     },
 
     async updateForumThread(threadId, rawData) {
       ensureDb()
       const res = validateAndSanitizeForumThread(rawData)
-      if (!res.ok) throw createApiError(res.error)
+      if (!res.ok || !res.data) throw createApiError(res.error || 'invalid-forum-thread')
+      const cleanData = res.data
       const uid = auth?.currentUser?.uid || ''
-      const rawImg = res.data.imageUrl || ''
+      const rawImg = cleanData.imageUrl || ''
       const isInlinePhoto = rawImg.startsWith('data:image/')
       const hasPhoto = Boolean(rawImg)
 
       const batch = writeBatch(db)
       batch.update(doc(db, 'forumThreads', threadId), {
-        ...res.data,
+        ...cleanData,
         imageUrl: isInlinePhoto ? '' : rawImg,
         hasPhoto,
         updatedAt: serverTimestamp(),
@@ -217,53 +217,43 @@ export function createForumDb({ auth, db, mapDoc, createApiError, ensureDb, runA
       await deleteForumThreadCascade(threadId)
     },
 
-    async replyForumThread(thread, rawData, user) {
+    async replyForumThread(thread, rawData, user, turnstileToken = '') {
       ensureDb()
       if (!thread?.id) throw createApiError('thread-not-found')
       if (thread.locked) throw createApiError('thread-locked')
       const res = validateAndSanitizeForumReply(rawData)
       if (!res.ok) throw createApiError(res.error)
       const author = forumAuthor(user)
-      if (!author.uid) throw createApiError('unauthenticated')
+      const currentUser = auth?.currentUser
+      if (!author.uid || !currentUser) throw createApiError('unauthenticated')
 
-      const replyRef = doc(collection(db, 'forumThreads', thread.id, 'replies'))
-      const preview = forumPreview(res.data.body)
-      const batch = writeBatch(db)
-      batch.set(replyRef, {
-        ...res.data,
-        authorUid: author.uid,
-        authorName: author.name,
-        authorPhoto: author.photo,
-        createdAt: serverTimestamp(),
-      })
-      batch.update(doc(db, 'forumThreads', thread.id), {
-        replyCount: increment(1),
-        lastActivityAt: serverTimestamp(),
-        lastReplyByName: author.name,
-        lastReplyPreview: preview,
-        lastReplyId: replyRef.id,
-      })
-      batch.set(doc(db, 'userWriteCooldowns', author.uid), { lastWriteAt: serverTimestamp() })
-      await batch.commit()
+      const token = turnstileToken || (await acquireTurnstileToken(TURNSTILE_SITE_KEY, 'forum_post'))
+      if (!token) throw createApiError('turnstile-failed')
 
-      const base = {
-        threadId: thread.id,
-        threadTitle: String(thread.title || '').slice(0, 140),
-        replyId: replyRef.id,
-        actorUid: author.uid,
-        actorName: author.name,
-        actorPhoto: author.photo,
-        preview,
+      const idToken = await currentUser.getIdToken()
+      const apiRes = await fetch('/api/forum-post', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'createReply',
+          turnstileToken: token,
+          threadId: thread.id,
+          authorName: author.name,
+          authorPhoto: author.photo,
+          reply: res.data,
+        }),
+      })
+      const data = await apiRes.json().catch(() => ({}))
+      if (!apiRes.ok || !data?.success) {
+        throw createApiError(data?.error || `http-${apiRes.status}`, {
+          status: apiRes.status,
+          retryAfter: data?.retryAfter,
+        })
       }
-      const notifs = []
-      if (res.data.replyToAuthorUid && res.data.replyToAuthorUid !== author.uid) {
-        notifs.push({ targetUid: res.data.replyToAuthorUid, data: { ...base, type: 'reply_comment' } })
-      }
-      if (thread.authorUid && thread.authorUid !== author.uid && thread.authorUid !== res.data.replyToAuthorUid) {
-        notifs.push({ targetUid: thread.authorUid, data: { ...base, type: 'reply_thread' } })
-      }
-      await sendForumNotifications(notifs)
-      return replyRef.id
+      return data.id
     },
 
     async deleteForumReply(threadId, replyId) {

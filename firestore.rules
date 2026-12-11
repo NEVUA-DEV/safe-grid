@@ -169,9 +169,10 @@ service cloud.firestore {
     function validPublicReportFields(d) {
       return d.keys().hasOnly([
           'title', 'description', 'category', 'district', 'region', 'severity',
-          'lat', 'lng', 'anonymous', 'details', 'imageUrl', 'hasPhoto',
+          'lat', 'lng', 'geohash', 'anonymous', 'details', 'imageUrl', 'hasPhoto',
           'upvotes', 'resolveVotes', 'verified', 'status', 'adminNote', 'createdAt'
         ])
+        && d.get('geohash', '') is string && d.get('geohash', '').size() <= 16
         && d.title is string && d.title.size() >= 5 && d.title.size() <= 120
         && d.get('description', '') is string && d.get('description', '').size() <= 600
         && d.category in ['macet', 'banjir', 'sampah', 'keamanan', 'rth']
@@ -280,11 +281,14 @@ service cloud.firestore {
         && !existsAfter(/databases/$(database)/documents/events/$(eventId)/rsvps/$(request.auth.uid));
     }
 
-    // Cooldown anti-spam tulis klien (jeda minimal 4 detik per akun pada Forum & Crowd Pulse)
+    // Cooldown & kuota anti-spam tulis klien (jeda minimal 4 detik & maks 30 tulis/jam per UID pada Forum & Crowd Pulse)
     function validWriteCooldown(uid) {
       let path = /databases/$(database)/documents/userWriteCooldowns/$(uid);
       return existsAfter(path)
         && getAfter(path).data.lastWriteAt == request.time
+        && getAfter(path).data.windowCount is int
+        && getAfter(path).data.windowCount >= 1
+        && getAfter(path).data.windowCount <= 30
         && (!exists(path) || request.time >= get(path).data.lastWriteAt + duration.value(4, 's'));
     }
 
@@ -503,18 +507,35 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Cooldown anti-spam tulis klien (Forum & Crowd Pulse, jeda minimal 4 detik per UID)
+    // Cooldown & kuota anti-spam tulis klien (Forum & Crowd Pulse: jeda minimal 4 detik & maks 30 aksi/jam per UID)
     match /userWriteCooldowns/{uid} {
       allow read: if isSignedIn() && request.auth.uid == uid;
       allow create: if isSignedIn()
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['lastWriteAt'])
-        && request.resource.data.lastWriteAt == request.time;
+        && request.resource.data.keys().hasOnly(['lastWriteAt', 'windowStart', 'windowCount'])
+        && request.resource.data.lastWriteAt == request.time
+        && request.resource.data.windowStart == request.time
+        && request.resource.data.windowCount == 1;
       allow update: if isSignedIn()
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['lastWriteAt'])
+        && request.resource.data.keys().hasOnly(['lastWriteAt', 'windowStart', 'windowCount'])
         && request.resource.data.lastWriteAt == request.time
-        && request.time >= resource.data.lastWriteAt + duration.value(4, 's');
+        && request.time >= resource.data.lastWriteAt + duration.value(4, 's')
+        && (
+          (
+            (!('windowStart' in resource.data) || request.time >= resource.data.windowStart + duration.value(1, 'h'))
+            && request.resource.data.windowStart == request.time
+            && request.resource.data.windowCount == 1
+          )
+          || (
+            'windowStart' in resource.data
+            && request.time < resource.data.windowStart + duration.value(1, 'h')
+            && request.resource.data.windowStart == resource.data.windowStart
+            && request.resource.data.windowCount is int
+            && request.resource.data.windowCount == resource.data.get('windowCount', 0) + 1
+            && request.resource.data.windowCount <= 30
+          )
+        );
       allow delete: if false;
     }
 
@@ -544,30 +565,10 @@ service cloud.firestore {
         || (isGoogleUser() && resource.data.authorUid == request.auth.uid);
     }
 
-    // facilityPulse (tanpa UID publik)
+    // facilityPulse (tanpa UID publik — penulisan wajib via POST /api/crowd-pulse dengan Turnstile server-side)
     match /facilityPulse/{facilityId} {
       allow read: if true;
-      allow create: if isSignedIn()
-        && validWriteCooldown(request.auth.uid)
-        && facilityId.size() >= 2 && facilityId.size() <= 64
-        && request.resource.data.keys().hasOnly(['status', 'updatedAt', 'count'])
-        && request.resource.data.status in ['lancar', 'ramai', 'padat', 'banjir']
-        && request.resource.data.get('count', 1) is int
-        && request.resource.data.get('count', 1) == 1
-        && request.resource.data.updatedAt == request.time;
-      allow update: if isSignedIn()
-        && validWriteCooldown(request.auth.uid)
-        && facilityId.size() >= 2 && facilityId.size() <= 64
-        && request.resource.data.keys().hasOnly(['status', 'updatedAt', 'count'])
-        && request.resource.data.status in ['lancar', 'ramai', 'padat', 'banjir']
-        && request.resource.data.get('count', 1) is int
-        && request.resource.data.get('count', 1) >= 1
-        && request.resource.data.get('count', 1) <= 10000
-        && (
-          request.resource.data.get('count', 1) == 1
-          || request.resource.data.get('count', 1) == resource.data.get('count', 1) + 1
-        )
-        && request.resource.data.updatedAt == request.time;
+      allow create, update: if false;
       allow delete: if isAdmin();
     }
 
@@ -633,38 +634,21 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // forumThreads (Forum Warga Depok — baca publik terbuka, tulis/interaksi WAJIB login Google)
+    // forumThreads (Forum Warga Depok — baca publik terbuka; pembuatan topik & balasan WAJIB via POST /api/forum-post + Turnstile)
     match /forumThreads/{threadId} {
       allow read: if true;
-      allow create: if validForumThreadCreate();
+      allow create: if false;
       allow update: if validForumThreadOwnerEdit()
-        || validForumThreadReplyBump(threadId)
         || validForumThreadReplyDrop(threadId)
         || validForumThreadLike(threadId)
         || validForumThreadUnlike(threadId)
         || validForumThreadModeration();
       allow delete: if (isGoogleUser() && resource.data.authorUid == request.auth.uid) || isModeratorOrAbove();
 
-      // Balasan / komentar warga pada topik
+      // Balasan / komentar warga pada topik (pembuatan wajib via POST /api/forum-post)
       match /replies/{replyId} {
         allow read: if true;
-        allow create: if isGoogleUser()
-          && validWriteCooldown(request.auth.uid)
-          && request.resource.data.keys().hasOnly([
-            'body', 'authorUid', 'authorName', 'authorPhoto',
-            'replyToReplyId', 'replyToAuthorUid', 'replyToAuthorName', 'createdAt'
-          ])
-          && request.resource.data.body is string
-          && request.resource.data.body.size() >= 2 && request.resource.data.body.size() <= 1000
-          && request.resource.data.authorUid == request.auth.uid
-          && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 80
-          && request.resource.data.get('authorPhoto', '') is string && request.resource.data.get('authorPhoto', '').size() <= 500
-          && request.resource.data.get('replyToReplyId', '') is string && request.resource.data.get('replyToReplyId', '').size() <= 128
-          && request.resource.data.get('replyToAuthorUid', '') is string && request.resource.data.get('replyToAuthorUid', '').size() <= 128
-          && request.resource.data.get('replyToAuthorName', '') is string && request.resource.data.get('replyToAuthorName', '').size() <= 80
-          && request.resource.data.createdAt == request.time
-          && get(forumThreadPath(threadId)).data.get('locked', false) != true
-          && getAfter(forumThreadPath(threadId)).data.replyCount == get(forumThreadPath(threadId)).data.replyCount + 1;
+        allow create: if false;
         allow delete: if isAdmin()
           || (isGoogleUser() && resource.data.authorUid == request.auth.uid)
           || (isGoogleUser() && get(forumThreadPath(threadId)).data.authorUid == request.auth.uid);
@@ -701,6 +685,27 @@ service cloud.firestore {
       allow create: if (isGoogleUser() || isAdmin())
         && validForumNotifFields(targetUid, request.resource.data)
         && validForumNotifSource(targetUid, request.resource.data);
+    }
+
+    // user_notification_prefs (preferensi Web Push FCM & Email status laporan — privat per pemilik — EP-09)
+    match /user_notification_prefs/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create, update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['pushEnabled', 'emailEnabled', 'fcmTokens', 'email', 'updatedAt'])
+        && request.resource.data.pushEnabled is bool
+        && request.resource.data.emailEnabled is bool
+        && request.resource.data.fcmTokens is list
+        && request.resource.data.fcmTokens.size() <= 5
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 160
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Log deduplikasi pengiriman notifikasi status laporan (khusus server / Admin SDK)
+    match /reports/{reportId}/notifications_log/{logId} {
+      allow read, write: if false;
     }
   }
 }

@@ -164,6 +164,7 @@ export function searchDepokAreas(query = '', limit = 5) {
 
 /**
  * Mencari lokasi fasilitas dan masalah/laporan warga dengan pemeringkatan relevansi.
+ * @param {{ query?: string, facilities?: any[], reports?: any[], radar?: { active?: boolean, lat?: number | null, lng?: number | null } | null, scope?: string, limitPerGroup?: number, limitSingle?: number }} [opts]
  */
 export function searchSafeGridItems({
   query = '',
@@ -197,7 +198,9 @@ export function searchSafeGridItems({
       if (score < 0) continue
 
       if (fac.coordSource === 'field_audit' || fac.coordSource === 'admin_verified') score += 3
-      const distKm = hasRadar ? haversine(radar.lat, radar.lng, fac.lat, fac.lng) : null
+      const distKm = hasRadar && radar && typeof radar.lat === 'number' && typeof radar.lng === 'number'
+        ? haversine(radar.lat, radar.lng, fac.lat, fac.lng)
+        : null
       if (distKm != null && distKm <= 2) score += 4
 
       matchedFacilities.push({
@@ -224,7 +227,9 @@ export function searchSafeGridItems({
 
       if (rep.status === 'aktif') score += 6
       score += Math.min(rep.upvotes || 0, 25) * 0.25
-      const distKm = hasRadar ? haversine(radar.lat, radar.lng, rep.lat, rep.lng) : null
+      const distKm = hasRadar && radar && typeof radar.lat === 'number' && typeof radar.lng === 'number'
+        ? haversine(radar.lat, radar.lng, rep.lat, rep.lng)
+        : null
       if (distKm != null && distKm <= 2) score += 4
 
       matchedReports.push({

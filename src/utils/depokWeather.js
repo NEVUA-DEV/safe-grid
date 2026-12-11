@@ -68,12 +68,90 @@ export function clearDepokWeatherCache() {
   if (typeof sessionStorage === 'undefined') return
   try {
     sessionStorage.removeItem(DEPOK_WEATHER_CACHE_KEY)
+    sessionStorage.removeItem('sg_ciliwung_tma_v1')
   } catch {
     // abaikan
   }
 }
 
-export async function fetchDepokWeather({ fetchImpl, force = false } = {}) {
+const CILIWUNG_CACHE_KEY = 'sg_ciliwung_tma_v1'
+const CILIWUNG_TTL_MS = 5 * 60 * 1000
+
+/**
+ * Ambil data Tinggi Muka Air (TMA) Sungai Ciliwung (Bendung Katulampa & Pos Pantau Depok)
+ * dari `/api/ciliwung-tma` dengan cache 5 menit di sessionStorage (EP-03).
+ * @param {{ fetchImpl?: typeof fetch, force?: boolean }} [opts]
+ */
+export async function fetchCiliwungTma(opts = {}) {
+  const { fetchImpl, force = false } = opts
+  if (!force && typeof sessionStorage !== 'undefined') {
+    try {
+      const raw = sessionStorage.getItem(CILIWUNG_CACHE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed && typeof parsed.fetchedAt === 'number' && Date.now() - parsed.fetchedAt <= CILIWUNG_TTL_MS) {
+          return parsed.data || null
+        }
+      }
+    } catch {
+      /* abaikan */
+    }
+  }
+
+  const impl = fetchImpl || (import.meta.env?.MODE === 'test' ? null : globalThis.fetch)
+  if (typeof impl !== 'function') return null
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null
+
+  try {
+    const res = await impl('/api/ciliwung-tma', { method: 'GET', headers: { Accept: 'application/json' } })
+    if (!res || !res.ok) return null
+    const data = await res.json()
+    if (!data || typeof data !== 'object') return null
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.setItem(CILIWUNG_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), data }))
+      } catch {
+        /* abaikan */
+      }
+    }
+    return data
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Gabungkan risiko banjir lokal (Open-Meteo) + status TMA hulu Ciliwung (EP-03).
+ * @param {any} weather
+ * @param {any} tma
+ */
+export function combineFloodIntelligence(weather, tma) {
+  const upstreamAlert = Boolean(tma?.alertActive && Number(tma?.maxSiagaLevel) <= 3)
+  const localFloodWatch = Boolean(weather?.floodWatch)
+  const riskLevel =
+    upstreamAlert && Number(tma?.maxSiagaLevel) <= 2
+      ? 'critical'
+      : upstreamAlert || localFloodWatch
+        ? 'elevated'
+        : 'normal'
+  return {
+    riskLevel,
+    upstreamAlert,
+    localFloodWatch,
+    etaHoursRange: tma?.etaHoursRange || '3–6 jam',
+    affectedDistricts: Array.isArray(tma?.affectedDistricts)
+      ? tma.affectedDistricts
+      : ['Cipayung', 'Pancoran Mas', 'Beji', 'Sukmajaya'],
+    katulampa: tma?.katulampa || null,
+    depok: tma?.depok || null,
+    degraded: Boolean(tma?.degraded),
+    fetchedAt: tma?.fetchedAt || '',
+  }
+}
+
+/** @param {{ fetchImpl?: typeof fetch, force?: boolean }} [opts] */
+export async function fetchDepokWeather(opts = {}) {
+  const { fetchImpl, force = false } = opts
   if (!force) {
     const cached = readCachedWeather()
     if (cached) return cached

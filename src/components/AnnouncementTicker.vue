@@ -2,12 +2,17 @@
 import { ref, computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { store } from '@/stores/data'
+import { ui } from '@/stores/ui'
 import { useI18n } from '@/lib/i18n'
 import { Megaphone, Pause, Play, X, ExternalLink, ArrowRight } from 'lucide-vue-next'
 
 const { t } = useI18n()
 const paused = ref(false)
 const dismissed = ref(false)
+const manuallyExpanded = ref(false)
+const compactOnMobile = computed(
+  () => Boolean(ui.mapInteracted) && !manuallyExpanded.value && dominantTone.value !== 'urgent',
+)
 
 const activeItems = computed(() => {
   const items = Array.isArray(store.ticker?.items) ? store.ticker.items : []
@@ -79,8 +84,9 @@ function safeLinkType(link) {
     role="region"
     :aria-label="t('ticker.ariaLabel')"
     data-testid="announcement-ticker"
-    class="border-b px-3 sm:px-5 h-8 flex items-center gap-2.5 shrink-0 overflow-hidden text-xs z-20 backdrop-blur-md"
-    :class="barClass"
+    class="border-b px-3 sm:px-5 flex items-center gap-2.5 shrink-0 overflow-hidden text-xs z-20 backdrop-blur-md transition-[height] duration-200"
+    :class="[barClass, compactOnMobile ? 'h-6 sm:h-8' : 'h-8']"
+    @click="compactOnMobile && (manuallyExpanded = true)"
   >
     <!-- Badge label kiri -->
     <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-base-100/90 border border-base-300/80 font-mono font-semibold text-[11px] shrink-0 shadow-2xs">

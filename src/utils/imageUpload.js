@@ -4,6 +4,7 @@ export const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp']
 export const MAX_RAW_IMAGE_BYTES = 8 * 1024 * 1024
 
 function makeError(code) {
+  /** @type {any} */
   const err = new Error(code)
   err.code = code
   return err

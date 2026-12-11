@@ -7,8 +7,10 @@ import {
   REPORT_SEVERITIES,
   DISTRICT_NAMES,
 } from './depokBoundary.js'
+import { geohashForLocation } from 'geofire-common'
 import { toFirestoreValue } from './firebaseServerRest.js'
 import { verifyAdminCaller } from './adminAccountsServer.js'
+import { dispatchReportStatusNotification } from './notificationServer.js'
 
 const SAFE_DOC_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
 const OPERATOR_ALLOWED_ACTIONS = new Set(['createReport', 'updateReport', 'deletePulse', 'addAdminLog'])
@@ -109,6 +111,7 @@ function sanitizeTickerPayload(cfg) {
  * Handler server-side untuk aksi tulis Dashboard Admin (/api/admin-write).
  * Memverifikasi Firebase ID Token + status admin aktif sebelum menulis ke Firestore
  * melalui Service Account dengan validasi skema yang sama ketat seperti firestore.rules.
+ * @param {{ method?: string, headers?: Record<string, any>, body?: Record<string, any>, env?: Record<string, any>, fetchImpl?: typeof fetch }} opts
  */
 export async function handleAdminWriteRequest({
   method,
@@ -140,8 +143,9 @@ export async function handleAdminWriteRequest({
     switch (action) {
       case 'saveFacility': {
         const res = validateAndSanitizeFacility(data)
-        if (!res.ok) return { status: 400, payload: { success: false, error: res.error } }
-        const facId = rawId ? (isValidDocId(rawId) ? rawId : null) : generateId(res.data.type)
+        if (!res.ok || !res.data) return { status: 400, payload: { success: false, error: res.error || 'invalid-facility' } }
+        const facData = res.data
+        const facId = rawId ? (isValidDocId(rawId) ? rawId : null) : generateId(facData.type)
         if (!facId) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
         await commitWrites(
           sa.project_id,
@@ -150,7 +154,7 @@ export async function handleAdminWriteRequest({
             {
               update: {
                 name: `${baseDocPath}/facilities/${facId}`,
-                fields: mapFields(res.data, new Set(['lat', 'lng', 'mapsLat', 'mapsLng'])),
+                fields: mapFields(facData, new Set(['lat', 'lng', 'mapsLat', 'mapsLng'])),
               },
               updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
             },
@@ -223,13 +227,15 @@ export async function handleAdminWriteRequest({
 
       case 'createReport': {
         const res = validateAndSanitizeReport(data)
-        if (!res.ok) return { status: 400, payload: { success: false, error: res.error } }
+        if (!res.ok || !res.data) return { status: 400, payload: { success: false, error: res.error || 'invalid-report' } }
+        const repData = res.data
         const reportId = generateId()
-        const rawImg = typeof res.data.imageUrl === 'string' ? res.data.imageUrl.trim() : ''
+        const rawImg = typeof repData.imageUrl === 'string' ? repData.imageUrl.trim() : ''
         const isInlineImg = rawImg.startsWith('data:image/')
         const hasPhoto = Boolean(rawImg)
         const docPayload = {
-          ...res.data,
+          ...repData,
+          geohash: geohashForLocation([repData.lat, repData.lng], 9),
           imageUrl: isInlineImg ? '' : rawImg,
           hasPhoto,
           upvotes: 1,
@@ -295,6 +301,7 @@ export async function handleAdminWriteRequest({
         }
 
         const fields = mapFields(safePatch)
+        /** @type {any[]} */
         const writes = [
           {
             update: {
@@ -307,6 +314,8 @@ export async function handleAdminWriteRequest({
           },
         ]
 
+        let resolvedAuthorId = ''
+        let resolvedReportTitle = safePatch.title || ''
         if ('status' in safePatch || 'verified' in safePatch || 'adminNote' in safePatch) {
           try {
             const firestoreBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
@@ -317,11 +326,16 @@ export async function handleAdminWriteRequest({
               const authorDoc = await authorRes.json().catch(() => null)
               const authorId = authorDoc?.fields?.authorId?.stringValue
               if (typeof authorId === 'string' && isValidDocId(authorId)) {
+                resolvedAuthorId = authorId
                 const userReportPath = `userReports/${encodeURIComponent(authorId)}/items/${encodeURIComponent(rawId)}`
                 const userReportRes = await fetchImpl(`${firestoreBase}/${userReportPath}`, {
                   headers: { Authorization: `Bearer ${accessToken}` },
                 })
                 if (userReportRes.ok) {
+                  const uDoc = await userReportRes.json().catch(() => null)
+                  if (!resolvedReportTitle && uDoc?.fields?.title?.stringValue) {
+                    resolvedReportTitle = uDoc.fields.title.stringValue
+                  }
                   const mirrorPatch = {}
                   if ('status' in safePatch) mirrorPatch.status = safePatch.status
                   if ('verified' in safePatch) mirrorPatch.verified = safePatch.verified
@@ -345,6 +359,18 @@ export async function handleAdminWriteRequest({
         }
 
         await commitWrites(sa.project_id, accessToken, writes, fetchImpl)
+        if (resolvedAuthorId && ('status' in safePatch || 'verified' in safePatch)) {
+          await dispatchReportStatusNotification({
+            sa,
+            accessToken,
+            authorId: resolvedAuthorId,
+            reportId: rawId,
+            reportTitle: resolvedReportTitle,
+            patch: safePatch,
+            env,
+            fetchImpl,
+          }).catch(() => null)
+        }
         return { status: 200, payload: { success: true, id: rawId } }
       }
 
@@ -435,6 +461,7 @@ export async function handleAdminWriteRequest({
           return { status: 400, payload: { success: false, error: 'empty-update-patch' } }
         }
         const fields = mapFields(safePatch)
+        /** @type {any[]} */
         const writes = [
           {
             update: { name: `${baseDocPath}/forumThreads/${rawId}`, fields },

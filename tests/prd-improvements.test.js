@@ -536,7 +536,7 @@ describe('3. Hardened Serverless Security, Firestore Rules & CSP', () => {
     const rules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8')
     expect(rules).toContain('lastReplyId')
     expect(rules).toContain('lastDeletedReplyId')
-    expect(rules).toContain('<= 10000')
+    expect(rules).toContain('allow create, update: if false;')
     expect(rules).toContain("status != 'ditolak' || d.verified == false")
     expect(rules).toContain("get('status', 'aktif') != 'ditolak' || d.get('verified', false) == false")
     expect(rules).toContain('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$')

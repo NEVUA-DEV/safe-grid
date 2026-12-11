@@ -9,6 +9,7 @@ import {
   cancelPendingReportInFirestore,
 } from '../shared/firebaseServerRest.js'
 
+/** @param {{ method?: string, headers?: Record<string, any>, body?: Record<string, any>, query?: Record<string, any>, ip?: string, env?: Record<string, any>, fetchImpl?: typeof fetch }} opts */
 export async function handleCreateReport({
   method,
   headers,
@@ -71,9 +72,10 @@ export async function handleCreateReport({
   }
 
   const validated = validateAndSanitizeReport(body?.report)
-  if (!validated.ok) {
-    return { status: 400, payload: { success: false, error: validated.error } }
+  if (!validated.ok || !validated.data) {
+    return { status: 400, payload: { success: false, error: validated.error || 'invalid-report' } }
   }
+  const cleanReport = validated.data
 
   const sa = getServiceAccount(env)
   if (!sa) {
@@ -86,7 +88,7 @@ export async function handleCreateReport({
       projectId: sa.project_id,
       accessToken,
       uid: authCheck.uid,
-      reportData: validated.data,
+      reportData: cleanReport,
       fetchImpl,
     })
     if (!writeRes.ok) {
@@ -100,8 +102,8 @@ export async function handleCreateReport({
       payload: {
         success: true,
         id: writeRes.id,
-        lat: validated.data.lat,
-        lng: validated.data.lng,
+        lat: cleanReport.lat,
+        lng: cleanReport.lng,
         hasPhoto: Boolean(writeRes.hasPhoto),
       },
     }

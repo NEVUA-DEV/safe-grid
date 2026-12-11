@@ -28,7 +28,9 @@ export function buildNominatimUrl(query) {
   return `${NOMINATIM_URL}?${params.toString()}`
 }
 
-export async function searchOsmAddress(query, { fetchImpl = globalThis.fetch, signal } = {}) {
+/** @param {string} query @param {{ fetchImpl?: typeof fetch, signal?: AbortSignal }} [opts] */
+export async function searchOsmAddress(query, opts = {}) {
+  const { fetchImpl = globalThis.fetch, signal } = opts
   const q = String(query || '').trim()
   if (q.length < 3 || typeof fetchImpl !== 'function') return []
   const key = q.toLowerCase()

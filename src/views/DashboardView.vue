@@ -22,6 +22,7 @@ import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
 import ForumNotificationPanel from '@/components/ForumNotificationPanel.vue'
 import DashboardDistrictMonitor from '@/components/dashboard/DashboardDistrictMonitor.vue'
 import DashboardReportCard from '@/components/dashboard/DashboardReportCard.vue'
+import DashboardNotificationPrefs from '@/components/dashboard/DashboardNotificationPrefs.vue'
 import {
   LayoutDashboard,
   ShieldCheck,
@@ -529,6 +530,8 @@ async function handleLogout() {
       <ForumNotificationPanel :home-district="homeDistrict" />
 
       <!-- Pantauan Kecamatan Saya (Selalu Live & Informatif) -->
+      <DashboardNotificationPrefs />
+
       <DashboardDistrictMonitor
         :model-value="homeDistrict"
         @update:model-value="onHomeDistrictChange"
