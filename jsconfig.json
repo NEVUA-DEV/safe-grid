@@ -4,13 +4,28 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowJs": true,
-    "checkJs": false,
+    "checkJs": true,
+    "strictNullChecks": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
-    }
+      "@/*": ["./src/*"]
+    },
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"]
   },
-  "include": ["src/**/*", "shared/**/*", "api/**/*", "tests/**/*"],
+  "include": [
+    "src/types/**/*.d.ts",
+    "src/utils/**/*.js",
+    "src/config/**/*.js",
+    "src/services/**/*.js",
+    "src/locales/**/*.js",
+    "src/data/**/*.js",
+    "src/composables/**/*.js",
+    "shared/**/*.js",
+    "api/**/*.js"
+  ],
   "exclude": ["node_modules", "dist"]
 }

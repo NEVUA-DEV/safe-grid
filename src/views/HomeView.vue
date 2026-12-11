@@ -1,16 +1,16 @@
 <script setup>
-import { watch, onMounted, computed, nextTick } from 'vue'
+import { watch, onMounted, computed, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ui, openReportModal, selectItem, clearSelection, flyTo, resetFilters, hasActiveFilters } from '@/stores/ui'
-import { store, publicReports, filteredReports, filteredFacilities, findReport, findFacility, findEvent, publicKpi } from '@/stores/data'
+import { store, publicReports, filteredReports, filteredFacilities, findReport, ensureReportById, findFacility, findEvent, publicKpi } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES } from '@/config/categories'
-import LayerSidebar from '@/components/LayerSidebar.vue'
 import DepokMap from '@/components/DepokMap.vue'
-import ReportList from '@/components/ReportList.vue'
-import DetailPanel from '@/components/DetailPanel.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
+const LayerSidebar = defineAsyncComponent(() => import('@/components/LayerSidebar.vue'))
+const ReportList = defineAsyncComponent(() => import('@/components/ReportList.vue'))
+const DetailPanel = defineAsyncComponent(() => import('@/components/DetailPanel.vue'))
 import { Map, List, SlidersHorizontal, Radar, Plus, Layers, RotateCcw } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -45,15 +45,17 @@ function toggleQuickFacilities() {
   ui.layers.education = next
 }
 
-function tryDeepLink() {
+async function tryDeepLink() {
   const repId = route.query?.report
   const facId = route.query?.facility
   const evId = route.query?.event
   syncingFromRoute = true
   try {
     if (typeof repId === 'string' && repId) {
-      const r = findReport(repId)
-      if (r) selectItem('report', r.id, true, { lat: r.lat, lng: r.lng })
+      const r = findReport(repId) || (await ensureReportById(repId))
+      if (r && route.query?.report === repId) {
+        selectItem('report', r.id, true, { lat: r.lat, lng: r.lng })
+      }
     } else if (typeof facId === 'string' && facId) {
       const f = findFacility(facId)
       if (f) selectItem('facility', f.id, true, { lat: f.lat, lng: f.lng })
@@ -194,23 +196,23 @@ watch(
         />
       </transition>
 
-      <LayerSidebar />
+      <LayerSidebar v-if="ui.sidebarOpen" />
 
       <main class="flex-1 min-w-0 h-full relative">
         <div
           v-if="ui.viewMode === 'map' && !ui.pickMode && !ui.radarPickMode"
-          class="absolute top-3 z-[950] pointer-events-none flex flex-col gap-1.5 transition-all duration-200"
+          class="absolute top-2 sm:top-3 z-[950] pointer-events-none flex flex-col gap-1 sm:gap-1.5 transition-all duration-200"
           :class="[
-            ui.sidebarOpen ? 'left-3 lg:left-[344px]' : 'left-3',
-            hasSelectedPanel ? 'right-3 lg:right-[408px]' : 'right-3',
+            ui.sidebarOpen ? 'left-2 sm:left-3 lg:left-[344px]' : 'left-2 sm:left-3',
+            hasSelectedPanel ? 'right-2 sm:right-3 lg:right-[408px]' : 'right-2 sm:right-3',
           ]"
         >
-          <div class="relative z-20 flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <div class="pointer-events-auto w-full md:w-80 lg:w-72 xl:w-80 max-w-full min-w-0">
+          <div class="relative z-20 flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2">
+            <div class="pointer-events-auto flex-1 sm:flex-none sm:w-80 lg:w-72 xl:w-80 max-w-full min-w-0">
               <SearchBar variant="map" />
             </div>
 
-            <div class="pointer-events-auto flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar max-w-full py-0.5 -my-0.5">
+            <div class="pointer-events-auto flex items-center gap-1 sm:gap-1.5 flex-nowrap overflow-x-auto no-scrollbar shrink-0 py-0.5 -my-0.5">
               <!-- Toggle Panel Kiri (Layer & Filter) -->
               <button
                 type="button"
@@ -348,7 +350,7 @@ watch(
         </button>
       </main>
 
-      <DetailPanel />
+      <DetailPanel v-if="hasSelectedPanel" />
     </div>
   </div>
 </template>

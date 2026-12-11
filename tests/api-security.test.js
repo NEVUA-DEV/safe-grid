@@ -968,7 +968,7 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
     expect(rules).toContain("request.auth.token.firebase.sign_in_provider == 'google.com'")
     expect(rules).toContain('match /forumThreads/{threadId}')
     expect(rules).toContain('allow read: if true;')
-    expect(rules).toContain('allow create: if validForumThreadCreate();')
+    expect(rules).toContain('allow create: if false;')
     expect(rules).toContain('function isModeratorOrAbove()')
     expect(rules).toContain('match /userForumNotifications/{targetUid}/items/{notifId}')
     expect(rules).toContain('validForumNotifSource(targetUid, request.resource.data)')

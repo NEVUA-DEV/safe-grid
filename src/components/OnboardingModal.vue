@@ -23,11 +23,10 @@ import {
   isReportStale,
 } from '@/config/categories'
 import { haversine } from '@/utils/haversine'
+import { ONBOARDING_TOTAL_STEPS, ONBOARDING_STEP_META, ONBOARDING_MINI_PINS } from '@/config/onboardingSlides'
 import {
   X,
   Sparkles,
-  Layers,
-  SlidersHorizontal,
   Radar,
   PlusCircle,
   Check,
@@ -50,15 +49,8 @@ const { t } = useI18n()
 const modalBoxRef = ref(null)
 const dontShowAgain = ref(true)
 
-const TOTAL_STEPS = 5
-
-const stepMeta = [
-  { key: 'stepLabel1', icon: Layers },
-  { key: 'stepLabel2', icon: SlidersHorizontal },
-  { key: 'stepLabel3', icon: Radar },
-  { key: 'stepLabel4', icon: PlusCircle },
-  { key: 'stepLabel5', icon: MessagesSquare },
-]
+const TOTAL_STEPS = ONBOARDING_TOTAL_STEPS
+const stepMeta = ONBOARDING_STEP_META
 
 // Interactive state inside onboarding steps
 const selectedPin = ref('macet')
@@ -126,15 +118,7 @@ function toggleFacilitiesLayer() {
   layerFeedback.value = true
 }
 
-const miniPins = computed(() => [
-  { id: 'macet', kind: 'report', x: 52, y: 42, color: 'var(--cat-macet)', label: 'Margonda · Macet' },
-  { id: 'banjir', kind: 'report', x: 30, y: 58, color: 'var(--cat-banjir)', label: 'Beji · Banjir' },
-  { id: 'sampah', kind: 'report', x: 71, y: 63, color: 'var(--cat-sampah)', label: 'Sukmajaya · Sampah' },
-  { id: 'keamanan', kind: 'zone', x: 24, y: 28, color: 'var(--cat-keamanan)', label: 'Sawangan · Zona ±250m' },
-  { id: 'krl', kind: 'fac', x: 58, y: 24, color: 'var(--fac-krl)', label: 'Stasiun Depok Baru' },
-  { id: 'taman', kind: 'fac', x: 42, y: 72, color: 'var(--fac-taman)', label: 'Alun-alun / RTH' },
-  { id: 'rs', kind: 'fac', x: 78, y: 34, color: 'var(--fac-rs)', label: 'RSUI / Fasilitas Kesehatan' },
-])
+const miniPins = computed(() => ONBOARDING_MINI_PINS)
 
 const activeMiniPin = computed(
   () => miniPins.value.find((p) => p.id === selectedPin.value) || miniPins.value[0],

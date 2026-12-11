@@ -30,7 +30,7 @@ async function ensureRootAdminDoc({ sa, uid, username, fetchImpl }) {
       body: JSON.stringify({ fields }),
     })
   } catch (err) {
-    console.warn('[admin-login] gagal sinkronisasi dokumen admins root:', err?.message || err)
+    console.warn('[admin-login] gagal sinkronisasi dokumen admins root:', /** @type {any} */ (err)?.message || err)
   }
 }
 
@@ -85,6 +85,7 @@ function recordFailedLogin(key, now = Date.now()) {
   rec.count += 1
 }
 
+/** @param {{ method?: string, body?: Record<string, any>, ip?: string, env?: Record<string, any>, fetchImpl?: typeof fetch, syncAdminDoc?: boolean, persistRateLimit?: boolean }} opts */
 export async function handleAdminLogin({
   method,
   body,
@@ -221,13 +222,14 @@ export async function handleAdminLogin({
 
   // Periksa akun admin tambahan di koleksi Firestore `adminAccounts`
   const dyn = await verifyDynamicAdminLogin({ username, password, sa, fetchImpl })
-  if (dyn.ok) {
+  if (dyn.ok && dyn.account) {
+    const acc = dyn.account
     failedLoginTracker.delete(rateKey)
     await clearPersistedAttempt()
-    const customToken = await createFirebaseCustomToken(sa, dyn.account.uid, {
+    const customToken = await createFirebaseCustomToken(sa, acc.uid, {
       admin: true,
-      username: dyn.account.username,
-      role: dyn.account.role,
+      username: acc.username,
+      role: acc.role,
     })
     return {
       status: 200,
@@ -235,9 +237,9 @@ export async function handleAdminLogin({
         success: true,
         mode: 'firebase',
         customToken,
-        username: dyn.account.username,
-        displayName: dyn.account.displayName,
-        role: dyn.account.role,
+        username: acc.username,
+        displayName: acc.displayName,
+        role: acc.role,
       },
     }
   }
@@ -250,9 +252,9 @@ export async function handleAdminLogin({
         attemptUrl ||
         `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/adminLoginAttempts/${(await sha256Hex(rateKey)).slice(0, 32)}`
       const now = Date.now()
-      const withinWindow = persistedAttempt && now - persistedAttempt.firstAt < LOGIN_WINDOW_MS
-      const firstAt = withinWindow ? persistedAttempt.firstAt : now
-      const nextCount = withinWindow ? persistedAttempt.count + 1 : 1
+      const withinWindow = Boolean(persistedAttempt && now - persistedAttempt.firstAt < LOGIN_WINDOW_MS)
+      const firstAt = withinWindow && persistedAttempt ? persistedAttempt.firstAt : now
+      const nextCount = withinWindow && persistedAttempt ? persistedAttempt.count + 1 : 1
       await fetchImpl(url, {
         method: 'PATCH',
         headers: {

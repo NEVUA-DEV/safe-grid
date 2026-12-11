@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import VueTurnstile from 'vue-turnstile'
 import { ui, startPickMode, selectItem, toast } from '@/stores/ui'
@@ -14,7 +14,9 @@ import { inDepok, guessDistrict, blurCoord, getCurrentPosition } from '@/utils/g
 import { haversine } from '@/utils/haversine'
 import { useModalDialog } from '@/composables/useModalDialog'
 import { processAndUploadImage, ALLOWED_IMAGE_MIMES } from '@/utils/imageUpload'
+import { loadReportDraft, saveReportDraft, clearReportDraft, hasMeaningfulDraft } from '@/utils/reportDraft'
 import AdminMapPicker from '@/components/admin/AdminMapPicker.vue'
+import ReportCategoryFields from '@/components/report/ReportCategoryFields.vue'
 import {
   X,
   Crosshair,
@@ -48,6 +50,9 @@ const fileInputRef = ref(null)
 const locating = ref(false)
 const errorMsg = ref('')
 const lastSubmitAt = ref(0)
+const draftStatus = ref('') // '' | 'saved' | 'restored'
+let draftSaveTimer = null
+let restoringDraft = false
 
 const form = reactive({
   category: 'macet',
@@ -117,16 +122,66 @@ function onInlineCoords({ lat, lng }) {
 
 useModalDialog(() => ui.reportModalOpen, modalBoxRef, close)
 
+function applyDraftToForm(saved, keepExistingCoords = false) {
+  if (!saved) return
+  restoringDraft = true
+  try {
+    if (saved.category) form.category = saved.category
+    form.title = String(saved.title || '')
+    form.description = String(saved.description || '')
+    if (saved.severity) form.severity = saved.severity
+    if (!keepExistingCoords && typeof saved.lat === 'number' && typeof saved.lng === 'number' && inDepok(saved.lat, saved.lng)) {
+      form.lat = saved.lat
+      form.lng = saved.lng
+      form.district = saved.district || guessDistrict(saved.lat, saved.lng).name
+    }
+    form.anonymous = Boolean(saved.anonymous)
+    form.imageUrl = String(saved.imageUrl || '')
+    if (saved.details && typeof saved.details === 'object') {
+      Object.assign(form.details, saved.details)
+    }
+  } finally {
+    restoringDraft = false
+  }
+}
+
+function scheduleDraftSave() {
+  if (restoringDraft || !ui.reportModalOpen) return
+  clearTimeout(draftSaveTimer)
+  draftSaveTimer = setTimeout(() => {
+    if (hasMeaningfulDraft(form)) {
+      if (saveReportDraft(form)) draftStatus.value = 'saved'
+    } else {
+      clearReportDraft()
+      draftStatus.value = ''
+    }
+  }, 350)
+}
+
+watch(form, scheduleDraftSave, { deep: true })
+
+onBeforeUnmount(() => {
+  clearTimeout(draftSaveTimer)
+})
+
 watch(
   () => [ui.reportModalOpen, ui.draft],
   ([open]) => {
     if (!open) return
     errorMsg.value = ''
     loginErrorMsg.value = ''
-    if (ui.draft && inDepok(ui.draft.lat, ui.draft.lng)) {
+    const hasIncomingCoords = Boolean(ui.draft && inDepok(ui.draft.lat, ui.draft.lng))
+    if (hasIncomingCoords) {
       form.lat = ui.draft.lat
       form.lng = ui.draft.lng
       form.district = guessDistrict(form.lat, form.lng).name
+    }
+    if (!hasMeaningfulDraft({ title: form.title, description: form.description, imageUrl: form.imageUrl })) {
+      const saved = loadReportDraft()
+      if (saved) {
+        applyDraftToForm(saved, hasIncomingCoords)
+        draftStatus.value = 'restored'
+      }
     }
   },
   { deep: true, immediate: true },
@@ -224,6 +279,9 @@ function buildCategoryDetails() {
 }
 
 function resetForm() {
+  clearTimeout(draftSaveTimer)
+  clearReportDraft()
+  draftStatus.value = ''
   form.title = ''
   form.description = ''
   form.severity = 'sedang'
@@ -235,6 +293,11 @@ function resetForm() {
   turnstileToken.value = ''
   turnstileRef.value?.reset?.()
   ui.draft = null
+}
+
+function handleResetDraft() {
+  resetForm()
+  toast(t('draft.resetDone'), 'info')
 }
 
 async function onPhotoSelected(e) {
@@ -417,6 +480,25 @@ async function submit() {
           <ShieldCheck class="w-4 h-4 shrink-0" />
           <span>{{ t('report.moderationNotice') }}</span>
         </div>
+
+        <!-- Status Draf Otomatis Offline -->
+        <div
+          v-if="draftStatus"
+          data-testid="report-draft-status"
+          class="flex items-center justify-between gap-2 rounded-xl border border-base-300 bg-base-200/60 px-3 py-1.5 text-xs"
+        >
+          <span class="text-base-content/80">
+            {{ draftStatus === 'restored' ? t('draft.restored') : t('draft.autosaved') }}
+          </span>
+          <button
+            type="button"
+            data-testid="report-reset-draft-btn"
+            class="btn btn-ghost btn-xs h-6 min-h-0 text-error"
+            @click="handleResetDraft"
+          >
+            {{ t('draft.resetBtn') }}
+          </button>
+        </div>
         <!-- Pilih Kategori -->
         <fieldset class="space-y-1.5">
           <legend class="text-xs font-mono uppercase text-base-content/80 block">{{ t('report.category') }}</legend>
@@ -577,114 +659,11 @@ async function submit() {
         </div>
 
         <!-- Field Dinamis per Kategori -->
-        <div class="p-3 rounded-box border border-base-300 bg-base-200/40 space-y-3 text-xs">
-          <template v-if="form.category === 'macet'">
-            <label for="sg-det-peak" class="block font-semibold">{{ t('report.peakTime') }}</label>
-            <select id="sg-det-peak" v-model="form.details.peakTime" class="select select-xs select-bordered w-full">
-              <option value="pagi">{{ t('report.peak.pagi') }}</option>
-              <option value="sore">{{ t('report.peak.sore') }}</option>
-              <option value="malam">{{ t('report.peak.malam') }}</option>
-              <option value="sepanjang_hari">{{ t('report.peak.sepanjang_hari') }}</option>
-            </select>
-          </template>
-
-          <template v-else-if="form.category === 'banjir'">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-              <div>
-                <label for="sg-det-water" class="block font-semibold mb-1">{{ t('report.waterLevel') }}</label>
-                <input
-                  id="sg-det-water"
-                  v-model.number="form.details.waterLevel"
-                  type="number"
-                  min="5"
-                  max="300"
-                  class="input input-xs input-bordered w-full"
-                />
-              </div>
-              <div>
-                <label for="sg-det-cause" class="block font-semibold mb-1">{{ t('report.cause') }}</label>
-                <select id="sg-det-cause" v-model="form.details.cause" class="select select-xs select-bordered w-full">
-                  <option value="hujan">{{ t('report.causes.hujan') }}</option>
-                  <option value="saluran_tersumbat">{{ t('report.causes.saluran_tersumbat') }}</option>
-                  <option value="luapan_kali">{{ t('report.causes.luapan_kali') }}</option>
-                </select>
-              </div>
-            </div>
-          </template>
-
-          <template v-else-if="form.category === 'sampah'">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex-1 min-w-36">
-                <label for="sg-det-priority" class="block font-semibold mb-1">{{ t('report.priority') }}</label>
-                <select id="sg-det-priority" v-model="form.details.priority" class="select select-xs select-bordered w-full">
-                  <option value="normal">{{ t('report.priorities.normal') }}</option>
-                  <option value="prioritas">{{ t('report.priorities.prioritas') }}</option>
-                  <option value="darurat">{{ t('report.priorities.darurat') }}</option>
-                </select>
-              </div>
-              <label class="flex items-center gap-2 cursor-pointer pt-4">
-                <input v-model="form.details.pickupIssue" type="checkbox" class="checkbox checkbox-xs checkbox-primary" />
-                <span>{{ t('report.pickupIssue') }}</span>
-              </label>
-            </div>
-          </template>
-
-          <template v-else-if="form.category === 'keamanan'">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-              <div>
-                <label for="sg-det-inc" class="block font-semibold mb-1">{{ t('report.incidentType') }}</label>
-                <select id="sg-det-inc" v-model="form.details.incidentType" class="select select-xs select-bordered w-full">
-                  <option value="begal">{{ t('report.incidents.begal') }}</option>
-                  <option value="curanmor">{{ t('report.incidents.curanmor') }}</option>
-                  <option value="tawuran">{{ t('report.incidents.tawuran') }}</option>
-                  <option value="minim_lampu">{{ t('report.incidents.minim_lampu') }}</option>
-                  <option value="parkir_liar">{{ t('report.incidents.parkir_liar') }}</option>
-                </select>
-              </div>
-              <div>
-                <label for="sg-det-tod" class="block font-semibold mb-1">{{ t('report.timeOfDay') }}</label>
-                <select id="sg-det-tod" v-model="form.details.timeOfDay" class="select select-xs select-bordered w-full">
-                  <option value="siang">{{ t('report.times.siang') }}</option>
-                  <option value="malam">{{ t('report.times.malam') }}</option>
-                  <option value="dini_hari">{{ t('report.times.dini_hari') }}</option>
-                </select>
-              </div>
-            </div>
-          </template>
-
-          <template v-else-if="form.category === 'rth'">
-            <div>
-              <label for="sg-det-rating" class="block font-semibold mb-1">{{ t('report.rating') }}: {{ form.details.rating }}/5</label>
-              <input
-                id="sg-det-rating"
-                v-model.number="form.details.rating"
-                type="range"
-                min="1"
-                max="5"
-                :aria-valuetext="`${form.details.rating} / 5`"
-                class="range range-xs range-primary"
-              />
-            </div>
-            <div>
-              <span class="block font-semibold mb-1">{{ t('report.facilities') }}</span>
-              <div class="flex flex-wrap gap-2">
-                <label
-                  v-for="opt in ['jogging', 'bermain', 'toilet', 'tempat_duduk']"
-                  :key="opt"
-                  class="flex items-center gap-1.5 cursor-pointer"
-                >
-                  <input
-                    v-model="form.details.facilities"
-                    :value="opt"
-                    type="checkbox"
-                    class="checkbox checkbox-xs checkbox-primary"
-                  />
-                  <span>{{ t(`report.facilityOpts.${opt}`) }}</span>
-                </label>
-              </div>
-            </div>
-          </template>
-        </div>
+        <ReportCategoryFields
+          :category="form.category"
+          :details="form.details"
+          @patch="(p) => Object.assign(form.details, p)"
+        />
 
         <!-- Lampiran Foto Bukti (Opsional) -->
         <div class="space-y-1.5">

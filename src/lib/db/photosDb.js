@@ -13,7 +13,7 @@ export function createPhotosDb({ db }) {
         const snap = await getDoc(doc(db, 'reportPhotos', reportId))
         return snap.exists() ? String(snap.data()?.dataUrl || '') : ''
       } catch (err) {
-        console.warn('[photos:report]', err?.code || err)
+        console.warn('[photos:report]', /** @type {any} */ (err)?.code || err)
         return ''
       }
     },
@@ -24,7 +24,7 @@ export function createPhotosDb({ db }) {
         const snap = await getDoc(doc(db, 'forumPhotos', threadId))
         return snap.exists() ? String(snap.data()?.dataUrl || '') : ''
       } catch (err) {
-        console.warn('[photos:forum]', err?.code || err)
+        console.warn('[photos:forum]', /** @type {any} */ (err)?.code || err)
         return ''
       }
     },

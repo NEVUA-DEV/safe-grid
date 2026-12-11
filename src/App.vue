@@ -31,8 +31,8 @@ const isAdminInitialPath =
   window.location.pathname.startsWith('/admin')
 const skipInitialSplash = prefersReducedMotion || isAdminInitialPath
 const isFastSplash = !skipInitialSplash && introSeen
-const MIN_SPLASH_MS = skipInitialSplash ? 0 : isFastSplash ? 820 : 1400
-const MAX_SPLASH_MS = skipInitialSplash ? 0 : isFastSplash ? 1500 : 2500
+const MIN_SPLASH_MS = skipInitialSplash ? 0 : isFastSplash ? 960 : 1600
+const MAX_SPLASH_MS = skipInitialSplash ? 0 : isFastSplash ? 1600 : 2600
 
 const router = useRouter()
 const route = useRoute()

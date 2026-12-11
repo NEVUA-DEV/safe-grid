@@ -111,27 +111,33 @@ onUnmounted(() => {
 
 <style scoped>
 .sg-splash {
-  --sg-logo-dur: 1.2s;
-  --sg-line-dur: 0.4s;
-  --sg-line-delay: 1.08s;
-  --sg-title-dur: 0.56s;
-  --sg-title-delay: 0.38s;
-  --sg-sub-delay: 0.52s;
-  --sg-status-delay: 0.78s;
-  --sg-progress-dur: 1.35s;
-  --sg-skip-delay: 1s;
+  --sg-logo-dur: 0.85s;
+  --sg-line-dur: 0.26s;
+  --sg-line-delay: 0.76s;
+  --sg-title-dur: 0.4s;
+  --sg-title-delay: 0.88s;
+  --sg-sub-dur: 0.4s;
+  --sg-sub-delay: 0.98s;
+  --sg-status-dur: 0.36s;
+  --sg-status-delay: 1.06s;
+  --sg-progress-dur: 1.25s;
+  --sg-progress-delay: 0.18s;
+  --sg-skip-delay: 0.9s;
 }
 
 .sg-splash.is-fast {
-  --sg-logo-dur: 0.58s;
-  --sg-line-dur: 0.24s;
-  --sg-line-delay: 0.48s;
-  --sg-title-dur: 0.34s;
-  --sg-title-delay: 0.2s;
-  --sg-sub-delay: 0.3s;
-  --sg-status-delay: 0.36s;
-  --sg-progress-dur: 0.78s;
-  --sg-skip-delay: 0.35s;
+  --sg-logo-dur: 0.52s;
+  --sg-line-dur: 0.18s;
+  --sg-line-delay: 0.46s;
+  --sg-title-dur: 0.28s;
+  --sg-title-delay: 0.54s;
+  --sg-sub-dur: 0.28s;
+  --sg-sub-delay: 0.62s;
+  --sg-status-dur: 0.24s;
+  --sg-status-delay: 0.66s;
+  --sg-progress-dur: 0.72s;
+  --sg-progress-delay: 0.14s;
+  --sg-skip-delay: 0.45s;
 }
 
 .sg-ambient-glow {
@@ -170,15 +176,15 @@ onUnmounted(() => {
 }
 
 .sg-splash.is-animating .sg-brand-sub {
-  animation: sg-text-reveal 0.56s cubic-bezier(0.16, 1, 0.3, 1) var(--sg-sub-delay) both;
+  animation: sg-text-reveal var(--sg-sub-dur) cubic-bezier(0.16, 1, 0.3, 1) var(--sg-sub-delay) both;
 }
 
 .sg-splash.is-animating .sg-loader-status {
-  animation: sg-fade-up 0.42s ease-out var(--sg-status-delay) both;
+  animation: sg-fade-up var(--sg-status-dur) ease-out var(--sg-status-delay) both;
 }
 
 .sg-splash.is-animating .sg-progress-fill {
-  animation: sg-progress-sweep var(--sg-progress-dur) cubic-bezier(0.4, 0, 0.2, 1) 0.25s both;
+  animation: sg-progress-sweep var(--sg-progress-dur) cubic-bezier(0.4, 0, 0.2, 1) var(--sg-progress-delay) both;
 }
 
 .sg-splash.is-animating .sg-skip-wrap {

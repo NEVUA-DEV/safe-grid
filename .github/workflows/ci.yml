@@ -1,0 +1,45 @@
+name: SafeGrid CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint, Test & Production Build
+        run: npm run check
+
+      - name: Verify bundle isolation & PWA precache integrity
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const html = fs.readFileSync('dist/index.html', 'utf8');
+            const sw = fs.readFileSync('dist/sw.js', 'utf8');
+            if (/vendor-chart/i.test(html)) {
+              console.error('FAIL: vendor-chart leaked into dist/index.html');
+              process.exit(1);
+            }
+            const refs = [...html.matchAll(/(?:src|href)=[\"'](\\/assets\\/[^\"'\\s>]+)[\"']/g)].map((m) => m[1]);
+            const missing = refs.filter((asset) => !sw.includes(asset));
+            if (missing.length > 0) {
+              console.error('FAIL: index.html assets missing from dist/sw.js PRECACHE_URLS:', missing);
+              process.exit(1);
+            }
+            console.log('OK: verified', refs.length, 'initial assets precached and vendor-chart isolated.');
+          "

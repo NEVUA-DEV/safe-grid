@@ -57,6 +57,11 @@ function localVercelApi(mode) {
       for (const route of [
         '/api/verify-turnstile',
         '/api/create-report',
+        '/api/forum-post',
+        '/api/crowd-pulse',
+        '/api/map-snapshot',
+        '/api/ciliwung-tma',
+        '/api/og-page',
         '/api/admin-login',
         '/api/admin-accounts',
         '/api/admin-write',
@@ -151,7 +156,8 @@ function offlinePwaServiceWorker() {
           if (m[1]) precacheSet.add(m[1])
         }
       }
-      const lazyChunkPattern = /^(Admin|vendor-chart|ForumView|EventsView|DashboardView|StatsView|AboutView|OnboardingModal|GuidedTour|en-)/i
+      const lazyChunkPattern =
+        /^(Admin|vendor-chart|vendor-firestore|vendor-firebase|depok-facilities|ForumView|EventsView|DashboardView|StatsView|AboutView|OnboardingModal|GuidedTour|en-)/i
       const manifestEntries = []
       if (existsSync(assetsDir)) {
         for (const file of readdirSync(assetsDir).sort()) {
@@ -328,6 +334,13 @@ export default defineConfig(({ mode }) => ({
     },
   },
   build: {
+    modulePreload: {
+      resolveDependencies(_filename, deps) {
+        return deps.filter(
+          (dep) => !/(vendor-firestore|vendor-firebase|vendor-chart|depok-facilities)/i.test(dep),
+        )
+      },
+    },
     rollupOptions: {
       output: {
         manualChunks: resolveManualChunk,

@@ -69,6 +69,7 @@ export const ui = reactive({
   },
 
   selected: null,
+  mapInteracted: false,
 
   reportModalOpen: false,
   draft: null,

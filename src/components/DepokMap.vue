@@ -13,7 +13,7 @@ import {
   activateRadarSimulation,
   toast,
 } from '@/stores/ui'
-import { store, filteredReports, filteredFacilities, filteredMapEvents, routes } from '@/stores/data'
+import { store, filteredReports, filteredFacilities, filteredMapEvents, routes, fetchViewportReports } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORY_MAP, FACILITY_TYPE_MAP, isPulseStale, cssVar } from '@/config/categories'
 import { DEPOK_CENTER, DEFAULT_ZOOM, DEPOK_BOUNDS, DEPOK_POLYGON } from '@/config/districts'
@@ -35,6 +35,20 @@ let reportsLayer = null
 let radarLayer = null
 let draftMarker = null
 let clickPopup = null
+let viewportDebounceTimer = null
+
+function scheduleViewportSync() {
+  if (!map || !store.hasMore) return
+  clearTimeout(viewportDebounceTimer)
+  viewportDebounceTimer = setTimeout(() => {
+    if (!map) return
+    const center = map.getCenter()
+    const b = map.getBounds()
+    const ne = b.getNorthEast()
+    const radiusMeters = Math.max(800, Math.round(center.distanceTo(ne)))
+    fetchViewportReports({ centerLat: center.lat, centerLng: center.lng, radiusMeters })
+  }, 350)
+}
 
 const MAP_ICON_PATHS = {
   Car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
@@ -469,6 +483,10 @@ onMounted(() => {
   radarLayer = L.layerGroup().addTo(map)
 
   map.on('click', handleMapClick)
+  map.on('dragstart', () => {
+    ui.mapInteracted = true
+  })
+  map.on('moveend', scheduleViewportSync)
   map.on('zoomend', () => {
     const z = map.getZoom()
     if ((z < 14) !== (currentZoom.value < 14)) {
@@ -477,6 +495,7 @@ onMounted(() => {
     } else {
       currentZoom.value = z
     }
+    scheduleViewportSync()
   })
 
   renderBoundary()
@@ -492,6 +511,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(viewportDebounceTimer)
   if (clickPopup) clickPopup = null
   if (map) {
     map.remove()
@@ -504,7 +524,7 @@ watch(() => ui.theme, () => {
   renderRoutes()
   renderRadar()
 })
-watch([() => ui.layers.routes], renderRoutes)
+watch([() => ui.layers.routes, () => routes.length], renderRoutes)
 watch([filteredFacilities, () => store.pulse, () => ui.selected, lang], renderFacilities, { deep: true })
 watch([filteredMapEvents, lang], renderEvents, { deep: true })
 watch([filteredReports, () => ui.layers.reports, () => ui.selected, lang], renderReports, { deep: true })

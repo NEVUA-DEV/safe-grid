@@ -30,6 +30,7 @@ import { regionOf } from '@/config/districts'
 import { haversine, formatDistance } from '@/utils/haversine'
 import { directionsUrl, facilityDirectionsUrl, resolveNavCoords, osmUrl, inDepok } from '@/utils/geo'
 import { timeAgo, formatDateTime } from '@/utils/time'
+import ReportTimeline from '@/components/ReportTimeline.vue'
 import {
   X,
   CheckCircle2,
@@ -55,8 +56,88 @@ import {
 const { t, lang } = useI18n()
 const { state: authState } = useAuth()
 const panelRef = ref(null)
-const sheetExpanded = ref(false)
+const sheetSnap = ref('half') // 'peek' | 'half' | 'full'
+const sheetExpanded = computed({
+  get: () => sheetSnap.value === 'full',
+  set: (val) => {
+    sheetSnap.value = val ? 'full' : 'half'
+  },
+})
+const dragOffsetY = ref(0)
+const isDragging = ref(false)
+const photoLightboxOpen = ref(false)
+let dragStartY = 0
+let dragStartTime = 0
 let lastFocusedEl = null
+
+function onSheetPointerDown(e) {
+  if (typeof window !== 'undefined' && window.innerWidth >= 640) return
+  if (e.target instanceof HTMLElement && e.target.closest('button[data-close-btn]')) return
+  const clientY = e.touches?.[0]?.clientY ?? e.clientY
+  if (typeof clientY !== 'number') return
+  isDragging.value = true
+  dragStartY = clientY
+  dragStartTime = performance.now()
+  dragOffsetY.value = 0
+  if (e.pointerId != null && e.currentTarget?.setPointerCapture) {
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      /* abaikan di jsdom */
+    }
+  }
+}
+
+function onSheetPointerMove(e) {
+  if (!isDragging.value) return
+  const clientY = e.touches?.[0]?.clientY ?? e.clientY
+  if (typeof clientY !== 'number') return
+  const dy = clientY - dragStartY
+  dragOffsetY.value = Math.max(-220, Math.min(260, dy))
+}
+
+function finishSheetDrag() {
+  if (!isDragging.value) return
+  const dy = dragOffsetY.value
+  const dt = Math.max(16, performance.now() - dragStartTime)
+  const velocity = dy / dt // px/ms (>0 down, <0 up)
+  isDragging.value = false
+  dragOffsetY.value = 0
+
+  if (Math.abs(dy) < 12) return
+
+  const order = ['peek', 'half', 'full']
+  const idx = order.indexOf(sheetSnap.value)
+  if (velocity < -0.55) {
+    sheetSnap.value = 'full'
+  } else if (velocity > 0.65) {
+    if (sheetSnap.value === 'peek') clearSelection()
+    else sheetSnap.value = 'peek'
+  } else if (dy < -48) {
+    sheetSnap.value = order[Math.min(order.length - 1, idx + 1)]
+  } else if (dy > 48) {
+    if (sheetSnap.value === 'peek' && dy > 90) clearSelection()
+    else sheetSnap.value = order[Math.max(0, idx - 1)]
+  }
+}
+
+function toggleSheetSnap() {
+  sheetSnap.value = sheetSnap.value === 'full' ? 'half' : 'full'
+}
+
+const mobileSheetStyle = computed(() => {
+  if (!isDragging.value && dragOffsetY.value === 0) return undefined
+  return {
+    transform: `translate3d(0, ${Math.round(dragOffsetY.value)}px, 0)`,
+    willChange: 'transform',
+  }
+})
+
+const sheetSnapHeightClass = computed(() => {
+  if (sheetSnap.value === 'full') return 'max-h-[88dvh]'
+  if (sheetSnap.value === 'peek') return 'max-h-[26dvh]'
+  return 'max-h-[60dvh]'
+})
 
 const report = computed(() => (ui.selected?.kind === 'report' ? findReport(ui.selected.id) : null))
 const facility = computed(() => (ui.selected?.kind === 'facility' ? findFacility(ui.selected.id) : null))
@@ -73,8 +154,14 @@ watch(
 )
 
 function onEsc(e) {
-  if (e.key === 'Escape' && (report.value || facility.value)) {
-    clearSelection()
+  if (e.key === 'Escape') {
+    if (photoLightboxOpen.value) {
+      photoLightboxOpen.value = false
+      return
+    }
+    if (report.value || facility.value) {
+      clearSelection()
+    }
   }
 }
 
@@ -84,7 +171,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
 watch(
   () => ui.selected?.id,
   (nextId, prevId) => {
-    sheetExpanded.value = false
+    sheetSnap.value = 'half'
+    photoLightboxOpen.value = false
     if (nextId) {
       if (!prevId && typeof document !== 'undefined') {
         lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -193,6 +281,37 @@ function whatsappShareUrl() {
   return `https://wa.me/?text=${encodeURIComponent(`${label} — ${shareUrl()}`)}`
 }
 
+const showEmergency112 = computed(() => {
+  const r = report.value
+  if (!r || !r.verified) return false
+  return r.severity === 'tinggi' || r.category === 'banjir' || r.category === 'keamanan'
+})
+
+async function forwardToSpanLapor() {
+  const r = report.value
+  if (!r) return
+  const text = [
+    `[Laporan Warga Kota Depok — SafeGrid]`,
+    `Kategori: ${t(`cat.${r.category}.name`)}`,
+    `Judul: ${r.title}`,
+    `Kecamatan: ${r.district}, Kota Depok`,
+    `Koordinat: ${Number(r.lat).toFixed(5)}, ${Number(r.lng).toFixed(5)}`,
+    r.description ? `Deskripsi: ${r.description}` : '',
+    `Tautan Peta: ${shareUrl()}`,
+  ]
+    .filter(Boolean)
+    .join('\n')
+  try {
+    await navigator.clipboard?.writeText?.(text)
+    toast(t('escalation.laporCopied'), 'success')
+  } catch {
+    toast(t('escalation.laporCopied'), 'info')
+  }
+  if (typeof window !== 'undefined' && typeof window.open === 'function') {
+    window.open('https://www.lapor.go.id/', '_blank', 'noopener,noreferrer')
+  }
+}
+
 function primaryTelHref(rawPhone) {
   if (!rawPhone) return ''
   const firstPart = String(rawPhone).split('/')[0]
@@ -210,23 +329,44 @@ function primaryTelHref(rawPhone) {
       role="region"
       aria-labelledby="detail-panel-heading"
       data-testid="detail-panel"
-      class="sg-glass w-auto sm:w-96 shrink-0 overflow-y-auto thin-scroll z-[970] flex flex-col absolute left-2 right-2 bottom-2 top-auto sm:inset-auto sm:top-3 sm:right-3 sm:bottom-3 sm:max-h-none rounded-2xl outline-none transition-[max-height] duration-200"
-      :class="sheetExpanded ? 'max-h-[88dvh]' : 'max-h-[60dvh]'"
+      :data-snap="sheetSnap"
+      :style="mobileSheetStyle"
+      class="sg-glass w-auto sm:w-96 shrink-0 overflow-y-auto overscroll-contain thin-scroll z-[970] flex flex-col absolute left-2 right-2 bottom-2 top-auto sm:inset-auto sm:top-3 sm:right-3 sm:bottom-3 sm:max-h-none rounded-2xl outline-none"
+      :class="[
+        sheetSnapHeightClass,
+        isDragging ? 'transition-none' : 'transition-[max-height,transform] duration-200 ease-out',
+      ]"
     >
-      <!-- Handle bottom-sheet khusus layar HP agar peta tetap terlihat di bagian atas -->
-      <div class="sm:hidden flex justify-center pt-2 pb-0.5 shrink-0 bg-base-100/90 backdrop-blur-md">
+      <!-- Handle 3-snap draggable bottom-sheet khusus layar HP (EP-10) -->
+      <div
+        data-testid="detail-sheet-drag-handle"
+        class="sm:hidden flex flex-col items-center pt-2 pb-1 shrink-0 bg-base-100/90 backdrop-blur-md touch-none select-none cursor-grab active:cursor-grabbing"
+        @pointerdown="onSheetPointerDown"
+        @pointermove="onSheetPointerMove"
+        @pointerup="finishSheetDrag"
+        @pointercancel="finishSheetDrag"
+        @touchstart.passive="onSheetPointerDown"
+        @touchmove="onSheetPointerMove"
+        @touchend="finishSheetDrag"
+      >
         <button
           type="button"
           data-testid="detail-sheet-expand-btn"
           class="w-12 h-1.5 rounded-full bg-base-content/25 hover:bg-base-content/40 transition-colors"
           :aria-label="sheetExpanded ? t('detail.collapseSheet') : t('detail.expandSheet')"
           :aria-expanded="sheetExpanded"
-          @click="sheetExpanded = !sheetExpanded"
+          @click="toggleSheetSnap"
         />
       </div>
 
       <!-- Header -->
-      <div class="flex items-center justify-between px-4 py-2.5 sm:py-3 border-b border-base-300/70 sticky top-0 bg-base-100/90 backdrop-blur-md z-10">
+      <div
+        class="flex items-center justify-between px-4 py-2.5 sm:py-3 border-b border-base-300/70 sticky top-0 bg-base-100/90 backdrop-blur-md z-10 touch-none sm:touch-auto"
+        @pointerdown="onSheetPointerDown"
+        @pointermove="onSheetPointerMove"
+        @pointerup="finishSheetDrag"
+        @pointercancel="finishSheetDrag"
+      >
         <div class="flex items-center gap-2 min-w-0">
           <template v-if="report">
             <span
@@ -337,13 +477,21 @@ function primaryTelHref(rawPhone) {
           <span>{{ t('detail.loadingPhoto') }}</span>
         </div>
         <figure v-else-if="reportPhotoUrl" class="rounded-box overflow-hidden border border-base-300">
-          <img
-            :src="reportPhotoUrl"
-            :alt="report.title"
-            loading="lazy"
-            decoding="async"
-            class="w-full max-h-56 object-cover"
-          />
+          <button
+            type="button"
+            data-testid="detail-photo-zoom-btn"
+            class="block w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-primary"
+            :aria-label="report.title"
+            @click="photoLightboxOpen = true"
+          >
+            <img
+              :src="reportPhotoUrl"
+              :alt="report.title"
+              loading="lazy"
+              decoding="async"
+              class="w-full max-h-56 object-cover"
+            />
+          </button>
         </figure>
 
         <!-- Detail khusus kategori -->
@@ -397,6 +545,9 @@ function primaryTelHref(rawPhone) {
           </div>
         </div>
 
+        <!-- Riwayat Penanganan Laporan (3 Tahap) -->
+        <ReportTimeline :report="report" />
+
         <!-- Tanggapan Admin -->
         <div v-if="report.adminNote" class="border-l-2 border-primary bg-primary/5 p-3 rounded-r-box space-y-1 text-xs">
           <div class="font-semibold text-primary flex items-center gap-1.5">
@@ -445,6 +596,37 @@ function primaryTelHref(rawPhone) {
           <p v-if="report.resolveVotes > 0 && report.status === 'aktif'" class="text-xs text-base-content/75">
             {{ t('detail.waitingAdmin') }}
           </p>
+        </div>
+
+        <!-- Eskalasi Kanal Resmi Pemkot Depok (EP-03: SP4N-LAPOR! & 112) -->
+        <div
+          v-if="report.verified"
+          data-testid="detail-escalation-box"
+          class="rounded-xl border border-base-300/80 bg-base-200/50 p-3 space-y-2"
+        >
+          <div class="font-mono text-[10px] font-semibold uppercase tracking-wider text-base-content/70">
+            {{ t('escalation.title') }}
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="detail-lapor-btn"
+              class="btn btn-xs btn-outline btn-primary gap-1 flex-1 min-w-32"
+              @click="forwardToSpanLapor"
+            >
+              <ExternalLink class="w-3.5 h-3.5" />
+              <span>{{ t('escalation.laporBtn') }}</span>
+            </button>
+            <a
+              v-if="showEmergency112"
+              href="tel:112"
+              data-testid="detail-call-112-btn"
+              class="btn btn-xs btn-error gap-1"
+            >
+              <Phone class="w-3.5 h-3.5" />
+              <span>{{ t('escalation.call112Btn') }}</span>
+            </a>
+          </div>
         </div>
 
         <!-- Bagikan & Navigasi -->
@@ -687,6 +869,30 @@ function primaryTelHref(rawPhone) {
             </a>
           </div>
         </div>
+      </div>
+
+      <!-- Lightbox layar penuh untuk foto bukti laporan (EP-10) -->
+      <div
+        v-if="photoLightboxOpen && reportPhotoUrl"
+        data-testid="detail-photo-lightbox"
+        role="dialog"
+        aria-modal="true"
+        class="fixed inset-0 z-[1300] bg-black/85 flex items-center justify-center p-4"
+        @click.self="photoLightboxOpen = false"
+      >
+        <button
+          type="button"
+          class="btn btn-circle btn-sm bg-base-100 text-base-content absolute top-4 right-4 shadow-lg"
+          :aria-label="t('app.close')"
+          @click="photoLightboxOpen = false"
+        >
+          <X class="w-4 h-4" />
+        </button>
+        <img
+          :src="reportPhotoUrl"
+          :alt="report?.title || ''"
+          class="max-w-full max-h-[88dvh] rounded-xl object-contain shadow-2xl"
+        />
       </div>
     </aside>
   </transition>

@@ -49,9 +49,9 @@
 
 **SafeGrid** hadir sebagai *Smart City Hub* terpadu yang menjembatani warga dan pengelola kota dalam memantau kondisi lapangan secara transparan, cepat, dan aman. Menggunakan **Kota Depok** sebagai *pilot city*, SafeGrid menggabungkan:
 
-- **Pelaporan crowdsourced warga** pada 5 isu strategis perkotaan lengkap dengan **unggah foto bukti terkompresi** (otomatis menghapus metadata GPS EXIF & validasi *magic bytes* tanpa biaya Cloud Storage), **deteksi laporan duplikat terdekat (≤ 150 m)**, **pre-moderasi admin** (terverifikasi / selesai / ditolak beserta alasan resmi), serta **pembatalan mandiri** laporan berstatus *pending*.
-- **Direktori 88 fasilitas publik teraudit lapangan** lengkap dengan status keramaian *real-time* (**Crowd Pulse**) dan filter aksesibilitas inklusif.
-- **Radar "Di Sekitar Saya"** berbasis rumus *Haversine* untuk peringatan dini radius 1–2 km.
+- **Pelaporan crowdsourced warga** pada 5 isu strategis perkotaan lengkap dengan **unggah foto bukti terkompresi** (otomatis menghapus metadata GPS EXIF & validasi *magic bytes* tanpa biaya Cloud Storage), **auto-save draf offline**, **deteksi laporan duplikat terdekat (≤ 150 m)**, **pre-moderasi admin** (terverifikasi / selesai / ditolak beserta alasan & timeline penanganan 3 tahap), serta **pembatalan mandiri** laporan berstatus *pending*.
+- **Direktori 88 fasilitas publik teraudit lapangan**, **indeks 63 kelurahan & 14 koridor jalan resmi Kota Depok** (plus pencarian alamat OpenStreetMap Nominatim), serta status keramaian *real-time* (**Crowd Pulse**) dan filter aksesibilitas inklusif.
+- **Radar "Di Sekitar Saya"** berbasis rumus *Haversine* untuk peringatan dini radius 1–2 km, dilengkapi **info cuaca real-time Kota Depok** (Open-Meteo gratis tanpa API key, cache 30 menit).
 - **Ekosistem komunitas & layanan publik**: Agenda Event Kota (dengan ekspor `.ics`), Forum Warga Depok (dengan lampiran foto & notifikasi), Nomor Darurat 1-Klik, Statistik Terbuka, Dashboard Warga, dan Dashboard Admin terpadu.
 - **Dwibahasa, Aksesibel & Hemat Kuota**: Mendukung Bahasa Indonesia (`ID`) dan Inggris (`EN`), tema Terang & Gelap berkontras WCAG AA, *bottom-sheet* mobile, *skip-to-content*, sinkronisasi URL 2 arah, halaman `404`, mode daftar aksesibel, serta **PWA Offline** ber-hash SHA-256 dan sinkronisasi *route-aware*.
 
@@ -68,7 +68,7 @@
   5. **Minimnya RTH Publik (`rth`)**
 - **Layer 2 — 88 Fasilitas Publik & Jaringan Transportasi:** Meliputi 10 tipe fasilitas dalam 5 grup (*Transportasi, Pusat Belanja, Ruang Hijau, Kesehatan, Pendidikan*), overlay **3 rute transportasi** (KRL Commuter Line, LRT Jabodebek, BRT BISKITA Trans Depok Koridor 1), serta overlay pin **Agenda & Event Kota**.
 - **Marker Clustering, Halo Rute & Poligon Batas Kota:** Menggunakan **OpenStreetMap + Leaflet** (`leaflet.markercluster`) 100% gratis dengan garis halo pelindung pada jalur KRL/LRT/BISKITA agar tegas di atas peta dasar, dibatasi garis poligon administratif Kota Depok (`39 simpul OSM`).
-- **Pencarian Cerdas, Deep-Link 2 Arah & Mode Daftar Aksesibel:** `SearchBar` dengan riwayat pencarian, *quick chips*, dan filter cakupan (`Semua / Fasilitas / Laporan`), sinkronisasi URL otomatis (`?report=`, `?facility=`), panel detail *bottom-sheet* mobile, serta **Mode Daftar (`List View`)** penuh navigasi keyboard sebagai alternatif non-peta.
+- **Pencarian Cerdas, 63 Kelurahan Depok, Deep-Link 2 Arah & Mode Daftar Aksesibel:** `SearchBar` dengan riwayat pencarian, *quick chips*, pencarian instan **63 kelurahan + 14 koridor jalan utama Depok**, fallback alamat **OpenStreetMap Nominatim**, sinkronisasi URL 2 arah (`?report=`, `?facility=`, `?thread=`, `?event=`) lengkap dengan fallback muat laporan lama, panel detail *bottom-sheet* mobile + timeline 3 tahap, serta **Mode Daftar (`List View`)** penuh navigasi keyboard.
 
 ### 2. Radar "Di Sekitar Saya" (Haversine)
 - Menghitung jarak secara presisi dari lokasi **GPS pengguna**, **12 titik preset wilayah Depok** (Margonda, Terminal Depok, Sawangan, Bojongsari, Cinere, Limo, Citayam, Sukmajaya, GDC Cilodong, Cisalak, Harjamukti, Jatijajar), atau **pilih titik langsung di peta**.

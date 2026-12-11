@@ -165,7 +165,7 @@ export async function verifyDynamicAdminLogin({ username, password, sa, fetchImp
       },
     }
   } catch (err) {
-    console.warn('[admin-login] dynamic account lookup error:', err?.message || err)
+    console.warn('[admin-login] dynamic account lookup error:', /** @type {any} */ (err)?.message || err)
     return { ok: false }
   }
 }
@@ -204,6 +204,10 @@ async function lookupFirebaseUserByEmail(sa, email, fetchImpl) {
   }
 }
 
+/**
+ * @param {{ headers?: Record<string, any>, env?: Record<string, any>, fetchImpl?: typeof fetch }} opts
+ * @returns {Promise<Record<string, any>>}
+ */
 export async function verifyAdminCaller({ headers, env = {}, fetchImpl = globalThis.fetch }) {
   const authHeader = headers?.authorization || headers?.Authorization || ''
   const idToken = typeof authHeader === 'string' && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
@@ -229,13 +233,13 @@ export async function verifyAdminCaller({ headers, env = {}, fetchImpl = globalT
   if (!isRoot && !adminDoc) {
     return { ok: false, status: 403, error: 'admin-forbidden' }
   }
-  if (!isRoot && adminDoc.active === false) {
+  if (!isRoot && adminDoc && adminDoc.active === false) {
     return { ok: false, status: 403, error: 'admin-suspended' }
   }
 
   const resolvedRole = isRoot
     ? 'superadmin'
-    : ALLOWED_ROLES.includes(adminDoc?.role)
+    : adminDoc && ALLOWED_ROLES.includes(adminDoc.role)
       ? adminDoc.role
       : 'moderator'
 
@@ -253,6 +257,7 @@ export async function verifyAdminCaller({ headers, env = {}, fetchImpl = globalT
   }
 }
 
+/** @param {{ method?: string, headers?: Record<string, any>, body?: Record<string, any>, query?: Record<string, any>, env?: Record<string, any>, fetchImpl?: typeof fetch }} opts */
 export async function handleAdminAccountsRequest({
   method,
   headers,
@@ -526,6 +531,7 @@ export async function handleAdminAccountsRequest({
         : (adminDoc?.displayName || credDoc?.displayName || targetUid)
 
     if (credDoc) {
+      /** @type {Record<string, any>} */
       const nextCred = {
         ...credDoc,
         displayName: nextName,

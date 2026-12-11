@@ -3,13 +3,67 @@ import { DEPOK_KELURAHAN } from '@/data/depokKelurahan'
 import { inDepokPolygon, blurCoord } from '../../shared/depokBoundary.js'
 import { haversine } from './haversine'
 
+/** @type {Array<{ id: string, kelurahan: string, district: string, bbox: number[], ring: number[][] }> | null} */
+let kelurahanPolygons = null
+/** @type {Promise<any> | null} */
+let polygonsLoadPromise = null
+
 /** Validasi poligon resmi wilayah Kota Depok */
 export function inDepok(lat, lng) {
   return inDepokPolygon(lat, lng)
 }
 
-/** Tebak kelurahan terdekat dari 63 titik acuan kelurahan Kota Depok */
-export function guessKelurahan(lat, lng) {
+/**
+ * Ray-Casting Point-in-Polygon (EP-01) untuk cincin koordinat [lat, lng].
+ * @param {number} lat
+ * @param {number} lng
+ * @param {number[][]} ring
+ */
+export function pointInRing(lat, lng, ring) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const yi = ring[i][0]
+    const xi = ring[i][1]
+    const yj = ring[j][0]
+    const xj = ring[j][1]
+    const intersects = yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
+    if (intersects) inside = !inside
+  }
+  return inside
+}
+
+/**
+ * Muat poligon 63 kelurahan Kota Depok secara lazy (EP-01) agar tidak membebani bundle awal.
+ */
+export function preloadKelurahanPolygons() {
+  if (kelurahanPolygons) return Promise.resolve(kelurahanPolygons)
+  if (!polygonsLoadPromise) {
+    polygonsLoadPromise = import('@/data/depok-kelurahan-polygons.json')
+      .then((mod) => {
+        const payload = mod.default || mod
+        kelurahanPolygons = Array.isArray(payload?.features) ? payload.features : []
+        return kelurahanPolygons
+      })
+      .catch(() => {
+        polygonsLoadPromise = null
+        return null
+      })
+  }
+  return polygonsLoadPromise
+}
+
+function findPolygonMatch(lat, lng) {
+  if (!kelurahanPolygons || !Number.isFinite(lat) || !Number.isFinite(lng)) return null
+  for (let i = 0; i < kelurahanPolygons.length; i++) {
+    const f = kelurahanPolygons[i]
+    const [minLat, maxLat, minLng, maxLng] = f.bbox
+    if (lat < minLat || lat > maxLat || lng < minLng || lng > maxLng) continue
+    if (pointInRing(lat, lng, f.ring)) return f
+  }
+  return null
+}
+
+function nearestKelurahanCentroid(lat, lng) {
   let best = DEPOK_KELURAHAN[0]
   let bestD = Infinity
   for (const k of DEPOK_KELURAHAN) {
@@ -23,13 +77,49 @@ export function guessKelurahan(lat, lng) {
 }
 
 /**
- * Tebak kecamatan dari koordinat: cari kelurahan terdekat (63 titik) lalu ambil kecamatan induknya.
- * Fallback ke centroid 11 kecamatan jika kecamatan induk tidak dikenali.
+ * Tebak kelurahan dari koordinat: prioritas Point-in-Polygon 63 kelurahan dengan pre-filter BBox,
+ * fallback nearest-centroid 63 titik dengan flag `isApproximate: true` jika berada di luar batas Depok.
+ */
+export function guessKelurahan(lat, lng) {
+  const insideDepok = inDepok(lat, lng)
+  if (insideDepok && kelurahanPolygons) {
+    const hit = findPolygonMatch(lat, lng)
+    if (hit) {
+      const ref = DEPOK_KELURAHAN.find((k) => k.id === hit.id)
+      return {
+        id: hit.id,
+        name: hit.kelurahan,
+        district: hit.district,
+        lat: ref?.lat ?? lat,
+        lng: ref?.lng ?? lng,
+        isApproximate: false,
+      }
+    }
+  } else if (!kelurahanPolygons && typeof window !== 'undefined') {
+    preloadKelurahanPolygons()
+  }
+
+  const best = nearestKelurahanCentroid(lat, lng)
+  return {
+    ...best,
+    isApproximate: !insideDepok,
+  }
+}
+
+/**
+ * Tebak kecamatan dari koordinat memakai Point-in-Polygon 63 kelurahan Depok (EP-01),
+ * dengan fallback nearest-centroid 63 kelurahan + flag `isApproximate: true` untuk titik di luar batas Depok.
  */
 export function guessDistrict(lat, lng) {
   const kel = guessKelurahan(lat, lng)
   const fromKel = DISTRICTS.find((d) => d.name === kel?.district)
-  if (fromKel) return fromKel
+  if (fromKel) {
+    return {
+      ...fromKel,
+      kelurahan: kel.name,
+      isApproximate: Boolean(kel.isApproximate),
+    }
+  }
 
   let best = DISTRICTS[0]
   let bestD = Infinity
@@ -40,7 +130,17 @@ export function guessDistrict(lat, lng) {
       best = d
     }
   }
-  return best
+  return {
+    ...best,
+    kelurahan: '',
+    isApproximate: true,
+  }
+}
+
+/** Versi async yang menjamin poligon 63 kelurahan telah termuat sebelum klasifikasi PiP */
+export async function guessDistrictAsync(lat, lng) {
+  await preloadKelurahanPolygons()
+  return guessDistrict(lat, lng)
 }
 
 export { blurCoord }
@@ -84,8 +184,9 @@ export function resolveNavCoords(lat, lng, options = {}) {
 
 /**
  * URL navigasi Google Maps ("Rute ke sini").
- * Menerima (lat, lng, options?) — jika tersedia `mapsLat`/`mapsLng` (titik akses/gerbang
- * hasil audit lapangan), Google Maps diarahkan langsung ke pintu masuk utama bukan gang belakang.
+ * @param {number | null} lat
+ * @param {number | null} lng
+ * @param {{ mapsLat?: number, mapsLng?: number, label?: string, query?: string }} [options]
  */
 export function directionsUrl(lat, lng, options = {}) {
   const coords = resolveNavCoords(lat, lng, options)

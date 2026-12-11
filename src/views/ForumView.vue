@@ -188,6 +188,9 @@ function openThreadDetail(thread) {
   fetchedThreadFallback.value = null
   if (thread) ensureForumPhoto(thread)
   selectedThreadId.value = thread.id
+  if (route.query?.thread !== thread.id) {
+    router.replace?.({ path: '/forum', query: { ...route.query, thread: thread.id } })?.catch?.(() => {})
+  }
 }
 
 function closeThreadDetail() {

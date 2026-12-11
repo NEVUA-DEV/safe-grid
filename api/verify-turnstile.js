@@ -1,5 +1,6 @@
 import { verifyTurnstileToken, ALLOWED_TURNSTILE_ACTIONS } from '../shared/turnstileServer.js'
 
+/** @param {{ method?: string, body?: Record<string, any>, ip?: string, env?: Record<string, any>, fetchImpl?: typeof fetch }} opts */
 export async function handleVerifyTurnstile({
   method,
   body = {},

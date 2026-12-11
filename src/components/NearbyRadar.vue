@@ -16,7 +16,7 @@ import {
   isPulseStale,
 } from '@/config/categories'
 import { timeAgo } from '@/utils/time'
-import { fetchDepokWeather } from '@/utils/depokWeather'
+import { fetchDepokWeather, fetchCiliwungTma, combineFloodIntelligence } from '@/utils/depokWeather'
 import {
   Crosshair,
   Sparkles,
@@ -35,9 +35,13 @@ import {
 
 const { t, lang } = useI18n()
 const weather = ref(null)
+const ciliwungTma = ref(null)
+const floodIntel = computed(() => combineFloodIntelligence(weather.value, ciliwungTma.value))
 
 onMounted(async () => {
-  weather.value = await fetchDepokWeather()
+  const [w, tma] = await Promise.all([fetchDepokWeather(), fetchCiliwungTma()])
+  weather.value = w
+  ciliwungTma.value = tma
 })
 const locating = ref(false)
 const errMsg = ref('')
@@ -201,6 +205,51 @@ function openFacility(f) {
       <p v-if="weather.floodWatch" data-testid="radar-weather-flood-watch" class="text-[11px] font-semibold text-warning flex items-center gap-1">
         <AlertTriangle class="w-3 h-3 shrink-0" />
         {{ t('weather.floodWatch') }}
+      </p>
+    </div>
+
+    <!-- Peringatan Dini Banjir Kiriman Hulu Ciliwung (EP-03: Katulampa & Pos Pantau Depok) -->
+    <div
+      v-if="ciliwungTma && (!ciliwungTma.degraded || ciliwungTma.alertActive)"
+      data-testid="radar-tma-banner"
+      class="rounded-2xl border p-3 space-y-1.5 text-xs"
+      :class="
+        floodIntel.upstreamAlert
+          ? 'border-error/50 bg-error/10 text-base-content'
+          : 'border-base-300/80 bg-base-200/45 text-base-content/90'
+      "
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-semibold flex items-center gap-1.5">
+          <AlertTriangle
+            class="w-3.5 h-3.5 shrink-0"
+            :class="floodIntel.upstreamAlert ? 'text-error' : 'text-info'"
+          />
+          <span>{{ t('weather.tmaTitle') }}</span>
+        </span>
+        <span
+          class="badge badge-xs font-mono"
+          :class="floodIntel.upstreamAlert ? 'badge-error' : 'badge-ghost'"
+        >
+          Siaga {{ ciliwungTma.maxSiagaLevel }}
+        </span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
+        <div class="rounded-lg bg-base-100/80 px-2 py-1 border border-base-300/60">
+          <div class="text-base-content/65">Katulampa</div>
+          <div class="font-bold">
+            {{ ciliwungTma.katulampa?.heightCm != null ? `${ciliwungTma.katulampa.heightCm} cm` : '—' }}
+          </div>
+        </div>
+        <div class="rounded-lg bg-base-100/80 px-2 py-1 border border-base-300/60">
+          <div class="text-base-content/65">Pos Depok</div>
+          <div class="font-bold">
+            {{ ciliwungTma.depok?.heightCm != null ? `${ciliwungTma.depok.heightCm} cm` : '—' }}
+          </div>
+        </div>
+      </div>
+      <p v-if="floodIntel.upstreamAlert" class="text-[11px] leading-snug text-error font-medium">
+        {{ t('weather.tmaUpstreamAlert', { eta: floodIntel.etaHoursRange, areas: floodIntel.affectedDistricts.join(', ') }) }}
       </p>
     </div>
 
