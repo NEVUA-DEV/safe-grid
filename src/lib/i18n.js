@@ -15,7 +15,7 @@ export const ID_MESSAGES = {
 
 const messages = {
   id: ID_MESSAGES,
-  en: null,
+  en: /** @type {any} */ (null),
 }
 
 const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('sg_lang') : null

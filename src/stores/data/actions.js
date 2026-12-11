@@ -36,8 +36,9 @@ export function createDataActions({ store, isGoogleSession, findReport }) {
       if (okMsg) toast(okMsg, 'success')
       return true
     } catch (e) {
+      const err = /** @type {any} */ (e)
       console.error(e)
-      toast(`${t('toast.actionFail')}: ${e?.code || e?.message || e}`, 'error')
+      toast(`${t('toast.actionFail')}: ${err?.code || err?.message || err}`, 'error')
       return false
     }
   }
@@ -218,8 +219,9 @@ export function createDataActions({ store, isGoogleSession, findReport }) {
       toast(t('forum.toastCreated'), 'success')
       return id
     } catch (e) {
+      const err = /** @type {any} */ (e)
       console.error(e)
-      toast(`${t('toast.actionFail')}: ${e?.code || e?.message || e}`, 'error')
+      toast(`${t('toast.actionFail')}: ${err?.code || err?.message || err}`, 'error')
       return null
     }
   }
@@ -246,8 +248,9 @@ export function createDataActions({ store, isGoogleSession, findReport }) {
       toast(t('forum.toastReplied'), 'success')
       return id
     } catch (e) {
+      const err = /** @type {any} */ (e)
       console.error(e)
-      toast(`${t('toast.actionFail')}: ${e?.code || e?.message || e}`, 'error')
+      toast(`${t('toast.actionFail')}: ${err?.code || err?.message || err}`, 'error')
       return null
     }
   }

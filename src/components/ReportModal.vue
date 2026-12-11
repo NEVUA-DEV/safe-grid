@@ -1,410 +1,59 @@
 <script setup>
-import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref } from 'vue'
 import VueTurnstile from 'vue-turnstile'
-import { ui, startPickMode, selectItem, toast } from '@/stores/ui'
-import { useAuth } from '@/stores/auth'
-import { store, publicReports, refreshCounts } from '@/stores/data'
-import { api, TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
-import { formatTurnstileWidgetError } from '@/utils/turnstile'
+import { X, ShieldAlert, ShieldCheck, LogIn, Send, AlertTriangle } from 'lucide-vue-next'
+import { ui } from '@/stores/ui'
+import { TURNSTILE_SITE_KEY, turnstileIsTestKey } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES, SEVERITIES } from '@/config/categories'
-import { DISTRICT_NAMES, regionOf } from '@/config/districts'
-import { inDepok, guessDistrict, blurCoord, getCurrentPosition } from '@/utils/geo'
-import { haversine } from '@/utils/haversine'
+import { DISTRICT_NAMES } from '@/config/districts'
 import { useModalDialog } from '@/composables/useModalDialog'
-import { processAndUploadImage, ALLOWED_IMAGE_MIMES } from '@/utils/imageUpload'
-import { loadReportDraft, saveReportDraft, clearReportDraft, hasMeaningfulDraft } from '@/utils/reportDraft'
-import AdminMapPicker from '@/components/admin/AdminMapPicker.vue'
+import { useReportForm } from '@/composables/useReportForm'
 import ReportCategoryFields from '@/components/report/ReportCategoryFields.vue'
-import {
-  X,
-  Crosshair,
-  MapPin,
-  ShieldAlert,
-  ShieldCheck,
-  LogIn,
-  Send,
-  AlertTriangle,
-  ImagePlus,
-  Trash2,
-} from 'lucide-vue-next'
+import ReportLocationPicker from '@/components/report/ReportLocationPicker.vue'
+import ReportPhotoUploader from '@/components/report/ReportPhotoUploader.vue'
 
-const route = useRoute()
-const { t, lang } = useI18n()
-const { state: authState, loginGoogle } = useAuth()
-
-const isOnHomeMap = computed(() => route?.name === 'home')
-const inlinePickerOpen = ref(false)
-
+const { t } = useI18n()
 const modalBoxRef = ref(null)
-const turnstileRef = ref(null)
-const turnstileToken = ref('')
-const loginTurnstileRef = ref(null)
-const loginTurnstileToken = ref('')
-const loginBusy = ref(false)
-const loginErrorMsg = ref('')
-const busy = ref(false)
-const photoBusy = ref(false)
-const fileInputRef = ref(null)
-const locating = ref(false)
-const errorMsg = ref('')
-const lastSubmitAt = ref(0)
-const draftStatus = ref('') // '' | 'saved' | 'restored'
-let draftSaveTimer = null
-let restoringDraft = false
 
-const form = reactive({
-  category: 'macet',
-  title: '',
-  description: '',
-  severity: 'sedang',
-  lat: null,
-  lng: null,
-  district: 'Pancoran Mas',
-  anonymous: false,
-  imageUrl: '',
-  details: {
-    peakTime: 'pagi',
-    waterLevel: 30,
-    cause: 'saluran_tersumbat',
-    priority: 'prioritas',
-    pickupIssue: false,
-    incidentType: 'begal',
-    timeOfDay: 'malam',
-    rating: 3,
-    facilities: [],
-  },
-})
-
-const isSafety = computed(() => form.category === 'keamanan')
-const isDarkTheme = computed(() => ui.theme === 'safegrid-dark')
-
-/** Deteksi dini laporan aktif berkategori sama dalam radius <= 150 meter untuk mencegah duplikat */
-const nearbyDuplicates = computed(() => {
-  if (typeof form.lat !== 'number' || typeof form.lng !== 'number') return []
-  return publicReports.value
-    .filter((r) => r.status === 'aktif' && r.category === form.category)
-    .map((r) => ({
-      ...r,
-      distMeters: Math.round(haversine(form.lat, form.lng, r.lat, r.lng) * 1000),
-    }))
-    .filter((r) => r.distMeters <= 150)
-    .sort((a, b) => a.distMeters - b.distMeters)
-    .slice(0, 2)
-})
-
-function jumpToDuplicate(dup) {
-  close()
-  ui.viewMode = 'map'
-  selectItem('report', dup.id, true, { lat: dup.lat, lng: dup.lng })
-}
-
-function close() {
-  ui.reportModalOpen = false
-  inlinePickerOpen.value = false
-  ui.draft = null
-}
-
-function handlePickMap() {
-  if (isOnHomeMap.value) {
-    startPickMode()
-  } else {
-    inlinePickerOpen.value = !inlinePickerOpen.value
-  }
-}
-
-function onInlineCoords({ lat, lng }) {
-  form.lat = lat
-  form.lng = lng
-  ui.draft = { lat, lng }
-}
+const {
+  authState,
+  lang,
+  isOnHomeMap,
+  inlinePickerOpen,
+  turnstileRef,
+  turnstileToken,
+  loginTurnstileRef,
+  loginTurnstileToken,
+  loginBusy,
+  loginErrorMsg,
+  busy,
+  photoBusy,
+  locating,
+  errorMsg,
+  draftStatus,
+  form,
+  isSafety,
+  isDarkTheme,
+  nearbyDuplicates,
+  close,
+  jumpToDuplicate,
+  handlePickMap,
+  onInlineCoords,
+  onLoginTurnstileError,
+  onLoginTurnstileExpired,
+  onLoginTurnstileUnsupported,
+  onReportTurnstileError,
+  onReportTurnstileExpired,
+  onReportTurnstileUnsupported,
+  handleGateLogin,
+  useGpsLocation,
+  handleResetDraft,
+  handlePhotoFile,
+  submit,
+} = useReportForm()
 
 useModalDialog(() => ui.reportModalOpen, modalBoxRef, close)
-
-function applyDraftToForm(saved, keepExistingCoords = false) {
-  if (!saved) return
-  restoringDraft = true
-  try {
-    if (saved.category) form.category = saved.category
-    form.title = String(saved.title || '')
-    form.description = String(saved.description || '')
-    if (saved.severity) form.severity = saved.severity
-    if (!keepExistingCoords && typeof saved.lat === 'number' && typeof saved.lng === 'number' && inDepok(saved.lat, saved.lng)) {
-      form.lat = saved.lat
-      form.lng = saved.lng
-      form.district = saved.district || guessDistrict(saved.lat, saved.lng).name
-    }
-    form.anonymous = Boolean(saved.anonymous)
-    form.imageUrl = String(saved.imageUrl || '')
-    if (saved.details && typeof saved.details === 'object') {
-      Object.assign(form.details, saved.details)
-    }
-  } finally {
-    restoringDraft = false
-  }
-}
-
-function scheduleDraftSave() {
-  if (restoringDraft || !ui.reportModalOpen) return
-  clearTimeout(draftSaveTimer)
-  draftSaveTimer = setTimeout(() => {
-    if (hasMeaningfulDraft(form)) {
-      if (saveReportDraft(form)) draftStatus.value = 'saved'
-    } else {
-      clearReportDraft()
-      draftStatus.value = ''
-    }
-  }, 350)
-}
-
-watch(form, scheduleDraftSave, { deep: true })
-
-onBeforeUnmount(() => {
-  clearTimeout(draftSaveTimer)
-})
-
-watch(
-  () => [ui.reportModalOpen, ui.draft],
-  ([open]) => {
-    if (!open) return
-    errorMsg.value = ''
-    loginErrorMsg.value = ''
-    const hasIncomingCoords = Boolean(ui.draft && inDepok(ui.draft.lat, ui.draft.lng))
-    if (hasIncomingCoords) {
-      form.lat = ui.draft.lat
-      form.lng = ui.draft.lng
-      form.district = guessDistrict(form.lat, form.lng).name
-    }
-    if (!hasMeaningfulDraft({ title: form.title, description: form.description, imageUrl: form.imageUrl })) {
-      const saved = loadReportDraft()
-      if (saved) {
-        applyDraftToForm(saved, hasIncomingCoords)
-        draftStatus.value = 'restored'
-      }
-    }
-  },
-  { deep: true, immediate: true },
-)
-
-function onLoginTurnstileError(code) {
-  loginTurnstileToken.value = ''
-  loginErrorMsg.value = formatTurnstileWidgetError(code, t)
-}
-
-function onLoginTurnstileExpired() {
-  loginTurnstileToken.value = ''
-  loginErrorMsg.value = t('auth.errCaptchaExpired')
-}
-
-function onLoginTurnstileUnsupported() {
-  loginTurnstileToken.value = ''
-  loginErrorMsg.value = t('auth.errCaptchaUnsupported')
-}
-
-function onReportTurnstileError(code) {
-  turnstileToken.value = ''
-  errorMsg.value = formatTurnstileWidgetError(code, t)
-}
-
-function onReportTurnstileExpired() {
-  turnstileToken.value = ''
-  errorMsg.value = t('auth.errCaptchaExpired')
-}
-
-function onReportTurnstileUnsupported() {
-  turnstileToken.value = ''
-  errorMsg.value = t('auth.errCaptchaUnsupported')
-}
-
-async function handleGateLogin() {
-  loginErrorMsg.value = ''
-  if (!loginTurnstileToken.value) {
-    loginErrorMsg.value = t('auth.errCaptcha')
-    return
-  }
-  loginBusy.value = true
-  const ok = await loginGoogle(loginTurnstileToken.value)
-  loginBusy.value = false
-  if (ok) {
-    loginTurnstileToken.value = ''
-    return
-  }
-  if (authState.lastError === 'turnstile-failed' || authState.lastError === 'turnstile-missing') {
-    loginErrorMsg.value = t('auth.errCaptchaFail')
-  }
-  loginTurnstileToken.value = ''
-  loginTurnstileRef.value?.reset?.()
-}
-
-watch(isSafety, (val) => {
-  if (val) form.anonymous = true
-})
-
-async function useGpsLocation() {
-  errorMsg.value = ''
-  locating.value = true
-  try {
-    const pos = await getCurrentPosition()
-    if (!inDepok(pos.lat, pos.lng)) {
-      errorMsg.value = t('home.outside')
-      return
-    }
-    form.lat = Number(pos.lat.toFixed(5))
-    form.lng = Number(pos.lng.toFixed(5))
-    form.district = guessDistrict(form.lat, form.lng).name
-    ui.draft = { lat: form.lat, lng: form.lng }
-  } catch {
-    errorMsg.value = t('radar.denied')
-  } finally {
-    locating.value = false
-  }
-}
-
-function buildCategoryDetails() {
-  switch (form.category) {
-    case 'macet':
-      return { peakTime: form.details.peakTime }
-    case 'banjir':
-      return { waterLevel: Number(form.details.waterLevel) || 0, cause: form.details.cause }
-    case 'sampah':
-      return { priority: form.details.priority, pickupIssue: Boolean(form.details.pickupIssue) }
-    case 'keamanan':
-      return { incidentType: form.details.incidentType, timeOfDay: form.details.timeOfDay }
-    case 'rth':
-      return { rating: Number(form.details.rating) || 3, facilities: [...form.details.facilities] }
-    default:
-      return {}
-  }
-}
-
-function resetForm() {
-  clearTimeout(draftSaveTimer)
-  clearReportDraft()
-  draftStatus.value = ''
-  form.title = ''
-  form.description = ''
-  form.severity = 'sedang'
-  form.lat = null
-  form.lng = null
-  form.anonymous = false
-  form.imageUrl = ''
-  photoBusy.value = false
-  turnstileToken.value = ''
-  turnstileRef.value?.reset?.()
-  ui.draft = null
-}
-
-function handleResetDraft() {
-  resetForm()
-  toast(t('draft.resetDone'), 'info')
-}
-
-async function onPhotoSelected(e) {
-  const file = e.target?.files?.[0]
-  if (!file) return
-  photoBusy.value = true
-  errorMsg.value = ''
-  try {
-    const res = await processAndUploadImage(file, {
-      folder: 'reports',
-      uid: authState.user?.uid || 'citizen',
-    })
-    form.imageUrl = res.url
-  } catch (err) {
-    const code = err?.code || ''
-    if (code === 'invalid-image-type' || code === 'invalid-image-file') {
-      errorMsg.value = t('report.errPhotoType')
-    } else if (code === 'image-too-large') {
-      errorMsg.value = t('report.errPhotoSize')
-    } else {
-      errorMsg.value = t('app.error')
-    }
-  } finally {
-    if (e.target) e.target.value = ''
-    photoBusy.value = false
-  }
-}
-
-function mapSubmitError(e) {
-  const code = e?.code || e?.message || ''
-  if (code === 'turnstile-failed') return t('report.errCaptchaFail')
-  if (code === 'rate-limited') return t('report.errCooldown', { s: e?.retryAfter || 15 })
-  if (code === 'outside-depok') return t('report.errLocation')
-  if (code === 'server-firebase-admin-not-configured') return t('report.errServerAdmin')
-  return e?.message || t('app.error')
-}
-
-async function submit() {
-  errorMsg.value = ''
-  if (!authState.user) return
-
-  const sinceLast = Math.floor((Date.now() - lastSubmitAt.value) / 1000)
-  if (lastSubmitAt.value && sinceLast < 15) {
-    errorMsg.value = t('report.errCooldown', { s: 15 - sinceLast })
-    return
-  }
-
-  if (form.title.trim().length < 5) {
-    errorMsg.value = t('report.errTitle')
-    return
-  }
-  if (!inDepok(form.lat, form.lng)) {
-    errorMsg.value = t('report.errLocation')
-    return
-  }
-  if (!turnstileToken.value) {
-    errorMsg.value = t('report.errCaptcha')
-    return
-  }
-
-  busy.value = true
-  try {
-    const lat = isSafety.value ? blurCoord(form.lat) : form.lat
-    const lng = isSafety.value ? blurCoord(form.lng) : form.lng
-
-    const payload = {
-      title: form.title.trim(),
-      description: form.description.trim(),
-      category: form.category,
-      district: form.district,
-      region: regionOf(form.district),
-      severity: form.severity,
-      lat,
-      lng,
-      anonymous: isSafety.value ? true : Boolean(form.anonymous),
-      details: buildCategoryDetails(),
-      imageUrl: form.imageUrl || '',
-    }
-
-    const newId = await api.createReport(payload, authState.user, turnstileToken.value)
-    lastSubmitAt.value = Date.now()
-    if (store.hasMore) refreshCounts(undefined, { force: true })
-    toast(
-      t('report.successPending'),
-      'success',
-      7500,
-      authState.isAdmin
-        ? null
-        : {
-            to: '/dashboard',
-            label: lang.value === 'en' ? 'My Dashboard →' : 'Dashboard Saya →',
-          },
-    )
-    resetForm()
-    ui.reportModalOpen = false
-    if (authState.isAdmin) {
-      selectItem('report', newId, true, { lat, lng })
-    }
-  } catch (e) {
-    console.error(e)
-    errorMsg.value = mapSubmitError(e)
-    turnstileToken.value = ''
-    turnstileRef.value?.reset?.()
-  } finally {
-    busy.value = false
-  }
-}
 </script>
 
 <template>
@@ -432,7 +81,6 @@ async function submit() {
 
       <h3 id="report-modal-title" class="font-display font-bold text-xl mb-2">{{ t('report.title') }}</h3>
 
-      <!-- Gate Login dengan Verifikasi Turnstile -->
       <div v-if="!authState.user" class="py-4 space-y-4">
         <p class="text-sm text-base-content/85 leading-relaxed">
           {{ t('report.needLoginDesc') }}
@@ -473,15 +121,12 @@ async function submit() {
         </button>
       </div>
 
-      <!-- Form Warga -->
       <form v-else class="space-y-4 mt-2" @submit.prevent="submit">
-        <!-- Info Pre-Moderasi Anti-Spam -->
         <div role="note" class="alert alert-info py-2 px-3 text-xs bg-info/10 text-info border-info/30">
           <ShieldCheck class="w-4 h-4 shrink-0" />
           <span>{{ t('report.moderationNotice') }}</span>
         </div>
 
-        <!-- Status Draf Otomatis Offline -->
         <div
           v-if="draftStatus"
           data-testid="report-draft-status"
@@ -499,7 +144,7 @@ async function submit() {
             {{ t('draft.resetBtn') }}
           </button>
         </div>
-        <!-- Pilih Kategori -->
+
         <fieldset class="space-y-1.5">
           <legend class="text-xs font-mono uppercase text-base-content/80 block">{{ t('report.category') }}</legend>
           <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
@@ -522,84 +167,27 @@ async function submit() {
           </div>
         </fieldset>
 
-        <!-- Peringatan privasi kategori Keamanan -->
         <div v-if="isSafety" role="note" class="alert alert-error py-2 px-3 text-xs bg-error/10 text-error border-error/30">
           <ShieldAlert class="w-4 h-4 shrink-0" />
           <span>{{ t('report.anonForced') }}</span>
         </div>
 
-        <!-- Lokasi (GPS atau Klik Peta) -->
-        <div class="space-y-1.5">
-          <span class="text-xs font-mono uppercase text-base-content/80 block">{{ t('report.location') }}</span>
-          <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-            <button type="button" class="btn btn-sm btn-outline gap-1.5" :disabled="locating" @click="useGpsLocation">
-              <Crosshair class="w-3.5 h-3.5 shrink-0" />
-              <span class="truncate">{{ locating ? t('radar.locating') : t('report.useGps') }}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="report-pick-map-btn"
-              class="btn btn-sm btn-outline btn-primary gap-1.5"
-              @click="handlePickMap"
-            >
-              <MapPin class="w-3.5 h-3.5 shrink-0" />
-              <span class="truncate">{{ inlinePickerOpen && !isOnHomeMap ? t('app.close') : t('report.pickMap') }}</span>
-            </button>
-          </div>
-          <AdminMapPicker
-            v-if="inlinePickerOpen && !isOnHomeMap && ui.reportModalOpen"
-            data-testid="report-inline-map-picker"
-            :lat="form.lat"
-            :lng="form.lng"
-            @update:coords="onInlineCoords"
-            @detected-district="(d) => { form.district = d }"
-          />
-          <div v-if="form.lat != null" class="text-xs font-mono bg-base-200 px-3 py-1.5 rounded-md flex flex-wrap items-center justify-between gap-2">
-            <span>{{ form.lat.toFixed(5) }}, {{ form.lng.toFixed(5) }}</span>
-            <span class="text-primary font-sans font-semibold">{{ form.district }}</span>
-          </div>
-          <div v-else class="text-xs text-base-content/75">{{ t('report.noLocation') }}</div>
+        <ReportLocationPicker
+          :lat="form.lat"
+          :lng="form.lng"
+          :district="form.district"
+          :locating="locating"
+          :inline-picker-open="inlinePickerOpen"
+          :is-on-home-map="isOnHomeMap"
+          :modal-open="ui.reportModalOpen"
+          :nearby-duplicates="nearbyDuplicates"
+          @use-gps="useGpsLocation"
+          @pick-map="handlePickMap"
+          @inline-coords="onInlineCoords"
+          @detected-district="(d) => { form.district = d }"
+          @jump-duplicate="jumpToDuplicate"
+        />
 
-          <!-- Peringatan deteksi laporan duplikat terdekat (<= 150 m) -->
-          <div
-            v-if="nearbyDuplicates.length"
-            data-testid="report-duplicate-warning"
-            role="note"
-            class="rounded-xl border border-warning/40 bg-warning/10 p-3 space-y-2 text-xs"
-          >
-            <div class="flex items-start gap-2">
-              <AlertTriangle class="w-4 h-4 text-warning shrink-0 mt-0.5" />
-              <div class="space-y-0.5">
-                <p class="font-semibold text-base-content">{{ t('report.dupTitle') }}</p>
-                <p class="text-[11px] text-base-content/80 leading-relaxed">{{ t('report.dupDesc') }}</p>
-              </div>
-            </div>
-            <div class="space-y-1.5">
-              <div
-                v-for="dup in nearbyDuplicates"
-                :key="dup.id"
-                class="flex items-center justify-between gap-2 bg-base-100/90 border border-base-300 rounded-lg px-2.5 py-1.5"
-              >
-                <div class="min-w-0">
-                  <div class="font-semibold truncate">{{ dup.title }}</div>
-                  <div class="text-[11px] font-mono text-base-content/70">
-                    {{ t('report.dupDist', { m: dup.distMeters }) }} · +{{ dup.upvotes || 1 }}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  data-testid="report-duplicate-jump-btn"
-                  class="btn btn-xs btn-warning shrink-0"
-                  @click="jumpToDuplicate(dup)"
-                >
-                  {{ t('report.dupAction') }}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Judul & Kecamatan -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="sm:col-span-2">
             <label for="sg-report-title" class="text-xs font-mono uppercase text-base-content/80 block mb-1">
@@ -626,7 +214,6 @@ async function submit() {
           </div>
         </div>
 
-        <!-- Tingkat keparahan + Deskripsi -->
         <fieldset>
           <legend class="text-xs font-mono uppercase text-base-content/80 block mb-1">{{ t('severity.label') }}</legend>
           <div class="join w-full">
@@ -658,58 +245,21 @@ async function submit() {
           />
         </div>
 
-        <!-- Field Dinamis per Kategori -->
         <ReportCategoryFields
           :category="form.category"
           :details="form.details"
           @patch="(p) => Object.assign(form.details, p)"
         />
 
-        <!-- Lampiran Foto Bukti (Opsional) -->
-        <div class="space-y-1.5">
-          <span class="text-xs font-mono uppercase text-base-content/80 block">{{ t('report.photoLabel') }}</span>
-          <input
-            ref="fileInputRef"
-            data-testid="report-photo-input"
-            type="file"
-            :accept="ALLOWED_IMAGE_MIMES.join(',')"
-            class="hidden"
-            @change="onPhotoSelected"
-          />
-          <div
-            v-if="form.imageUrl"
-            class="inline-flex items-start gap-3 p-2 rounded-xl border border-base-300 bg-base-200/40"
-          >
-            <img
-              :src="form.imageUrl"
-              :alt="form.title || t('report.photoLabel')"
-              class="w-24 h-24 rounded-lg object-cover border border-base-300"
-            />
-            <button
-              type="button"
-              data-testid="report-photo-remove"
-              class="btn btn-xs btn-ghost text-error gap-1"
-              @click="form.imageUrl = ''"
-            >
-              <Trash2 class="w-3.5 h-3.5" />
-              <span>{{ t('report.photoRemove') }}</span>
-            </button>
-          </div>
-          <div v-else class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              class="btn btn-sm btn-outline gap-1.5"
-              :disabled="photoBusy || busy"
-              @click="fileInputRef?.click()"
-            >
-              <ImagePlus class="w-4 h-4" />
-              <span>{{ photoBusy ? t('report.photoProcessing') : t('report.photoPick') }}</span>
-            </button>
-          </div>
-          <p class="text-[11px] text-base-content/70">{{ t('report.photoHint') }}</p>
-        </div>
+        <ReportPhotoUploader
+          :image-url="form.imageUrl"
+          :title="form.title"
+          :photo-busy="photoBusy"
+          :busy="busy"
+          @file-selected="handlePhotoFile"
+          @remove="form.imageUrl = ''"
+        />
 
-        <!-- Opsi Anonim -->
         <div v-if="!isSafety" class="flex flex-wrap items-center justify-end gap-3">
           <label class="flex items-center gap-2 text-xs cursor-pointer">
             <input v-model="form.anonymous" type="checkbox" class="checkbox checkbox-xs checkbox-primary" />
@@ -717,7 +267,6 @@ async function submit() {
           </label>
         </div>
 
-        <!-- Cloudflare Turnstile -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-mono uppercase text-base-content/80">{{ t('report.captcha') }}</span>

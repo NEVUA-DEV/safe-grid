@@ -22,18 +22,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint, Test & Production Build
+      - name: Lint, Typecheck, Unit Tests & Production Build
         run: npm run check
 
-      - name: Verify bundle isolation & PWA precache integrity
+      - name: Audit EP-07 First-Load Bundle (<160 kB gzipped) & PWA Precache Integrity
         run: |
           node -e "
             const fs = require('node:fs');
+            const zlib = require('node:zlib');
             const html = fs.readFileSync('dist/index.html', 'utf8');
             const sw = fs.readFileSync('dist/sw.js', 'utf8');
-            if (/vendor-chart/i.test(html)) {
-              console.error('FAIL: vendor-chart leaked into dist/index.html');
-              process.exit(1);
+            for (const banned of ['vendor-chart', 'vendor-firestore', 'vendor-firebase', 'depok-facilities']) {
+              if (html.includes(banned)) {
+                console.error('FAIL:', banned, 'leaked into dist/index.html');
+                process.exit(1);
+              }
             }
             const refs = [...html.matchAll(/(?:src|href)=[\"'](\\/assets\\/[^\"'\\s>]+)[\"']/g)].map((m) => m[1]);
             const missing = refs.filter((asset) => !sw.includes(asset));
@@ -41,5 +44,64 @@ jobs:
               console.error('FAIL: index.html assets missing from dist/sw.js PRECACHE_URLS:', missing);
               process.exit(1);
             }
-            console.log('OK: verified', refs.length, 'initial assets precached and vendor-chart isolated.');
+            const jsRefs = refs.filter((r) => r.endsWith('.js'));
+            const homeChunk = fs.readdirSync('dist/assets').find((f) => /^HomeView-.*\.js$/.test(f));
+            const mapChunk = fs.readdirSync('dist/assets').find((f) => /^vendor-map-.*\.js$/.test(f));
+            const initialJsFiles = [...jsRefs, ...(homeChunk ? ['/assets/' + homeChunk] : []), ...(mapChunk ? ['/assets/' + mapChunk] : [])];
+            const totalGzipBytes = initialJsFiles.reduce((acc, rel) => acc + zlib.gzipSync(fs.readFileSync('dist' + rel)).length, 0);
+            const totalKb = Number((totalGzipBytes / 1024).toFixed(2));
+            console.log('OK: verified', refs.length, 'precached shell assets; First-Load / JS gzip =', totalKb, 'kB');
+            if (totalKb >= 160) {
+              console.error('FAIL: First-Load / JS gzip exceeded 160 kB budget:', totalKb);
+              process.exit(1);
+            }
           "
+
+  rules-emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 21 (for Firebase Firestore Emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies & Firebase CLI
+        run: |
+          npm ci
+          npm install -g firebase-tools
+
+      - name: Run Firestore Security Rules Emulator Tests
+        run: npm run test:rules
+
+  e2e-playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies & Playwright Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Build production app
+        run: npm run build
+
+      - name: Run Playwright E2E (Desktop 1280x800 & Mobile 360x640)
+        run: npm run test:e2e
