@@ -3,9 +3,15 @@ import { CATEGORY_IDS, A11Y_TAGS } from '@/config/categories'
 import { RADAR_PRESET_MAP, RADAR_PRESETS } from '@/config/radarPresets'
 import { guessDistrict } from '@/utils/geo'
 
-export const toasts = reactive([])
+export const toasts = reactive(/** @type {any[]} */ ([]))
 let toastId = 0
 
+/**
+ * @param {string} message
+ * @param {string} [type]
+ * @param {number} [ms]
+ * @param {any} [action]
+ */
 export function toast(message, type = 'info', ms = 3500, action = null) {
   const id = ++toastId
   toasts.push({ id, message, type, action })
@@ -64,15 +70,15 @@ export const ui = reactive({
     categories: [...CATEGORY_IDS],
     status: 'aktif',
     district: '',
-    a11y: [],
+    a11y: /** @type {string[]} */ ([]),
     mine: false,
   },
 
-  selected: null,
+  selected: /** @type {any} */ (null),
   mapInteracted: false,
 
   reportModalOpen: false,
-  draft: null,
+  draft: /** @type {any} */ (null),
   pickMode: false,
   radarPickMode: false,
 
@@ -86,15 +92,15 @@ export const ui = reactive({
 
   radar: {
     active: false,
-    lat: null,
-    lng: null,
+    lat: /** @type {number | null} */ (null),
+    lng: /** @type {number | null} */ (null),
     radiusKm: 1,
     simulated: false,
     label: '',
     presetId: 'margonda',
   },
 
-  flyTo: null,
+  flyTo: /** @type {any} */ (null),
 })
 
 export function setTheme(next) {
@@ -221,6 +227,10 @@ export function closeGuidedTour() {
   ui.tourStep = 0
 }
 
+/**
+ * @param {string | { lat: number, lng: number, label?: string, presetId?: string }} [target]
+ * @param {number | null} [radiusKm]
+ */
 export function activateRadarSimulation(target = 'margonda', radiusKm = null) {
   let lat
   let lng

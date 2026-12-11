@@ -19,7 +19,7 @@ import facilitiesData from '@/data/depokFacilities.json'
 import { DEPOK_BOUNDS, validateAndSanitizeFacility } from '../shared/depokBoundary.js'
 import { inDepok, directionsUrl, facilityDirectionsUrl, resolveNavCoords, osmUrl } from '@/utils/geo'
 import { api } from '@/lib/api'
-import { store, startDataSync, findFacility } from '@/stores/data'
+import { store, startDataSync, ensureFacilitiesLoaded, findFacility } from '@/stores/data'
 import { ui, selectItem, clearSelection } from '@/stores/ui'
 import DetailPanel from '@/components/DetailPanel.vue'
 
@@ -139,6 +139,7 @@ describe('DetailPanel field-audit sync and Google Maps directions button', () =>
     api.reset()
     store.error = null
     startDataSync()
+    await ensureFacilitiesLoaded()
     await new Promise((r) => setTimeout(r, 60))
     await flushPromises()
   })

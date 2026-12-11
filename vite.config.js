@@ -321,7 +321,6 @@ export function resolveManualChunk(id) {
     if (/\/node_modules\/@?firebase\/firestore/.test(norm)) return 'vendor-firestore'
     if (/\/node_modules\/@?firebase\//.test(norm)) return 'vendor-firebase'
     if (/\/node_modules\/leaflet(\.markercluster)?\//.test(norm)) return 'vendor-map'
-    if (/\/node_modules\/lucide-vue-next\//.test(norm)) return 'vendor-icons'
   }
   if (norm.includes('depokFacilities.json')) return 'depok-facilities'
 }

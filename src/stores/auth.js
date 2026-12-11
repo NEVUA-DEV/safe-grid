@@ -4,7 +4,7 @@ import { toast } from './ui'
 import { t } from '@/lib/i18n'
 
 const state = reactive({
-  user: null,
+  user: /** @type {any} */ (null),
   isAdmin: false,
   adminRole: '',
   ready: false,
@@ -50,7 +50,8 @@ async function wrap(fn, okMsg, showErrorToast = true) {
     if (okMsg) toast(okMsg, 'success')
     return true
   } catch (e) {
-    state.lastError = e?.code || e?.message || 'unknown-error'
+    const err = /** @type {any} */ (e)
+    state.lastError = err?.code || err?.message || 'unknown-error'
     console.error(e)
     if (showErrorToast) {
       toast(`${t('toast.loginFail')}: ${state.lastError}`, 'error')
