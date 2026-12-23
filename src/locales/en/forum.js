@@ -87,7 +87,7 @@ export default {
   "events": {
     "badge": "Depok Community & City Agenda",
     "title": "Depok City Events & Activities",
-    "subtitle": "Explore community events, mobile public services, blood drives, MSME bazaars, and green initiatives across Depok — with live nearby safety & transit checks.",
+    "subtitle": "Explore community events, mobile public services, blood drives, MSME bazaars, and green initiatives across Depok with live nearby safety & transit checks.",
     "kpiUpcoming": "Upcoming",
     "kpiOngoing": "Happening Now",
     "kpiFree": "Free Events",

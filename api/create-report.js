@@ -8,6 +8,8 @@ import {
   createVerifiedReportInFirestore,
   cancelPendingReportInFirestore,
 } from '../shared/firebaseServerRest.js'
+import { verifyAdminCaller } from '../shared/adminAccountsServer.js'
+import { getClientIp, readJsonBody, setNoStoreHeaders } from '../shared/requestHelpers.js'
 
 /** @param {{ method?: string, headers?: Record<string, any>, body?: Record<string, any>, query?: Record<string, any>, ip?: string, env?: Record<string, any>, fetchImpl?: typeof fetch }} opts */
 export async function handleCreateReport({
@@ -30,8 +32,14 @@ export async function handleCreateReport({
   if (!authCheck.ok) {
     return { status: authCheck.status, payload: { success: false, error: authCheck.error } }
   }
-  if (authCheck.isAnonymous && !authCheck.customClaims?.admin) {
-    return { status: 403, payload: { success: false, error: 'anonymous-not-allowed' } }
+  if (authCheck.isAnonymous) {
+    if (!authCheck.customClaims?.admin) {
+      return { status: 403, payload: { success: false, error: 'anonymous-not-allowed' } }
+    }
+    const adminCheck = await verifyAdminCaller({ headers, env, fetchImpl })
+    if (!adminCheck.ok) {
+      return { status: 403, payload: { success: false, error: adminCheck.error || 'admin-forbidden' } }
+    }
   }
 
   if (method === 'DELETE') {
@@ -63,7 +71,13 @@ export async function handleCreateReport({
   }
 
   const turnstileToken = body?.turnstileToken
-  const turnstileRes = await verifyTurnstileToken({ token: turnstileToken, ip, env, fetchImpl })
+  const turnstileRes = await verifyTurnstileToken({
+    token: turnstileToken,
+    ip,
+    env,
+    expectedAction: 'create_report',
+    fetchImpl,
+  })
   if (!turnstileRes.success) {
     return {
       status: turnstileRes.status,
@@ -114,16 +128,17 @@ export async function handleCreateReport({
 }
 
 export default async function handler(req, res) {
-  const ip =
-    (typeof req.headers?.['x-forwarded-for'] === 'string' && req.headers['x-forwarded-for'].split(',')[0].trim()) ||
-    req.socket?.remoteAddress ||
-    ''
+  setNoStoreHeaders(res)
+  const parsed = readJsonBody(req)
+  if (!parsed.ok) {
+    return res.status(400).json({ success: false, error: parsed.error })
+  }
   const result = await handleCreateReport({
     method: req.method,
     headers: req.headers,
-    body: req.body,
+    body: parsed.body,
     query: req.query,
-    ip,
+    ip: getClientIp(req),
     env: process.env,
   })
   return res.status(result.status).json(result.payload)

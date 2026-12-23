@@ -1,9 +1,8 @@
 import { doc, getDoc } from 'firebase/firestore'
 
 /**
- * Modul pembacaan foto secara lazy-fetch dari koleksi terpisah (/reportPhotos & /forumPhotos)
- * agar dokumen daftar utama (/reports & /forumThreads) tetap super ringan (< 45 KB untuk 100 item)
- * tanpa memerlukan Firebase Storage berbayar.
+ * Modul pembacaan foto lazy-fetch dari koleksi terpisah (/reportPhotos & /forumPhotos)
+ * agar dokumen daftar utama (/reports & /forumThreads) tetap ringkas.
  */
 export function createPhotosDb({ db }) {
   return {

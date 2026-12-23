@@ -48,10 +48,11 @@ export const usersDb = {
       const code = /** @type {any} */ (e)?.code
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         await signInWithRedirect(a, googleProvider)
-        return
+        return 'redirect'
       }
       throw e
     }
+    return 'popup'
   },
 
   async signInAdmin(username, password, turnstileToken) {
@@ -89,42 +90,19 @@ export const usersDb = {
   async getAdminProfile(userId) {
     if (!userId || !db) return { isAdmin: false, role: '' }
     const allowedRoles = ['superadmin', 'moderator', 'operator']
-    let docStatus = null
-    let docRole = ''
     try {
       const snap = await getDoc(doc(db, 'admins', userId))
-      if (snap.exists()) {
-        const data = snap.data() || {}
-        docStatus = data.active !== false
-        docRole = allowedRoles.includes(data.role) ? data.role : 'moderator'
-      }
+      if (!snap.exists()) return { isAdmin: false, role: '' }
+      const data = snap.data() || {}
+      if (data.active === false) return { isAdmin: false, role: '' }
+      const role = allowedRoles.includes(data.role) ? data.role : 'moderator'
+      return { isAdmin: true, role }
     } catch {
-      /* lanjut cek custom claim */
+      return { isAdmin: false, role: '' }
     }
-    if (docStatus === false) return { isAdmin: false, role: '' }
-    if (docStatus === true) return { isAdmin: true, role: docRole || 'moderator' }
-
-    try {
-      const currentUser = auth?.currentUser
-      if (currentUser && currentUser.uid === userId) {
-        const tokenRes = await currentUser.getIdTokenResult()
-        if (tokenRes?.claims?.admin === true) {
-          const claimRole = String(tokenRes.claims.role || '')
-          return { isAdmin: true, role: allowedRoles.includes(claimRole) ? claimRole : 'superadmin' }
-        }
-        const freshRes = await currentUser.getIdTokenResult(true)
-        if (freshRes?.claims?.admin === true) {
-          const claimRole = String(freshRes.claims.role || '')
-          return { isAdmin: true, role: allowedRoles.includes(claimRole) ? claimRole : 'superadmin' }
-        }
-      }
-    } catch {
-      /* abaikan */
-    }
-    return { isAdmin: false, role: '' }
   },
 
-  /** Preferensi notifikasi warga (FCM Web Push & Email fallback — EP-09) */
+  /** Preferensi notifikasi warga (FCM Web Push & Email fallback) */
   async getNotificationPrefs(uid) {
     if (!uid || !db) return { pushEnabled: false, emailEnabled: false, fcmTokens: [], email: '' }
     const snap = await getDoc(doc(db, 'user_notification_prefs', uid))

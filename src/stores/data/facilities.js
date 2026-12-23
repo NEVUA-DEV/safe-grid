@@ -3,7 +3,7 @@ import { regionOf } from '@/config/districts'
 import { FACILITY_TYPE_MAP } from '@/config/categories'
 
 /**
- * Factory pengelola dataset 88 fasilitas Kota Depok (lazy dynamic import EP-07)
+ * Pengelola dataset 88 fasilitas Kota Depok (lazy dynamic import)
  * dan penggabungan override/custom dari Firestore admin.
  */
 export function createFacilitiesManager(store) {

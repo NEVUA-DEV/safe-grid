@@ -10,7 +10,9 @@ import {
   forumPreview,
 } from './depokBoundary.js'
 import { toFirestoreValue, fromFirestoreFields } from './firebaseServerRest.js'
+import { fetchWithTimeout, isAllowedAvatarUrl } from './requestHelpers.js'
 
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
 const COOLDOWN_MS = 4_000
 const HOURLY_WINDOW_MS = 60 * 60 * 1000
 const HOURLY_LIMIT = 30
@@ -115,7 +117,7 @@ export async function createForumThreadInFirestore({
   const isInlinePhoto = rawImg.startsWith('data:image/')
   const hasPhoto = Boolean(rawImg)
   const authorName = String(user.displayName || 'Warga Depok').slice(0, 80)
-  const authorPhoto = String(user.photoURL || '').slice(0, 500)
+  const authorPhoto = isAllowedAvatarUrl(user.photoURL) ? String(user.photoURL).trim().slice(0, 500) : ''
 
   /** @type {any[]} */
   const writes = [
@@ -216,11 +218,39 @@ export async function createForumReplyInFirestore({
   const thread = fromFirestoreFields(threadDoc.fields)
   if (thread.locked === true) return { ok: false, status: 403, error: 'thread-locked' }
 
+  let resolvedReplyToId = ''
+  let resolvedReplyToAuthorUid = ''
+  let resolvedReplyToAuthorName = ''
+  if (cleanReply.replyToReplyId) {
+    if (!SAFE_ID_RE.test(cleanReply.replyToReplyId)) {
+      return { ok: false, status: 400, error: 'invalid-reply-target' }
+    }
+    const targetRes = await fetchWithTimeout(
+      fetchImpl,
+      `${apiBase}/forumThreads/${encodeURIComponent(cleanThreadId)}/replies/${encodeURIComponent(cleanReply.replyToReplyId)}`,
+      { method: 'GET', headers: { Authorization: authHeader.Authorization } },
+      8000,
+    )
+    if (targetRes.status === 404) {
+      return { ok: false, status: 404, error: 'reply-target-not-found' }
+    }
+    if (!targetRes.ok) {
+      return { ok: false, status: 502, error: 'firestore-read-failed' }
+    }
+    const targetDoc = await targetRes.json().catch(() => ({}))
+    const targetReply = fromFirestoreFields(targetDoc.fields)
+    resolvedReplyToId = cleanReply.replyToReplyId
+    resolvedReplyToAuthorUid =
+      typeof targetReply.authorUid === 'string' && SAFE_ID_RE.test(targetReply.authorUid)
+        ? targetReply.authorUid
+        : ''
+    resolvedReplyToAuthorName = String(targetReply.authorName || '').slice(0, 80)
+  }
+
   const replyId = genId('rep')
   const authorName = String(user.displayName || 'Warga Depok').slice(0, 80)
-  const authorPhoto = String(user.photoURL || '').slice(0, 500)
+  const authorPhoto = isAllowedAvatarUrl(user.photoURL) ? String(user.photoURL).trim().slice(0, 500) : ''
   const preview = forumPreview(cleanReply.body)
-  const nextReplyCount = (Number(thread.replyCount) || 0) + 1
 
   /** @type {any[]} */
   const writes = [
@@ -229,9 +259,9 @@ export async function createForumReplyInFirestore({
         name: `${baseDocPath}/forumThreads/${cleanThreadId}/replies/${replyId}`,
         fields: {
           body: toFirestoreValue(cleanReply.body),
-          replyToReplyId: toFirestoreValue(cleanReply.replyToReplyId || ''),
-          replyToAuthorUid: toFirestoreValue(cleanReply.replyToAuthorUid || ''),
-          replyToAuthorName: toFirestoreValue(cleanReply.replyToAuthorName || ''),
+          replyToReplyId: toFirestoreValue(resolvedReplyToId),
+          replyToAuthorUid: toFirestoreValue(resolvedReplyToAuthorUid),
+          replyToAuthorName: toFirestoreValue(resolvedReplyToAuthorName),
           authorUid: toFirestoreValue(user.uid),
           authorName: toFirestoreValue(authorName),
           authorPhoto: toFirestoreValue(authorPhoto),
@@ -244,27 +274,31 @@ export async function createForumReplyInFirestore({
       update: {
         name: `${baseDocPath}/forumThreads/${cleanThreadId}`,
         fields: {
-          replyCount: toFirestoreValue(nextReplyCount),
           lastReplyByName: toFirestoreValue(authorName),
           lastReplyPreview: toFirestoreValue(preview),
           lastReplyId: toFirestoreValue(replyId),
         },
       },
-      updateMask: { fieldPaths: ['replyCount', 'lastReplyByName', 'lastReplyPreview', 'lastReplyId'] },
-      updateTransforms: [{ fieldPath: 'lastActivityAt', setToServerValue: 'REQUEST_TIME' }],
-      currentDocument: threadDoc.updateTime ? { updateTime: threadDoc.updateTime } : { exists: true },
+      updateMask: { fieldPaths: ['lastReplyByName', 'lastReplyPreview', 'lastReplyId'] },
+      updateTransforms: [
+        { fieldPath: 'replyCount', increment: { integerValue: '1' } },
+        { fieldPath: 'lastActivityAt', setToServerValue: 'REQUEST_TIME' },
+      ],
+      currentDocument: { exists: true },
     },
     cool.write,
   ]
 
   const notifTargets = []
-  if (cleanReply.replyToAuthorUid && cleanReply.replyToAuthorUid !== user.uid) {
-    notifTargets.push({ uid: cleanReply.replyToAuthorUid, type: 'reply_comment' })
+  if (resolvedReplyToAuthorUid && resolvedReplyToAuthorUid !== user.uid && SAFE_ID_RE.test(resolvedReplyToAuthorUid)) {
+    notifTargets.push({ uid: resolvedReplyToAuthorUid, type: 'reply_comment' })
   }
-  if (thread.authorUid && thread.authorUid !== user.uid && thread.authorUid !== cleanReply.replyToAuthorUid) {
-    notifTargets.push({ uid: thread.authorUid, type: 'reply_thread' })
+  const threadOwnerUid = typeof thread.authorUid === 'string' && SAFE_ID_RE.test(thread.authorUid) ? thread.authorUid : ''
+  if (threadOwnerUid && threadOwnerUid !== user.uid && threadOwnerUid !== resolvedReplyToAuthorUid) {
+    notifTargets.push({ uid: threadOwnerUid, type: 'reply_thread' })
   }
   for (const nt of notifTargets) {
+    if (!SAFE_ID_RE.test(nt.uid)) continue
     const notifId = genId('ntf')
     writes.push({
       update: {
@@ -334,29 +368,43 @@ export async function updateCrowdPulseInFirestore({
   if (!cool.ok) return cool
 
   let nextCount = 1
+  let sameFreshStatus = false
   if (prevRes.ok) {
     const prevDoc = await prevRes.json().catch(() => ({}))
     const prev = fromFirestoreFields(prevDoc.fields)
     const prevMs = typeof prev.updatedAt === 'number' ? prev.updatedAt : Date.parse(String(prev.updatedAt || '')) || 0
     if (prev.status === cleanStatus && prevMs && Date.now() - prevMs < PULSE_FRESH_MS) {
+      sameFreshStatus = true
       nextCount = Math.min(10_000, (Number(prev.count) || 1) + 1)
     }
   }
 
-  /** @type {any[]} */
-  const writes = [
-    {
-      update: {
-        name: `${baseDocPath}/facilityPulse/${cleanFacId}`,
-        fields: {
-          status: toFirestoreValue(cleanStatus),
-          count: toFirestoreValue(nextCount),
+  /** @type {any} */
+  const pulseWrite = sameFreshStatus
+    ? {
+        update: {
+          name: `${baseDocPath}/facilityPulse/${cleanFacId}`,
+          fields: { status: toFirestoreValue(cleanStatus) },
         },
-      },
-      updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
-    },
-    cool.write,
-  ]
+        updateMask: { fieldPaths: ['status'] },
+        updateTransforms: [
+          { fieldPath: 'count', increment: { integerValue: '1' } },
+          { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
+        ],
+        currentDocument: { exists: true },
+      }
+    : {
+        update: {
+          name: `${baseDocPath}/facilityPulse/${cleanFacId}`,
+          fields: {
+            status: toFirestoreValue(cleanStatus),
+            count: toFirestoreValue(1),
+          },
+        },
+        updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+      }
+
+  const writes = [pulseWrite, cool.write]
 
   const commitRes = await fetchImpl(`${apiBase}:commit`, {
     method: 'POST',

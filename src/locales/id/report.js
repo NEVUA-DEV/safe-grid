@@ -37,6 +37,8 @@ export default {
     "errCaptchaFail": "Verifikasi anti-bot gagal atau ditolak server. Coba lagi.",
     "errServerAdmin": "Server pelaporan belum dikonfigurasi dengan kredensial Firebase Service Account.",
     "errCooldown": "Tunggu {s} detik sebelum mengirim laporan lagi.",
+    "errHourlyQuota": "Batas 10 laporan per jam tercapai. Coba lagi beberapa saat lagi.",
+    "errDailyQuota": "Batas 30 laporan per hari tercapai. Coba lagi besok.",
     "peakTime": "Jam rawan",
     "peak": {
       "pagi": "Pagi (berangkat kerja)",

@@ -4,8 +4,13 @@
  */
 
 import { geohashForLocation } from 'geofire-common'
+import { fetchWithTimeout } from './requestHelpers.js'
 
 const tokenCache = new Map()
+const REPORT_HOURLY_WINDOW_MS = 60 * 60 * 1000
+const REPORT_HOURLY_LIMIT = 10
+const REPORT_DAILY_WINDOW_MS = 24 * 60 * 60 * 1000
+const REPORT_DAILY_LIMIT = 30
 
 export function getFirebaseApiKey(env = {}) {
   return env.FIREBASE_API_KEY || env.VITE_FIREBASE_API_KEY || ''
@@ -89,11 +94,16 @@ export async function createGoogleAccessToken(
   body.append('grant_type', 'urn:ietf:params:oauth:grant-type:jwt-bearer')
   body.append('assertion', assertion)
 
-  const res = await fetchImpl('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-  })
+  const res = await fetchWithTimeout(
+    fetchImpl,
+    'https://oauth2.googleapis.com/token',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    },
+    8000,
+  )
   const data = await res.json()
   if (!res.ok || !data.access_token) {
     throw new Error(data?.error_description || data?.error || 'google-oauth-failed')
@@ -143,14 +153,22 @@ export async function verifyFirebaseIdToken(idToken, apiKey, fetchImpl = globalT
   if (!apiKey) {
     return { ok: false, status: 503, error: 'firebase-api-key-not-configured' }
   }
-  const res = await fetchImpl(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    },
-  )
+  let res
+  try {
+    res = await fetchWithTimeout(
+      fetchImpl,
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      },
+      8000,
+    )
+  } catch (err) {
+    console.error('[auth] verifyFirebaseIdToken network error:', err)
+    return { ok: false, status: 502, error: 'auth-verify-failed' }
+  }
   const data = await res.json().catch(() => ({}))
   const user = data?.users?.[0]
   if (!res.ok || !user?.localId) {
@@ -167,13 +185,60 @@ export async function verifyFirebaseIdToken(idToken, apiKey, fetchImpl = globalT
       customClaims = {}
     }
   }
+  const providers = Array.isArray(user.providerUserInfo)
+    ? user.providerUserInfo.map((p) => String(p?.providerId || '')).filter(Boolean)
+    : []
   return {
     ok: true,
     uid: user.localId,
     email: user.email || '',
+    emailVerified: Boolean(user.emailVerified),
     displayName: user.displayName || '',
+    photoUrl: typeof user.photoUrl === 'string' ? user.photoUrl : '',
+    providers,
     customClaims,
-    isAnonymous: !user.email && (!user.providerUserInfo || user.providerUserInfo.length === 0),
+    isAnonymous: !user.email && providers.length === 0,
+  }
+}
+
+export async function revokeOrDisableFirebaseUser(
+  sa,
+  uid,
+  { disable = false, deleteUser = false } = {},
+  fetchImpl = globalThis.fetch,
+) {
+  if (!sa || !uid) return false
+  try {
+    const token = await createGoogleAccessToken(
+      sa,
+      fetchImpl,
+      'https://www.googleapis.com/auth/identitytoolkit',
+    )
+    const endpoint = deleteUser ? 'accounts:delete' : 'accounts:update'
+    const body = deleteUser
+      ? { localId: uid }
+      : {
+          localId: uid,
+          disableUser: Boolean(disable),
+          ...(disable ? { validSince: String(Math.floor(Date.now() / 1000)) } : {}),
+        }
+    const res = await fetchWithTimeout(
+      fetchImpl,
+      `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/${endpoint}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      },
+      8000,
+    )
+    return Boolean(res && res.ok)
+  } catch (err) {
+    console.warn('[auth] revoke/disable user failed:', /** @type {any} */ (err)?.message || err)
+    return false
   }
 }
 
@@ -265,23 +330,71 @@ export async function createVerifiedReportInFirestore({
   const apiBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
   const authHeader = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
 
-  let ratePrecondition = null
-  const rateRes = await fetchImpl(`${apiBase}/userRateLimits/${encodeURIComponent(uid)}`, { headers: authHeader })
+  const now = Date.now()
+  let ratePrecondition
+  let hourWindowStartIso = new Date(now).toISOString()
+  let hourCount = 1
+  let resetHourWindow = true
+  let dayWindowStartIso = new Date(now).toISOString()
+  let dayCount = 1
+  let resetDayWindow = true
+
+  const rateRes = await fetchWithTimeout(
+    fetchImpl,
+    `${apiBase}/userRateLimits/${encodeURIComponent(uid)}`,
+    { headers: authHeader },
+    8000,
+  )
   if (rateRes.status === 404) {
     ratePrecondition = { exists: false }
   } else if (rateRes.ok) {
     const rateDoc = await rateRes.json().catch(() => null)
+    const rateData = fromFirestoreFields(rateDoc?.fields)
     const ts = rateDoc?.fields?.lastReportAt?.timestampValue
     if (ts) {
-      const elapsed = Date.now() - Date.parse(ts)
+      const elapsed = now - Date.parse(ts)
       if (Number.isFinite(elapsed) && elapsed >= 0 && elapsed < cooldownMs) {
         const retryAfter = Math.ceil((cooldownMs - elapsed) / 1000)
         return { ok: false, status: 429, error: 'rate-limited', retryAfter }
       }
     }
+    const hourStartMs = typeof rateData.hourWindowStart === 'number' ? rateData.hourWindowStart : 0
+    if (hourStartMs && now - hourStartMs < REPORT_HOURLY_WINDOW_MS) {
+      const prevHour = Number.isInteger(rateData.hourCount) ? rateData.hourCount : 0
+      if (prevHour >= REPORT_HOURLY_LIMIT) {
+        return {
+          ok: false,
+          status: 429,
+          error: 'hourly-quota-exceeded',
+          retryAfter: Math.max(60, Math.ceil((REPORT_HOURLY_WINDOW_MS - (now - hourStartMs)) / 1000)),
+        }
+      }
+      resetHourWindow = false
+      hourWindowStartIso = new Date(hourStartMs).toISOString()
+      hourCount = prevHour + 1
+    }
+    const dayStartMs = typeof rateData.dayWindowStart === 'number' ? rateData.dayWindowStart : 0
+    if (dayStartMs && now - dayStartMs < REPORT_DAILY_WINDOW_MS) {
+      const prevDay = Number.isInteger(rateData.dayCount) ? rateData.dayCount : 0
+      if (prevDay >= REPORT_DAILY_LIMIT) {
+        return {
+          ok: false,
+          status: 429,
+          error: 'daily-quota-exceeded',
+          retryAfter: Math.max(300, Math.ceil((REPORT_DAILY_WINDOW_MS - (now - dayStartMs)) / 1000)),
+        }
+      }
+      resetDayWindow = false
+      dayWindowStartIso = new Date(dayStartMs).toISOString()
+      dayCount = prevDay + 1
+    }
     if (typeof rateDoc?.updateTime === 'string' && rateDoc.updateTime.trim()) {
       ratePrecondition = { updateTime: rateDoc.updateTime }
+    } else {
+      ratePrecondition = { exists: true }
     }
+  } else {
+    return { ok: false, status: 502, error: 'rate-limit-check-failed' }
   }
 
   const reportId = generateDocId()
@@ -366,9 +479,18 @@ export async function createVerifiedReportInFirestore({
     {
       update: {
         name: `${baseDocPath}/userRateLimits/${uid}`,
-        fields: {},
+        fields: {
+          hourCount: toFirestoreValue(hourCount),
+          dayCount: toFirestoreValue(dayCount),
+          ...(resetHourWindow ? {} : { hourWindowStart: { timestampValue: hourWindowStartIso } }),
+          ...(resetDayWindow ? {} : { dayWindowStart: { timestampValue: dayWindowStartIso } }),
+        },
       },
-      updateTransforms: [{ fieldPath: 'lastReportAt', setToServerValue: 'REQUEST_TIME' }],
+      updateTransforms: [
+        { fieldPath: 'lastReportAt', setToServerValue: 'REQUEST_TIME' },
+        ...(resetHourWindow ? [{ fieldPath: 'hourWindowStart', setToServerValue: 'REQUEST_TIME' }] : []),
+        ...(resetDayWindow ? [{ fieldPath: 'dayWindowStart', setToServerValue: 'REQUEST_TIME' }] : []),
+      ],
       ...(ratePrecondition ? { currentDocument: ratePrecondition } : {}),
     },
   ]
@@ -379,7 +501,6 @@ export async function createVerifiedReportInFirestore({
         name: `${baseDocPath}/reportPhotos/${reportId}`,
         fields: {
           dataUrl: toFirestoreValue(rawImageUrl),
-          authorId: toFirestoreValue(uid),
         },
       },
       updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
@@ -387,11 +508,16 @@ export async function createVerifiedReportInFirestore({
     })
   }
 
-  const commitRes = await fetchImpl(`https://firestore.googleapis.com/v1/${baseDocPath}:commit`, {
-    method: 'POST',
-    headers: authHeader,
-    body: JSON.stringify({ writes }),
-  })
+  const commitRes = await fetchWithTimeout(
+    fetchImpl,
+    `https://firestore.googleapis.com/v1/${baseDocPath}:commit`,
+    {
+      method: 'POST',
+      headers: authHeader,
+      body: JSON.stringify({ writes }),
+    },
+    8000,
+  )
   const commitData = await commitRes.json().catch(() => ({}))
   if (!commitRes.ok) {
     const errStatus = String(commitData?.error?.status || '')
@@ -401,8 +527,7 @@ export async function createVerifiedReportInFirestore({
       (errStatus === 'FAILED_PRECONDITION' ||
         errStatus === 'ABORTED' ||
         errStatus === 'ALREADY_EXISTS' ||
-        /precondition|update_time|exists/i.test(errMsg) ||
-        ratePrecondition !== null)
+        /precondition|update_time|exists/i.test(errMsg))
     if (isPreconditionFail) {
       return {
         ok: false,
@@ -487,20 +612,34 @@ export async function cancelPendingReportInFirestore({
 
   /** @type {any[]} */
   const writes = [
-    { delete: `${baseDocPath}/reports/${reportId}` },
+    {
+      delete: `${baseDocPath}/reports/${reportId}`,
+      ...(typeof reportDoc?.updateTime === 'string' && reportDoc.updateTime.trim()
+        ? { currentDocument: { updateTime: reportDoc.updateTime } }
+        : {}),
+    },
     { delete: `${baseDocPath}/reportAuthors/${reportId}` },
     { delete: `${baseDocPath}/reportPhotos/${reportId}` },
     { delete: `${baseDocPath}/reports/${reportId}/confirmations/${uid}` },
     { delete: `${baseDocPath}/userReports/${uid}/items/${reportId}` },
   ]
 
-  const commitRes = await fetchImpl(`https://firestore.googleapis.com/v1/${baseDocPath}:commit`, {
-    method: 'POST',
-    headers: authHeader,
-    body: JSON.stringify({ writes }),
-  })
+  const commitRes = await fetchWithTimeout(
+    fetchImpl,
+    `https://firestore.googleapis.com/v1/${baseDocPath}:commit`,
+    {
+      method: 'POST',
+      headers: authHeader,
+      body: JSON.stringify({ writes }),
+    },
+    8000,
+  )
   if (!commitRes.ok) {
     const commitData = await commitRes.json().catch(() => ({}))
+    const errStatus = String(commitData?.error?.status || '')
+    if (commitRes.status === 409 || errStatus === 'FAILED_PRECONDITION' || errStatus === 'ABORTED') {
+      return { ok: false, status: 409, error: 'report-not-cancellable' }
+    }
     console.error('[cancel-report] firestore commit error:', commitData)
     return { ok: false, status: 502, error: 'firestore-write-failed' }
   }

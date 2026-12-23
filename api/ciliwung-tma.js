@@ -1,19 +1,19 @@
 /**
- * Endpoint Vercel Serverless `/api/ciliwung-tma` (EP-03) dengan Edge Caching
- * (`s-maxage=300, stale-while-revalidate=600`) untuk memantau Tinggi Muka Air (TMA)
- * Sungai Ciliwung di Bendung Katulampa & Pos Pantau Depok secara gratis (Rp 0).
- * Memiliki timeout ketat 4 detik + fallback cache/degraded agar widget cuaca tetap aman.
+ * Endpoint `/api/ciliwung-tma` dengan Edge Caching untuk memantau Tinggi Muka Air (TMA)
+ * Sungai Ciliwung di Bendung Katulampa & Pos Pantau Depok.
  */
 
 const DSDA_PINTU_AIR_URL = 'https://poskobanjirdsda.jakarta.go.id/Datapintuair.json'
 const UPSTREAM_TIMEOUT_MS = 4000
+const MEMORY_CACHE_TTL_MS = 60 * 1000
+const STALE_MAX_AGE_MS = 60 * 60 * 1000
 const AFFECTED_DEPOK_DISTRICTS = ['Cipayung', 'Pancoran Mas', 'Beji', 'Sukmajaya']
 
-/** @type {any} */
-let lastHealthyPayload = null
+/** @type {{ payload: any, savedAt: number } | null} */
+let lastHealthyEntry = null
 
 /**
- * Klasifikasi status Siaga resmi BPBD/DSDA (1=Awas, 2=Siaga, 3=Waspada, 4=Normal).
+ * Klasifikasi status Siaga BPBD/DSDA (1=Awas, 2=Siaga, 3=Waspada, 4=Normal).
  * @param {'katulampa' | 'depok'} stationId
  * @param {number | null} heightCm
  * @returns {{ siagaLevel: 1 | 2 | 3 | 4, statusLabel: string }}
@@ -28,7 +28,6 @@ export function classifyCiliwungSiaga(stationId, heightCm) {
     if (heightCm >= 80) return { siagaLevel: 3, statusLabel: 'Siaga 3 (Waspada)' }
     return { siagaLevel: 4, statusLabel: 'Siaga 4 (Normal)' }
   }
-  // Pos Pantau Depok
   if (heightCm >= 350) return { siagaLevel: 1, statusLabel: 'Siaga 1 (Awas)' }
   if (heightCm >= 270) return { siagaLevel: 2, statusLabel: 'Siaga 2 (Siaga)' }
   if (heightCm >= 200) return { siagaLevel: 3, statusLabel: 'Siaga 3 (Waspada)' }
@@ -45,7 +44,12 @@ function parseHeightCm(row) {
     row?.nilai ??
     null
   if (raw === null || raw === undefined || raw === '') return null
-  const num = Number(String(raw).replace(/[^0-9.-]/g, ''))
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw >= 0 && raw <= 1500 ? Math.round(raw) : null
+  }
+  const match = String(raw).trim().match(/-?\d+(?:\.\d+)?/)
+  if (!match) return null
+  const num = Number(match[0])
   return Number.isFinite(num) && num >= 0 && num <= 1500 ? Math.round(num) : null
 }
 
@@ -71,15 +75,29 @@ function extractStation(rows, keyword, id, name) {
 }
 
 export function resetCiliwungCache() {
-  lastHealthyPayload = null
+  lastHealthyEntry = null
 }
 
 /**
- * @param {{ method?: string, env?: Record<string, any>, fetchImpl?: typeof fetch }} opts
+ * @param {{ method?: string, env?: Record<string, any>, fetchImpl?: typeof fetch, useMemoryCache?: boolean }} opts
  */
-export async function handleCiliwungTma({ method = 'GET', env = {}, fetchImpl = globalThis.fetch }) {
+export async function handleCiliwungTma({
+  method = 'GET',
+  env = {},
+  fetchImpl = globalThis.fetch,
+  useMemoryCache = fetchImpl === globalThis.fetch,
+}) {
   if (method !== 'GET') {
     return { status: 405, payload: { ok: false, error: 'method-not-allowed' } }
+  }
+
+  const now = Date.now()
+  if (useMemoryCache && lastHealthyEntry && now - lastHealthyEntry.savedAt < MEMORY_CACHE_TTL_MS) {
+    return {
+      status: 200,
+      cacheControl: 'public, s-maxage=300, stale-while-revalidate=600',
+      payload: lastHealthyEntry.payload,
+    }
   }
 
   const upstreamUrl = String(env.CILIWUNG_TMA_API_URL || DSDA_PINTU_AIR_URL).trim()
@@ -114,7 +132,7 @@ export async function handleCiliwungTma({ method = 'GET', env = {}, fetchImpl = 
     const payload = {
       ok: true,
       degraded: false,
-      etaHoursRange: '3–6 jam',
+      etaHoursRange: '3-6 jam',
       affectedDistricts: AFFECTED_DEPOK_DISTRICTS,
       alertActive: maxSiagaLevel <= 3,
       maxSiagaLevel,
@@ -122,7 +140,7 @@ export async function handleCiliwungTma({ method = 'GET', env = {}, fetchImpl = 
       depok,
       fetchedAt: new Date().toISOString(),
     }
-    lastHealthyPayload = payload
+    lastHealthyEntry = { payload, savedAt: Date.now() }
     return {
       status: 200,
       cacheControl: 'public, s-maxage=300, stale-while-revalidate=600',
@@ -130,11 +148,11 @@ export async function handleCiliwungTma({ method = 'GET', env = {}, fetchImpl = 
     }
   } catch {
     clearTimeout(timer)
-    if (lastHealthyPayload) {
+    if (lastHealthyEntry && Date.now() - lastHealthyEntry.savedAt < STALE_MAX_AGE_MS) {
       return {
         status: 200,
         cacheControl: 'public, s-maxage=60, stale-while-revalidate=300',
-        payload: { ...lastHealthyPayload, degraded: true, staleCache: true },
+        payload: { ...lastHealthyEntry.payload, degraded: true, staleCache: true },
       }
     }
     const nowIso = new Date().toISOString()
@@ -144,7 +162,7 @@ export async function handleCiliwungTma({ method = 'GET', env = {}, fetchImpl = 
       payload: {
         ok: true,
         degraded: true,
-        etaHoursRange: '3–6 jam',
+        etaHoursRange: '3-6 jam',
         affectedDistricts: AFFECTED_DEPOK_DISTRICTS,
         alertActive: false,
         maxSiagaLevel: 4,

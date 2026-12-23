@@ -4,7 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 
 export default defineConfig({
   plugins: [vue()],
-  // Isolasi unit test dari .env.local lokal agar deterministik & tidak membaca kunci asli
+  // Keep unit tests isolated from local .env.local credentials.
   envDir: false,
   resolve: {
     alias: {

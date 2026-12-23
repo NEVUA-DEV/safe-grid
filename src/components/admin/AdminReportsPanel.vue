@@ -218,7 +218,11 @@ async function runBulkAction(action) {
   try {
     const ids = [...selectedIds.value]
     for (const id of ids) {
-      if (action === 'verify') await api.adminUpdateReport(id, { verified: true })
+      if (action === 'verify') {
+        const target = store.reports.find((item) => item.id === id)
+        const patch = target?.status === 'ditolak' ? { verified: true, status: 'aktif' } : { verified: true }
+        await api.adminUpdateReport(id, patch)
+      }
       else if (action === 'resolve') await api.adminUpdateReport(id, { status: 'selesai' })
       else if (action === 'delete') await api.adminDeleteReport(id)
     }

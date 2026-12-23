@@ -64,7 +64,7 @@ function createTestRouter() {
   })
 }
 
-describe('PRD v1.3 — Epic 1: Vite 8 Bundle Isolation, CSP & Hourly Rules Quota', () => {
+describe('Vite 8 Bundle Isolation, CSP & Server-Side Hourly Quota', () => {
   it('isolates chart.js into vendor-chart without pulling Vue runtime out of vendor-vue', () => {
     expect(resolveManualChunk('D:\\proj\\node_modules\\vue\\dist\\vue.runtime.esm-bundler.js')).toBe('vendor-vue')
     expect(resolveManualChunk('/app/node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js')).toBe('vendor-vue')
@@ -85,16 +85,17 @@ describe('PRD v1.3 — Epic 1: Vite 8 Bundle Isolation, CSP & Hourly Rules Quota
     expect(csp.value).not.toContain('mapbox')
   })
 
-  it('enforces 4-second cooldown AND 30/hour quota on userWriteCooldowns in firestore.rules', () => {
+  it('locks client writes to userWriteCooldowns in firestore.rules and enforces 4s cooldown + 30/hour quota server-side', () => {
     const rules = fs.readFileSync(path.resolve('firestore.rules'), 'utf8')
-    expect(rules).toContain("duration.value(4, 's')")
-    expect(rules).toContain("duration.value(1, 'h')")
-    expect(rules).toContain('windowStart')
-    expect(rules).toContain('windowCount <= 30')
+    expect(rules).toMatch(/match \/userWriteCooldowns\/\{uid\}\s*\{[^}]*allow write:\s*if false;/s)
+
+    const serverSrc = fs.readFileSync(path.resolve('shared/citizenWriteServer.js'), 'utf8')
+    expect(serverSrc).toContain('COOLDOWN_MS = 4_000')
+    expect(serverSrc).toContain('HOURLY_LIMIT = 30')
   })
 })
 
-describe('PRD v1.3 — Epic 2: Signature SplashLoader Full & Fast Modes', () => {
+describe('SplashLoader Full & Fast Modes', () => {
   beforeEach(() => {
     sessionStorage.clear()
     localStorage.clear()
@@ -145,7 +146,7 @@ describe('PRD v1.3 — Epic 2: Signature SplashLoader Full & Fast Modes', () => 
   })
 })
 
-describe('PRD v1.3 — Epic 3: 63 Kelurahan Depok, District Precision & OSM Nominatim', () => {
+describe('63 Kelurahan Depok, District Precision & OSM Nominatim', () => {
   it('contains all 63 official Depok Kelurahan and every point falls inside Depok polygon', () => {
     expect(DEPOK_KELURAHAN).toHaveLength(63)
     expect(DEPOK_ROAD_CORRIDORS.length).toBeGreaterThanOrEqual(14)
@@ -190,7 +191,7 @@ describe('PRD v1.3 — Epic 3: 63 Kelurahan Depok, District Precision & OSM Nomi
   })
 })
 
-describe('PRD v1.3 — Epic 4: Deep-Link Fallback, Offline Draft, Timeline & Depok Weather', () => {
+describe('Deep-Link Fallback, Offline Draft, Timeline & Depok Weather', () => {
   beforeEach(async () => {
     localStorage.clear()
     sessionStorage.clear()

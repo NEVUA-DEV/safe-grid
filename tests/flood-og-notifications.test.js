@@ -26,12 +26,12 @@ async function generateTestServiceAccount() {
   }
 }
 
-describe('Fase 3 — EP-03 (TMA Ciliwung), EP-08 (Dynamic WhatsApp OG) & EP-09 (Push/Email Notif)', () => {
+describe('Ciliwung TMA Flood Telemetry, Dynamic Social OG & Status Notifications', () => {
   beforeEach(() => {
     resetCiliwungCache()
   })
 
-  it('EP-03: parses Katulampa & Depok TMA, flags upstream Siaga 3 even on clear sky, and falls back gracefully on outage', async () => {
+  it('parses Katulampa & Depok TMA, flags upstream Siaga 3 even on clear sky, and falls back gracefully on outage', async () => {
     expect(classifyCiliwungSiaga('katulampa', 165).siagaLevel).toBe(2)
     expect(classifyCiliwungSiaga('katulampa', 95).siagaLevel).toBe(3)
     expect(classifyCiliwungSiaga('depok', 120).siagaLevel).toBe(4)
@@ -64,7 +64,7 @@ describe('Fase 3 — EP-03 (TMA Ciliwung), EP-08 (Dynamic WhatsApp OG) & EP-09 (
     expect(fallback.payload.katulampa.heightCm).toBe(160)
   })
 
-  it('EP-08: rewrites WhatsApp/Telegram bots on /?report=ID to /api/og-page and returns report-specific OG tags', async () => {
+  it('rewrites WhatsApp/Telegram bots on /?report=ID to /api/og-page and returns report-specific OG tags', async () => {
     expect(
       resolveSocialOgRewrite('https://safe-grid-depok.vercel.app/?report=rep-123', 'WhatsApp/2.23.20.0'),
     ).toBe('https://safe-grid-depok.vercel.app/api/og-page?report=rep-123')
@@ -102,16 +102,16 @@ describe('Fase 3 — EP-03 (TMA Ciliwung), EP-08 (Dynamic WhatsApp OG) & EP-09 (
     const env = { FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(sa) }
     const ogRes = await handleOgPage({ method: 'GET', query: { report: 'rep-flood-9' }, env, fetchImpl: mockFetch })
     expect(ogRes.status).toBe(200)
-    expect(ogRes.body).toContain('Banjir 40 cm: Genangan Jl. Margonda — Kec. Beji | SafeGrid Depok')
+    expect(ogRes.body).toContain('Banjir 40 cm: Genangan Jl. Margonda (Kec. Beji) | SafeGrid Depok')
     expect(ogRes.body).toContain('+15 konfirmasi warga')
 
     // Missing report ID falls back gracefully to default OG with HTTP 200 (never 500)
     const missingRes = await handleOgPage({ method: 'GET', query: { report: 'missing-id' }, env, fetchImpl: mockFetch })
     expect(missingRes.status).toBe(200)
-    expect(missingRes.body).toContain('SafeGrid — Smart City Hub')
+    expect(missingRes.body).toContain('SafeGrid: Smart City Hub')
   })
 
-  it('EP-09: dispatches deduplicated FCM Web Push & Resend email on report approval/rejection', async () => {
+  it('dispatches deduplicated FCM Web Push & Resend email on report approval/rejection', async () => {
     expect(resolveNotificationEvent({ verified: true })).toBe('approved')
     expect(resolveNotificationEvent({ status: 'ditolak', verified: false })).toBe('rejected')
     expect(resolveNotificationEvent({ status: 'selesai' })).toBe('resolved')

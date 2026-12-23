@@ -72,8 +72,8 @@ let lastFocusedEl = null
 
 function onSheetPointerDown(e) {
   if (typeof window !== 'undefined' && window.innerWidth >= 640) return
-  if (e.target instanceof HTMLElement && e.target.closest('button[data-close-btn]')) return
-  const clientY = e.touches?.[0]?.clientY ?? e.clientY
+  if (e.target instanceof HTMLElement && e.target.closest('button, a, input, select, textarea')) return
+  const clientY = e.clientY
   if (typeof clientY !== 'number') return
   isDragging.value = true
   dragStartY = clientY
@@ -90,7 +90,7 @@ function onSheetPointerDown(e) {
 
 function onSheetPointerMove(e) {
   if (!isDragging.value) return
-  const clientY = e.touches?.[0]?.clientY ?? e.clientY
+  const clientY = e.clientY
   if (typeof clientY !== 'number') return
   const dy = clientY - dragStartY
   dragOffsetY.value = Math.max(-220, Math.min(260, dy))
@@ -278,7 +278,7 @@ async function copyShareLink() {
 
 function whatsappShareUrl() {
   const label = report.value?.title || facility.value?.name || 'SafeGrid Depok'
-  return `https://wa.me/?text=${encodeURIComponent(`${label} — ${shareUrl()}`)}`
+  return `https://wa.me/?text=${encodeURIComponent(`${label} - ${shareUrl()}`)}`
 }
 
 const showEmergency112 = computed(() => {
@@ -291,7 +291,7 @@ async function forwardToSpanLapor() {
   const r = report.value
   if (!r) return
   const text = [
-    `[Laporan Warga Kota Depok — SafeGrid]`,
+    `[Laporan Warga Kota Depok | SafeGrid]`,
     `Kategori: ${t(`cat.${r.category}.name`)}`,
     `Judul: ${r.title}`,
     `Kecamatan: ${r.district}, Kota Depok`,
@@ -337,7 +337,7 @@ function primaryTelHref(rawPhone) {
         isDragging ? 'transition-none' : 'transition-[max-height,transform] duration-200 ease-out',
       ]"
     >
-      <!-- Handle 3-snap draggable bottom-sheet khusus layar HP (EP-10) -->
+      <!-- Handle 3-snap draggable bottom-sheet khusus layar HP -->
       <div
         data-testid="detail-sheet-drag-handle"
         class="sm:hidden flex flex-col items-center pt-2 pb-1 shrink-0 bg-base-100/90 backdrop-blur-md touch-none select-none cursor-grab active:cursor-grabbing"
@@ -345,9 +345,6 @@ function primaryTelHref(rawPhone) {
         @pointermove="onSheetPointerMove"
         @pointerup="finishSheetDrag"
         @pointercancel="finishSheetDrag"
-        @touchstart.passive="onSheetPointerDown"
-        @touchmove="onSheetPointerMove"
-        @touchend="finishSheetDrag"
       >
         <button
           type="button"
@@ -388,6 +385,7 @@ function primaryTelHref(rawPhone) {
         <div class="flex items-center gap-1">
           <button
             type="button"
+            data-close-btn
             class="btn btn-ghost btn-xs btn-circle sm:hidden"
             :aria-label="sheetExpanded ? t('detail.collapseSheet') : t('detail.expandSheet')"
             :aria-expanded="sheetExpanded"
@@ -396,7 +394,13 @@ function primaryTelHref(rawPhone) {
             <ChevronDown v-if="sheetExpanded" class="w-4 h-4" />
             <ChevronUp v-else class="w-4 h-4" />
           </button>
-          <button type="button" class="btn btn-ghost btn-xs btn-circle" :aria-label="t('app.close')" @click="clearSelection">
+          <button
+            type="button"
+            data-close-btn
+            class="btn btn-ghost btn-xs btn-circle"
+            :aria-label="t('app.close')"
+            @click="clearSelection"
+          >
             <X class="w-4 h-4" />
           </button>
         </div>
@@ -598,7 +602,7 @@ function primaryTelHref(rawPhone) {
           </p>
         </div>
 
-        <!-- Eskalasi Kanal Resmi Pemkot Depok (EP-03: SP4N-LAPOR! & 112) -->
+        <!-- Eskalasi Kanal Resmi Pemkot Depok (SP4N-LAPOR! & 112) -->
         <div
           v-if="report.verified"
           data-testid="detail-escalation-box"
@@ -635,7 +639,7 @@ function primaryTelHref(rawPhone) {
             <Copy class="w-3.5 h-3.5" />
             <span>{{ t('app.copy') }}</span>
           </button>
-          <a :href="whatsappShareUrl()" target="_blank" rel="noopener" class="btn btn-xs btn-outline gap-1">
+          <a :href="whatsappShareUrl()" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline gap-1">
             <Share2 class="w-3.5 h-3.5" />
             <span>WhatsApp</span>
           </a>
@@ -871,29 +875,31 @@ function primaryTelHref(rawPhone) {
         </div>
       </div>
 
-      <!-- Lightbox layar penuh untuk foto bukti laporan (EP-10) -->
-      <div
-        v-if="photoLightboxOpen && reportPhotoUrl"
-        data-testid="detail-photo-lightbox"
-        role="dialog"
-        aria-modal="true"
-        class="fixed inset-0 z-[1300] bg-black/85 flex items-center justify-center p-4"
-        @click.self="photoLightboxOpen = false"
-      >
-        <button
-          type="button"
-          class="btn btn-circle btn-sm bg-base-100 text-base-content absolute top-4 right-4 shadow-lg"
-          :aria-label="t('app.close')"
-          @click="photoLightboxOpen = false"
+      <!-- Lightbox layar penuh untuk foto bukti laporan -->
+      <Teleport to="body">
+        <div
+          v-if="photoLightboxOpen && reportPhotoUrl"
+          data-testid="detail-photo-lightbox"
+          role="dialog"
+          aria-modal="true"
+          class="fixed inset-0 z-[1300] bg-black/85 flex items-center justify-center p-4"
+          @click.self="photoLightboxOpen = false"
         >
-          <X class="w-4 h-4" />
-        </button>
-        <img
-          :src="reportPhotoUrl"
-          :alt="report?.title || ''"
-          class="max-w-full max-h-[88dvh] rounded-xl object-contain shadow-2xl"
-        />
-      </div>
+          <button
+            type="button"
+            class="btn btn-circle btn-sm bg-base-100 text-base-content absolute top-4 right-4 shadow-lg"
+            :aria-label="t('app.close')"
+            @click="photoLightboxOpen = false"
+          >
+            <X class="w-4 h-4" />
+          </button>
+          <img
+            :src="reportPhotoUrl"
+            :alt="report?.title || ''"
+            class="max-w-full max-h-[88dvh] rounded-xl object-contain shadow-2xl"
+          />
+        </div>
+      </Teleport>
     </aside>
   </transition>
 </template>

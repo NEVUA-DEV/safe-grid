@@ -109,7 +109,7 @@ export default {
     "rs": "Hospital",
     "sekolah": "School",
     "lines": "Services / routes",
-    "approx": "Coordinates are indicative/reference points — please verify before travelling.",
+    "approx": "Coordinates are indicative/reference points. Please verify before travelling.",
     "coordFieldAudit": "Field-audited & synced",
     "coordAdminVerified": "Verified by field officers",
     "coordOsm": "OpenStreetMap reference point (field check advised)",
@@ -154,7 +154,7 @@ export default {
   "trust": {
     "unofficialSource": "Source: Crowdsourced citizen report (unofficial)",
     "pulseSource": "Crowdsourced Pulse (unofficial) · Auto-expires after 3h",
-    "staleReport": "Reported over {h}h ago — conditions may have changed. Help confirm or mark resolved.",
+    "staleReport": "Reported over {h}h ago, so conditions may have changed. Help confirm or mark resolved.",
     "lastSynced": "Last synced",
     "liveSync": "Live Firestore sync"
   },
@@ -199,7 +199,7 @@ export default {
     "clear": "Turn off radar",
     "position": "Position",
     "simulated": "(simulated)",
-    "disclaimer": "Crowdsourced citizen reports (unofficial) — not an official BMKG/Police feed."
+    "disclaimer": "Crowdsourced citizen reports (unofficial), not an official BMKG/Police feed."
   },
   "weather": {
     "title": "Current Depok City Weather",

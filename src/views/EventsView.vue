@@ -10,6 +10,7 @@ import { DISTRICT_NAMES, regionOf } from '@/config/districts'
 import { haversine, formatDistance } from '@/utils/haversine'
 import { directionsUrl } from '@/utils/geo'
 import { downloadEventIcs } from '@/utils/ics'
+import { toMillis } from '@/utils/time'
 import SyncStatusBanner from '@/components/SyncStatusBanner.vue'
 import {
   CalendarDays,
@@ -97,9 +98,9 @@ const filteredEvents = computed(() => {
   if (sortBy.value === 'popular') {
     list = [...list].sort((a, b) => (b.rsvpCount || 0) - (a.rsvpCount || 0))
   } else if (sortBy.value === 'newest') {
-    list = [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    list = [...list].sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
   } else {
-    list = [...list].sort((a, b) => (a.startAt || 0) - (b.startAt || 0))
+    list = [...list].sort((a, b) => toMillis(a.startAt) - toMillis(b.startAt))
   }
   return list
 })
@@ -209,14 +210,14 @@ async function viewEventOnMap(ev) {
 
 async function simulateRadarAtEvent(ev) {
   closeDetail()
-  activateRadarSimulation({ lat: ev.lat, lng: ev.lng, label: `${ev.locationName} · ${ev.district}` }, 1.5)
+  activateRadarSimulation({ lat: ev.lat, lng: ev.lng, label: `${ev.locationName} · ${ev.district}` }, 2)
   await router.push('/')
 }
 
 async function openReportOnMap(r) {
   closeDetail()
   selectItem('report', r.id, true, { lat: r.lat, lng: r.lng })
-  await router.push('/')
+  await router.push({ path: '/', query: { report: r.id } })
 }
 
 function eventShareUrl(ev) {

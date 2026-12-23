@@ -219,7 +219,7 @@ async function activateDistrictRadar() {
 async function viewReportOnMap(r) {
   if (!r.verified) return
   selectItem('report', r.id, true, { lat: r.lat, lng: r.lng })
-  await router.push('/')
+  await router.push({ path: '/', query: { report: r.id } })
 }
 
 async function copyReportLink(r) {

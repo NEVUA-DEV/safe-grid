@@ -1,8 +1,7 @@
 /**
- * Endpoint read-first super ringan (`GET /api/map-snapshot`) dengan Edge Cache Vercel
- * (`s-maxage=45, stale-while-revalidate=120`) untuk mengirim pin laporan terverifikasi,
- * Crowd Pulse segar, agenda aktif, dan ticker awal ke halaman `/` tanpa perlu memuat
- * SDK Firebase Firestore penuh (~172 kB gzip) pada First Paint (EP-07).
+ * Endpoint read-first `GET /api/map-snapshot` dengan Edge Cache Vercel
+ * untuk mengirim snapshot awal laporan terverifikasi, Crowd Pulse aktif,
+ * agenda kota, dan ticker sebelum SDK Firestore dimuat di klien.
  */
 import {
   getServiceAccount,
@@ -10,20 +9,36 @@ import {
   fromFirestoreDoc,
   fromFirestoreFields,
 } from '../shared/firebaseServerRest.js'
+import { fetchWithTimeout } from '../shared/requestHelpers.js'
 
 const PULSE_FRESH_MS = 3 * 60 * 60 * 1000
+const SNAPSHOT_MEMORY_TTL_MS = 30 * 1000
+
+/** @type {{ payload: any, savedAt: number } | null} */
+let snapshotCache = null
+
+export function resetMapSnapshotCache() {
+  snapshotCache = null
+}
 
 async function runFirestoreQuery(projectId, accessToken, structuredQuery, fetchImpl) {
   const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
+  const res = await fetchWithTimeout(
+    fetchImpl,
+    url,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ structuredQuery }),
     },
-    body: JSON.stringify({ structuredQuery }),
-  })
-  if (!res.ok) return []
+    8000,
+  )
+  if (!res.ok) {
+    throw new Error(`firestore-query-failed-${res.status}`)
+  }
   const rows = await res.json().catch(() => [])
   if (!Array.isArray(rows)) return []
   return rows
@@ -33,11 +48,24 @@ async function runFirestoreQuery(projectId, accessToken, structuredQuery, fetchI
 }
 
 /**
- * @param {{ method?: string, env?: Record<string, any>, fetchImpl?: typeof fetch }} opts
+ * @param {{ method?: string, env?: Record<string, any>, fetchImpl?: typeof fetch, useMemoryCache?: boolean }} opts
  */
-export async function handleMapSnapshot({ method = 'GET', env = {}, fetchImpl = globalThis.fetch }) {
+export async function handleMapSnapshot({
+  method = 'GET',
+  env = {},
+  fetchImpl = globalThis.fetch,
+  useMemoryCache = fetchImpl === globalThis.fetch,
+}) {
   if (method !== 'GET') {
     return { status: 405, payload: { success: false, error: 'method-not-allowed' } }
+  }
+
+  if (useMemoryCache && snapshotCache && Date.now() - snapshotCache.savedAt < SNAPSHOT_MEMORY_TTL_MS) {
+    return {
+      status: 200,
+      cacheControl: 'public, s-maxage=45, stale-while-revalidate=120',
+      payload: snapshotCache.payload,
+    }
   }
 
   const sa = getServiceAccount(env)
@@ -106,10 +134,12 @@ export async function handleMapSnapshot({ method = 'GET', env = {}, fetchImpl = 
         },
         fetchImpl,
       ),
-      fetchImpl(`${baseUrl}/siteSettings/ticker`, { method: 'GET', headers: authHeaders }).catch(() => null),
+      fetchWithTimeout(fetchImpl, `${baseUrl}/siteSettings/ticker`, { method: 'GET', headers: authHeaders }, 8000).catch(
+        () => null,
+      ),
     ])
 
-    // Hapus dataUrl inline lama dari snapshot agar payload tetap ultra-ringan (<35 KB)
+    // Hapus dataUrl inline lama agar payload snapshot tetap ringkas.
     const reports = reportsRaw
       .filter(/** @param {any} r */ (r) => Boolean(r) && r.status !== 'ditolak')
       .map(/** @param {any} r */ (r) => {
@@ -145,18 +175,22 @@ export async function handleMapSnapshot({ method = 'GET', env = {}, fetchImpl = 
       }
     }
 
+    const payload = {
+      success: true,
+      degraded: false,
+      reports,
+      pulse,
+      events: eventsRaw,
+      ticker,
+      generatedAt: Date.now(),
+    }
+    if (useMemoryCache) {
+      snapshotCache = { payload, savedAt: Date.now() }
+    }
     return {
       status: 200,
       cacheControl: 'public, s-maxage=45, stale-while-revalidate=120',
-      payload: {
-        success: true,
-        degraded: false,
-        reports,
-        pulse,
-        events: eventsRaw,
-        ticker,
-        generatedAt: Date.now(),
-      },
+      payload,
     }
   } catch (err) {
     console.error('[map-snapshot] error:', err)

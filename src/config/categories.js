@@ -1,7 +1,7 @@
 /**
  * Konfigurasi 5 kategori laporan warga (Layer 1) & tipe fasilitas (Layer 2).
  * Analitik wilayah adalah modul statistik terpisah (bukan kategori laporan ke-6).
- * Warna TIDAK diatur di sini — semua warna ada di `src/styles/theme.css`
+ * Warna tidak diatur di sini; semua warna berada di `src/styles/theme.css`
  * (variabel `--cat-*`, `--fac-*`, `--pulse-*`, `--region-*`).
  */
 import {

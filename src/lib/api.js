@@ -1,8 +1,6 @@
 /**
- * Proxy lazy untuk `firebaseDb` (EP-07):
- * Memastikan chunk `vendor-firestore` (~424 kB) dan `vendor-firebase` (~149 kB)
- * TIDAK di-import secara statis pada First Load rute `/`, melainkan dimuat secara
- * dinamis saat dibutuhkan (login, lapor, forum, atau setelah FCP via requestIdleCallback).
+ * Proxy lazy untuk `firebaseDb` agar chunk Firebase/Firestore tidak dimuat statis
+ * pada render awal rute `/`, melainkan dimuat dinamis saat dibutuhkan.
  */
 
 let loadedDb = null
@@ -11,15 +9,37 @@ let dbPromise = null
 export function preloadFirebaseDb() {
   if (loadedDb) return Promise.resolve(loadedDb)
   if (!dbPromise) {
-    dbPromise = import('./firebaseDb').then((mod) => {
-      loadedDb = mod.firebaseDb
-      return loadedDb
-    })
+    dbPromise = import('./firebaseDb')
+      .then((mod) => {
+        loadedDb = mod.firebaseDb
+        return loadedDb
+      })
+      .catch((err) => {
+        dbPromise = null
+        throw err
+      })
   }
   return dbPromise
 }
 
-function makeSubscriptionProxy(methodName) {
+const SUBSCRIPTION_METHODS = {
+  onAuth: -1,
+  subscribeReports: 1,
+  subscribeMyReportIds: 2,
+  subscribeMyReports: 2,
+  subscribePulse: 1,
+  subscribeFacilities: 1,
+  subscribeEvents: 1,
+  subscribeMyEventRsvps: 2,
+  subscribeTicker: 1,
+  subscribeAdminLogs: 1,
+  subscribeForumThreads: 1,
+  subscribeMyForumThreads: 2,
+  subscribeForumReplies: 2,
+  subscribeForumNotifications: 2,
+}
+
+function makeSubscriptionProxy(methodName, errorArgIndex) {
   return (...args) => {
     let activeUnsub = null
     let disposed = false
@@ -31,8 +51,9 @@ function makeSubscriptionProxy(methodName) {
         }
       })
       .catch((err) => {
-        const onError = args.find((a, idx) => idx > 0 && typeof a === 'function')
-        onError?.(err)
+        if (errorArgIndex >= 0 && typeof args[errorArgIndex] === 'function') {
+          args[errorArgIndex](err)
+        }
       })
     return () => {
       disposed = true
@@ -50,23 +71,6 @@ function makeAsyncProxy(methodName) {
     return dbImpl[methodName](...args)
   }
 }
-
-const SUBSCRIPTION_METHODS = [
-  'onAuth',
-  'subscribeReports',
-  'subscribeMyReportIds',
-  'subscribeMyReports',
-  'subscribePulse',
-  'subscribeFacilities',
-  'subscribeEvents',
-  'subscribeMyEventRsvps',
-  'subscribeTicker',
-  'subscribeAdminLogs',
-  'subscribeForumThreads',
-  'subscribeMyForumThreads',
-  'subscribeForumReplies',
-  'subscribeForumNotifications',
-]
 
 const ASYNC_METHODS = [
   'fetchMoreReports',
@@ -116,7 +120,8 @@ const ASYNC_METHODS = [
   'deleteForumReply',
   'getForumLikeStatus',
   'toggleForumLike',
-  'adminModerateForumThread',
+  'adminUpdateForumThread',
+  'adminDeleteForumThread',
   'markForumNotificationRead',
   'markAllForumNotificationsRead',
   'deleteForumNotification',
@@ -128,8 +133,8 @@ const proxyApi = {
   },
 }
 
-for (const name of SUBSCRIPTION_METHODS) {
-  proxyApi[name] = makeSubscriptionProxy(name)
+for (const [name, errIdx] of Object.entries(SUBSCRIPTION_METHODS)) {
+  proxyApi[name] = makeSubscriptionProxy(name, errIdx)
 }
 for (const name of ASYNC_METHODS) {
   proxyApi[name] = makeAsyncProxy(name)

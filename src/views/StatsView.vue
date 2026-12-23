@@ -83,7 +83,7 @@ const livePulses = computed(() => {
         </button>
       </div>
 
-      <AdminCharts :reports="publicReports" />
+      <AdminCharts :reports="publicReports" :coverage="publicLoadedCoverage" />
 
       <!-- Ringkasan Crowd Pulse warga aktif (kedaluwarsa 3 jam) -->
       <section class="sg-surface-card rounded-2xl p-4 sm:p-5 space-y-3">

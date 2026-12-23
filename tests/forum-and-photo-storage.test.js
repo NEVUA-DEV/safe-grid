@@ -94,7 +94,7 @@ async function generateTestServiceAccount() {
   }
 }
 
-describe('PRD v1.2 — Security, CSP, Magic Bytes & Zero-Cost Cooldown Rules', () => {
+describe('Security, CSP, Magic Bytes & Lazy Photo Storage Rules', () => {
   it('validates real PNG/JPEG/WebP magic bytes and rejects spoofed Base64 payloads', () => {
     expect(hasValidRasterMagicBytes(VALID_PNG_DATA_URL)).toBe(true)
     expect(hasValidRasterMagicBytes(VALID_JPEG_DATA_URL)).toBe(true)
@@ -123,17 +123,16 @@ describe('PRD v1.2 — Security, CSP, Magic Bytes & Zero-Cost Cooldown Rules', (
     expect(cspHeader.value).not.toContain('cartocdn')
   })
 
-  it('enforces lazy photo collections & 4-second anti-spam write cooldown in firestore.rules', () => {
+  it('enforces lazy photo collections, private owner checks, and server-only write cooldowns in firestore.rules', () => {
     const rules = fs.readFileSync(path.resolve('firestore.rules'), 'utf8')
-    expect(rules).toContain('function validWriteCooldown(uid)')
-    expect(rules).toContain("duration.value(4, 's')")
-    expect(rules).toContain('match /userWriteCooldowns/{uid}')
+    expect(rules).toMatch(/match \/userWriteCooldowns\/\{uid\}\s*\{[^}]*allow write:\s*if false;/s)
     expect(rules).toContain('match /reportPhotos/{reportId}')
     expect(rules).toContain('match /forumPhotos/{threadId}')
+    expect(rules).toContain('exists(/databases/$(database)/documents/userReports/$(request.auth.uid)/items/$(reportId))')
   })
 })
 
-describe('PRD v1.2 — Lazy Photo Storage (/reportPhotos) & Pending Report Cancellation', () => {
+describe('Lazy Photo Storage (/reportPhotos) & Pending Report Cancellation', () => {
   it('stores inline report photo in /reportPhotos/{id} keeping main /reports/{id} document lightweight', async () => {
     const sa = await generateTestServiceAccount()
     let capturedCommit = null
@@ -195,7 +194,7 @@ describe('PRD v1.2 — Lazy Photo Storage (/reportPhotos) & Pending Report Cance
     expect(reportWrite.update.fields.imageUrl.stringValue).toBe('')
     expect(photoWrite).toBeTruthy()
     expect(photoWrite.update.fields.dataUrl.stringValue).toBe(VALID_PNG_DATA_URL)
-    expect(photoWrite.update.fields.authorId.stringValue).toBe('uid-photo-1')
+    expect(photoWrite.update.fields.authorId).toBeUndefined()
   })
 
   it('supports DELETE /api/create-report for owner pending reports and blocks non-owner or verified reports', async () => {
@@ -379,6 +378,13 @@ describe('PRD v1.2 — Lazy Photo Storage (/reportPhotos) & Pending Report Cance
             { status: 200 },
           )
         }
+        if (
+          u.includes('/documents/reports/rep-admin-del/confirmations') ||
+          u.includes('/documents/reports/rep-admin-del/resolutions') ||
+          u.includes('/documents/reports/rep-admin-del/notifications_log')
+        ) {
+          return new Response(JSON.stringify({ documents: [] }), { status: 200 })
+        }
         if (u.includes(':commit')) {
           const parsed = JSON.parse(opts.body)
           adminDeletedPaths.push(...parsed.writes.map((w) => w.delete))
@@ -395,7 +401,7 @@ describe('PRD v1.2 — Lazy Photo Storage (/reportPhotos) & Pending Report Cance
   })
 })
 
-describe('PRD v1.2 — UI Flows: Duplicate Detection, Lazy Detail Photo, Mobile Sheet & Pending Withdraw', () => {
+describe('UI Flows: Duplicate Detection, Lazy Detail Photo, Mobile Sheet & Pending Withdraw', () => {
   beforeEach(async () => {
     localStorage.clear()
     api.reset()
@@ -522,7 +528,7 @@ describe('PRD v1.2 — UI Flows: Duplicate Detection, Lazy Detail Photo, Mobile 
   })
 })
 
-describe('PRD v1.2 — Pure OSM Cartography, Preload Guard, Dual Domains & i18n Parity', () => {
+describe('Pure OSM Cartography, Preload Guard, Dual Domains & i18n Parity', () => {
   it('keeps pure OpenStreetMap tiles with white route halo, subtle light desaturation, and preloadError recovery', () => {
     const mapSrc = fs.readFileSync(path.resolve('src/components/DepokMap.vue'), 'utf8')
     const cssSrc = fs.readFileSync(path.resolve('src/styles/main.css'), 'utf8')

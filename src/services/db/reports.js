@@ -95,7 +95,7 @@ export const reportsDb = {
   },
 
   /**
-   * Kueri geospasial berbasis Geohash viewport (EP-02) agar laporan di area peta aktif
+   * Kueri geospasial berbasis Geohash viewport agar laporan di area peta aktif
    * tetap termuat utuh meski total laporan Kota Depok melebihi 100 dokumen.
    * @param {{ centerLat?: number, centerLng?: number, radiusMeters?: number, maxPerRange?: number }} [opts]
    */
@@ -143,7 +143,7 @@ export const reportsDb = {
         getCountFromServer(col),
         getCountFromServer(query(col, where('status', '==', 'aktif'))),
         getCountFromServer(query(col, where('status', '==', 'selesai'))),
-        getCountFromServer(query(col, where('verified', '==', false))),
+        getCountFromServer(query(col, where('verified', '==', false), where('status', '==', 'aktif'))),
       ])
       return {
         total: totalSnap.data().count,
@@ -277,7 +277,6 @@ export const reportsDb = {
         if (isInlinePhoto) {
           batch.set(doc(database, 'reportPhotos', ref.id), {
             dataUrl: rawImg,
-            authorId: auth?.currentUser?.uid || 'admin',
             createdAt: serverTimestamp(),
           })
         }

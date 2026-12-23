@@ -2,7 +2,7 @@
 import { watch, onMounted, computed, nextTick, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ui, openReportModal, selectItem, clearSelection, flyTo, resetFilters, hasActiveFilters } from '@/stores/ui'
-import { store, publicReports, filteredReports, filteredFacilities, findReport, ensureReportById, findFacility, findEvent, publicKpi } from '@/stores/data'
+import { store, publicReports, filteredReports, filteredFacilities, facilities, findReport, ensureReportById, findFacility, findEvent, publicKpi } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
 import { CATEGORIES } from '@/config/categories'
 import DepokMap from '@/components/DepokMap.vue'
@@ -75,7 +75,7 @@ async function tryDeepLink() {
 }
 
 onMounted(tryDeepLink)
-watch(() => [store.reports.length, store.events.length], tryDeepLink)
+watch(() => [store.reports.length, store.events.length, facilities.length], tryDeepLink)
 
 watch(
   () => [route.query?.report, route.query?.facility, route.query?.event],

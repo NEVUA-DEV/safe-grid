@@ -20,12 +20,12 @@ async function generateTestServiceAccount() {
   const pem = `-----BEGIN PRIVATE KEY-----\n${b64.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----`
   return {
     project_id: 'safegrid-test',
-    client_email: `sa-ep04-${Math.random().toString(36).slice(2)}@safegrid-test.iam.gserviceaccount.com`,
+    client_email: `sa-sec-${Math.random().toString(36).slice(2)}@safegrid-test.iam.gserviceaccount.com`,
     private_key: pem,
   }
 }
 
-describe('EP-04 — Backend Security for Forum & Crowd Pulse (Turnstile + App Check + Locked Rules)', () => {
+describe('Backend Security for Forum & Crowd Pulse (Turnstile + Locked Rules)', () => {
   it('locks direct client writes to forumThreads, replies, and facilityPulse in firestore.rules', () => {
     const rules = fs.readFileSync(path.resolve('firestore.rules'), 'utf8')
     expect(rules).toMatch(/match \/facilityPulse\/\{facilityId\}\s*\{[^}]*allow create, update:\s*if false;/s)

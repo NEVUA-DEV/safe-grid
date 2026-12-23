@@ -116,6 +116,17 @@ export const FORUM_LIMITS = {
   nameMax: 80,
 }
 
+export function isValidSafeLink(url, maxLen = 300) {
+  if (url === '' || url == null) return true
+  if (typeof url !== 'string' || url.length > maxLen) return false
+  const trimmed = url.trim()
+  if (!trimmed) return true
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && !/[\r\n]/.test(trimmed)
+  }
+  return isValidHttpUrl(trimmed, maxLen)
+}
+
 export function isValidHttpUrl(url, maxLen = 500) {
   if (url === '' || url == null) return true
   if (typeof url !== 'string' || url.length > maxLen) return false
@@ -310,13 +321,26 @@ export function validateAndSanitizeReport(raw) {
       lat = bLat
       lng = bLng
     } else {
-      // Geser sedikit ke arah pusat Depok agar tetap tersamar (~110 m) sekaligus di dalam poligon
-      const stepLat = bLat + (bLat < DEPOK_CENTER[0] ? 0.001 : -0.001)
-      const stepLng = bLng + (bLng < DEPOK_CENTER[1] ? 0.001 : -0.001)
-      if (inDepokPolygon(stepLat, stepLng)) {
-        lat = Number(stepLat.toFixed(3))
-        lng = Number(stepLng.toFixed(3))
+      const dirLat = bLat < DEPOK_CENTER[0] ? 1 : -1
+      const dirLng = bLng < DEPOK_CENTER[1] ? 1 : -1
+      const candidates = [
+        [bLat + dirLat * 0.001, bLng + dirLng * 0.001],
+        [bLat + dirLat * 0.001, bLng],
+        [bLat, bLng + dirLng * 0.001],
+        [bLat + dirLat * 0.002, bLng + dirLng * 0.002],
+        [bLat + dirLat * 0.002, bLng],
+        [bLat, bLng + dirLng * 0.002],
+        [bLat - dirLat * 0.001, bLng + dirLng * 0.001],
+        [bLat + dirLat * 0.001, bLng - dirLng * 0.001],
+      ]
+      const hit = candidates.find(([cLat, cLng]) =>
+        inDepokPolygon(Number(cLat.toFixed(3)), Number(cLng.toFixed(3))),
+      )
+      if (!hit) {
+        return { ok: false, error: 'outside-depok' }
       }
+      lat = Number(hit[0].toFixed(3))
+      lng = Number(hit[1].toFixed(3))
     }
   }
 
@@ -561,9 +585,15 @@ export function validateAndSanitizeForumReply(raw) {
   if (body.length < FORUM_LIMITS.replyMin || body.length > FORUM_LIMITS.replyMax) {
     return { ok: false, error: 'invalid-body' }
   }
+  const safeIdRe = /^[A-Za-z0-9_-]{1,128}$/
   const replyTo = raw.replyTo && typeof raw.replyTo === 'object' ? raw.replyTo : null
-  const replyToReplyId = typeof replyTo?.id === 'string' ? replyTo.id.slice(0, 128) : ''
-  const replyToAuthorUid = replyToReplyId && typeof replyTo?.authorUid === 'string' ? replyTo.authorUid.slice(0, 128) : ''
+  const rawReplyId = typeof replyTo?.id === 'string' ? replyTo.id.trim() : ''
+  if (rawReplyId && !safeIdRe.test(rawReplyId)) {
+    return { ok: false, error: 'invalid-reply-target' }
+  }
+  const replyToReplyId = rawReplyId
+  const rawAuthorUid = replyToReplyId && typeof replyTo?.authorUid === 'string' ? replyTo.authorUid.trim() : ''
+  const replyToAuthorUid = rawAuthorUid && safeIdRe.test(rawAuthorUid) ? rawAuthorUid : ''
   const replyToAuthorName =
     replyToReplyId && typeof replyTo?.authorName === 'string' ? replyTo.authorName.slice(0, FORUM_LIMITS.nameMax) : ''
   return {

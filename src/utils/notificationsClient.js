@@ -1,7 +1,7 @@
 /**
- * Helper opt-in kontekstual Web Push Notification (FCM) — EP-09.
- * Hanya memuat `firebase/messaging` secara dinamis ketika pengguna secara eksplisit
- * mengaktifkan notifikasi di `/dashboard` (0 byte pada First Load).
+ * Helper opt-in Web Push Notification (FCM).
+ * Memuat `firebase/messaging` secara dinamis ketika pengguna mengaktifkan notifikasi di `/dashboard`
+ * dengan scope Service Worker terpisah agar tidak menimpa `/sw.js` milik PWA offline.
  */
 
 export function isWebPushSupported() {
@@ -24,12 +24,13 @@ export async function requestWebPushToken() {
 
   const vapidKey = String(import.meta.env.VITE_FIREBASE_VAPID_KEY || '').trim()
   if (!vapidKey) {
-    // Izin browser aktif; token FCM akan terbit begitu VAPID key dikonfigurasi di Vercel
     return { ok: true, reason: 'vapid-not-configured', token: '' }
   }
 
   try {
-    const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js')
+    const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+      scope: '/firebase-cloud-messaging-push-scope',
+    })
     const [{ app }, { getMessaging, getToken }] = await Promise.all([
       import('@/lib/firebase'),
       import('firebase/messaging'),

@@ -25,7 +25,7 @@ jobs:
       - name: Lint, Typecheck, Unit Tests & Production Build
         run: npm run check
 
-      - name: Audit EP-07 First-Load Bundle (<160 kB gzipped) & PWA Precache Integrity
+      - name: Audit First-Load Bundle (<160 kB gzipped) & PWA Precache Integrity
         run: |
           node -e "
             const fs = require('node:fs');

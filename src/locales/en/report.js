@@ -37,6 +37,8 @@ export default {
     "errCaptchaFail": "Anti-bot verification failed or rejected by server. Try again.",
     "errServerAdmin": "Server submission endpoint is missing Firebase Service Account credentials.",
     "errCooldown": "Please wait {s} seconds before sending another report.",
+    "errHourlyQuota": "Hourly limit of 10 reports reached. Please try again later.",
+    "errDailyQuota": "Daily limit of 30 reports reached. Please try again tomorrow.",
     "peakTime": "Peak hours",
     "peak": {
       "pagi": "Morning (commute)",

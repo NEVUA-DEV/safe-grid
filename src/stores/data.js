@@ -131,14 +131,17 @@ function attachReportsListener(includeUnverified = false) {
     unsubReports()
     unsubReports = null
   }
+  const hasSnapshotData = liveItems.length > 0 && !includeUnverified
   currentReportsIncludeUnverified = Boolean(includeUnverified)
-  liveItems = []
+  if (!hasSnapshotData) {
+    liveItems = []
+    knownIds.clear()
+    store.loading = true
+  }
   olderItems = []
   headLastDoc = null
   tailLastDoc = null
-  knownIds.clear()
   initialLoaded = false
-  store.loading = true
   store.hasMore = false
   store.serverCounts = null
 
@@ -248,8 +251,12 @@ function bindAuthSubscriptions() {
   )
 }
 
-function attachShellTickerListener() {
-  if (unsubTicker) unsubTicker()
+function attachShellTickerListener(force = false) {
+  if (unsubTicker && !force) return
+  if (unsubTicker) {
+    unsubTicker()
+    unsubTicker = null
+  }
   if (typeof api.subscribeTicker === 'function') {
     unsubTicker = api.subscribeTicker(
       (cfg) => { store.ticker = cfg || { enabled: false, speed: 'normal', items: [] } },
@@ -374,7 +381,7 @@ export function retryDataSync() {
   tailLastDoc = null
   shellStarted = true
   started = true
-  attachShellTickerListener()
+  attachShellTickerListener(true)
   attachCoreListeners()
 }
 

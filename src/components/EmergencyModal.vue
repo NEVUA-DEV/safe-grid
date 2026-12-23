@@ -5,7 +5,7 @@ import { useI18n } from '@/lib/i18n'
 import { useModalDialog } from '@/composables/useModalDialog'
 import { Phone, X, AlertTriangle } from 'lucide-vue-next'
 
-const { t, isEn } = useI18n()
+const { t, lang } = useI18n()
 const modalBoxRef = ref(null)
 
 function close() {
@@ -67,7 +67,7 @@ const contacts = [
         >
           <div class="min-w-0">
             <div class="font-semibold text-sm">{{ t(`emergency.${c.key}`) }}</div>
-            <div class="text-xs text-base-content/75">{{ isEn ? c.descEn : c.descId }}</div>
+            <div class="text-xs text-base-content/75">{{ lang === 'en' ? c.descEn : c.descId }}</div>
           </div>
           <span class="btn btn-error btn-xs sm:btn-sm font-mono gap-1.5 shrink-0">
             <Phone class="w-3.5 h-3.5" />

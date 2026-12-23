@@ -1,7 +1,6 @@
 /**
- * Pengambil cuaca real-time Kota Depok gratis (Rp 0, tanpa API key)
- * menggunakan Open-Meteo untuk koordinat pusat Kota Depok (-6.4025, 106.7942).
- * Di-cache selama 30 menit di sessionStorage agar hemat request & langsung hilang rapi jika offline.
+ * Pengambil cuaca real-time Kota Depok menggunakan Open-Meteo
+ * untuk koordinat pusat Kota Depok (-6.4025, 106.7942) dengan cache 30 menit di sessionStorage.
  */
 
 const DEPOK_WEATHER_CACHE_KEY = 'sg_depok_weather_v1'
@@ -79,7 +78,7 @@ const CILIWUNG_TTL_MS = 5 * 60 * 1000
 
 /**
  * Ambil data Tinggi Muka Air (TMA) Sungai Ciliwung (Bendung Katulampa & Pos Pantau Depok)
- * dari `/api/ciliwung-tma` dengan cache 5 menit di sessionStorage (EP-03).
+ * dari `/api/ciliwung-tma` dengan cache 5 menit di sessionStorage.
  * @param {{ fetchImpl?: typeof fetch, force?: boolean }} [opts]
  */
 export async function fetchCiliwungTma(opts = {}) {
@@ -121,7 +120,7 @@ export async function fetchCiliwungTma(opts = {}) {
 }
 
 /**
- * Gabungkan risiko banjir lokal (Open-Meteo) + status TMA hulu Ciliwung (EP-03).
+ * Gabungkan risiko banjir lokal (Open-Meteo) dengan status TMA hulu Ciliwung.
  * @param {any} weather
  * @param {any} tma
  */
@@ -138,7 +137,7 @@ export function combineFloodIntelligence(weather, tma) {
     riskLevel,
     upstreamAlert,
     localFloodWatch,
-    etaHoursRange: tma?.etaHoursRange || '3–6 jam',
+    etaHoursRange: tma?.etaHoursRange || '3-6 jam',
     affectedDistricts: Array.isArray(tma?.affectedDistricts)
       ? tma.affectedDistricts
       : ['Cipayung', 'Pancoran Mas', 'Beji', 'Sukmajaya'],

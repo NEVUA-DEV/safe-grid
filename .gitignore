@@ -25,12 +25,26 @@ credentials*.json
 *.key
 *.p12
 *.pfx
+*.jks
+*.keystore
 
 # Logs & test artifacts
 *.log
 npm-debug.log*
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
 coverage/
 .vitest/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+*.tsbuildinfo
+
+# Local notes & audit output
+docs/internal/
+anti-slop/
 
 # Editor & OS files
 .DS_Store

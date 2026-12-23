@@ -4,8 +4,8 @@ import { preloadKelurahanPolygons, guessDistrict, guessDistrictAsync } from '@/u
 import { handleMapSnapshot } from '../api/map-snapshot.js'
 import { createMockApi } from './helpers/mockApi.js'
 
-describe('Fase 2 — EP-01 (63-Kelurahan PiP), EP-02 (Geohash Viewport 500 Pins) & EP-07 (/api/map-snapshot)', () => {
-  it('EP-01: resolves 10+ border points across 63 Depok kelurahan polygons in <2ms and flags outside coordinates as approximate', async () => {
+describe('63-Kelurahan PiP, Geohash Viewport Queries & /api/map-snapshot Cache', () => {
+  it('resolves 10+ border points across 63 Depok kelurahan polygons in <2ms and flags outside coordinates as approximate', async () => {
     const polys = await preloadKelurahanPolygons()
     expect(polys).toHaveLength(63)
 
@@ -22,6 +22,8 @@ describe('Fase 2 — EP-01 (63-Kelurahan PiP), EP-02 (Geohash Viewport 500 Pins)
       { lat: -6.3725, lng: 106.8985, district: 'Cimanggis', kelurahan: 'Harjamukti' },
     ]
 
+    // Warm up JIT before measuring per-call latency under CI load
+    guessDistrict(borderChecks[0].lat, borderChecks[0].lng)
     const t0 = performance.now()
     for (const pt of borderChecks) {
       const res = guessDistrict(pt.lat, pt.lng)
@@ -38,7 +40,7 @@ describe('Fase 2 — EP-01 (63-Kelurahan PiP), EP-02 (Geohash Viewport 500 Pins)
     expect(outside.name).toBeTruthy()
   })
 
-  it('EP-02: retrieves pins inside active viewport among 500 seeded reports using precision-9 Geohash bounds', async () => {
+  it('retrieves pins inside active viewport among 500 seeded reports using precision-9 Geohash bounds', async () => {
     const mock = createMockApi()
     const extra = []
     // Seed 500 synthetic verified reports spread across Depok
@@ -73,7 +75,7 @@ describe('Fase 2 — EP-01 (63-Kelurahan PiP), EP-02 (Geohash Viewport 500 Pins)
     expect(viewportHits.length).toBeLessThan(350)
   })
 
-  it('EP-07: serves cached read-first /api/map-snapshot JSON with Cache-Control and strips inline base64 images', async () => {
+  it('serves cached read-first /api/map-snapshot JSON with Cache-Control and strips inline base64 images', async () => {
     const degraded = await handleMapSnapshot({ method: 'GET', env: {}, fetchImpl: vi.fn() })
     expect(degraded.status).toBe(200)
     expect(degraded.payload.degraded).toBe(true)

@@ -14,7 +14,7 @@ export function inDepok(lat, lng) {
 }
 
 /**
- * Ray-Casting Point-in-Polygon (EP-01) untuk cincin koordinat [lat, lng].
+ * Ray-Casting Point-in-Polygon untuk cincin koordinat [lat, lng].
  * @param {number} lat
  * @param {number} lng
  * @param {number[][]} ring
@@ -33,7 +33,7 @@ export function pointInRing(lat, lng, ring) {
 }
 
 /**
- * Muat poligon 63 kelurahan Kota Depok secara lazy (EP-01) agar tidak membebani bundle awal.
+ * Muat poligon 63 kelurahan Kota Depok secara lazy agar tidak membebani bundle awal.
  */
 export function preloadKelurahanPolygons() {
   if (kelurahanPolygons) return Promise.resolve(kelurahanPolygons)
@@ -107,7 +107,7 @@ export function guessKelurahan(lat, lng) {
 }
 
 /**
- * Tebak kecamatan dari koordinat memakai Point-in-Polygon 63 kelurahan Depok (EP-01),
+ * Tebak kecamatan dari koordinat memakai Point-in-Polygon 63 kelurahan Depok,
  * dengan fallback nearest-centroid 63 kelurahan + flag `isApproximate: true` untuk titik di luar batas Depok.
  */
 export function guessDistrict(lat, lng) {

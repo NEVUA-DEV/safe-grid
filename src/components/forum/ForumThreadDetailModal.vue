@@ -114,7 +114,8 @@ const isThreadOwner = computed(
   () => Boolean(props.thread && authState.user && props.thread.authorUid === authState.user.uid),
 )
 
-const canDeleteThread = computed(() => isThreadOwner.value || authState.isAdmin)
+const canModerateForum = computed(() => authState.isAdmin && authState.adminRole !== 'operator')
+const canDeleteThread = computed(() => isThreadOwner.value || canModerateForum.value)
 
 function initials(name) {
   const n = String(name || 'W').trim()
@@ -128,12 +129,29 @@ function initials(name) {
 
 function canDeleteReply(r) {
   if (!authState.user) return false
-  return authState.isAdmin || r.authorUid === authState.user.uid || isThreadOwner.value
+  return canModerateForum.value || r.authorUid === authState.user.uid || isThreadOwner.value
 }
 
 function startReplyTo(r) {
+  if (!authState.user) {
+    emit('require-login')
+    return
+  }
+  if (!canPostReply.value) {
+    toast(t('forum.googleOnlyToast'), 'error')
+    return
+  }
   replyingTo.value = { id: r.id, authorUid: r.authorUid, authorName: r.authorName }
   nextTick(() => replyInputRef.value?.focus?.())
+}
+
+function handleLikeClick() {
+  if (!props.thread) return
+  if (!authState.user) {
+    emit('require-login')
+    return
+  }
+  toggleForumLike(props.thread)
 }
 
 async function handleSendReply() {
@@ -199,7 +217,7 @@ async function copyLink() {
 
 function whatsappUrl() {
   if (!props.thread) return '#'
-  return `https://wa.me/?text=${encodeURIComponent(`${props.thread.title} — ${threadShareUrl()}`)}`
+  return `https://wa.me/?text=${encodeURIComponent(`${props.thread.title} - ${threadShareUrl()}`)}`
 }
 </script>
 
@@ -337,7 +355,7 @@ function whatsappUrl() {
             data-testid="forum-detail-like-btn"
             class="btn btn-xs sm:btn-sm gap-1.5 sg-anim-btn sg-btn-heart"
             :class="isLiked ? 'btn-secondary' : 'btn-outline btn-secondary'"
-            @click="toggleForumLike(thread)"
+            @click="handleLikeClick"
           >
             <Heart class="w-3.5 h-3.5" :class="{ 'fill-current': isLiked }" />
             <span>{{ isLiked ? t('forum.liked') : t('forum.like') }} ({{ thread.likeCount || 0 }})</span>

@@ -77,10 +77,14 @@ const livePulseCount = computed(() => {
 })
 
 const verificationRate = computed(() => {
-  const total = kpi.value.total || 0
-  if (!total) return 0
-  const verified = Math.max(0, total - (kpi.value.unverified || 0))
-  return Math.round((verified / total) * 100)
+  const nonRejected = store.reports.filter((r) => r.status !== 'ditolak')
+  if (!nonRejected.length) {
+    const total = kpi.value.total || 0
+    if (!total) return 0
+    return Math.round((Math.max(0, total - (kpi.value.unverified || 0)) / total) * 100)
+  }
+  const verifiedCount = nonRejected.filter((r) => r.verified).length
+  return Math.round((verifiedCount / nonRejected.length) * 100)
 })
 
 const resolutionRate = computed(() => {
@@ -156,7 +160,7 @@ async function submitAdminLogin() {
 
 <template>
   <main class="flex-1 overflow-y-auto thin-scroll p-4 sm:p-6 bg-base-200/60">
-    <!-- Gerbang Login Admin (Username & Password — tersembunyi di /admin) -->
+    <!-- Gerbang Login Admin (Username & Password, tersembunyi di /admin) -->
     <div v-if="!authState.user || !authState.isAdmin" class="max-w-md mx-auto my-12 card bg-base-100 border border-base-300 p-6 space-y-4">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-lg bg-secondary/10 text-secondary grid place-items-center">
@@ -290,11 +294,27 @@ async function submitAdminLogin() {
           <div class="text-xs font-mono uppercase text-base-content/75">{{ t('admin.done') }}</div>
           <div class="text-2xl font-display font-bold text-success mt-1">{{ kpi.done }}</div>
         </div>
-        <div class="card bg-base-100 border border-base-300 p-3.5 cursor-pointer hover:border-secondary" @click="activeTab = 'facilities'">
+        <div
+          class="card bg-base-100 border border-base-300 p-3.5"
+          :class="canManageContent ? 'cursor-pointer hover:border-secondary focus-visible:outline-2 focus-visible:outline-secondary' : ''"
+          :role="canManageContent ? 'button' : undefined"
+          :tabindex="canManageContent ? 0 : undefined"
+          @click="canManageContent && (activeTab = 'facilities')"
+          @keydown.enter.prevent="canManageContent && (activeTab = 'facilities')"
+          @keydown.space.prevent="canManageContent && (activeTab = 'facilities')"
+        >
           <div class="text-xs font-mono uppercase text-base-content/75">{{ t('home.facilities') }}</div>
           <div class="text-2xl font-display font-bold text-secondary mt-1">{{ facilities.length }}</div>
         </div>
-        <div class="card bg-base-100 border border-base-300 p-3.5 cursor-pointer hover:border-primary" @click="activeTab = 'events'">
+        <div
+          class="card bg-base-100 border border-base-300 p-3.5"
+          :class="canManageContent ? 'cursor-pointer hover:border-primary focus-visible:outline-2 focus-visible:outline-primary' : ''"
+          :role="canManageContent ? 'button' : undefined"
+          :tabindex="canManageContent ? 0 : undefined"
+          @click="canManageContent && (activeTab = 'events')"
+          @keydown.enter.prevent="canManageContent && (activeTab = 'events')"
+          @keydown.space.prevent="canManageContent && (activeTab = 'events')"
+        >
           <div class="text-xs font-mono uppercase text-base-content/75">{{ t('nav.events') }}</div>
           <div class="text-2xl font-display font-bold mt-1">{{ store.events.length }}</div>
         </div>

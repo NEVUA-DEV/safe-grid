@@ -6,6 +6,7 @@ import {
   createGoogleAccessToken,
 } from '../shared/firebaseServerRest.js'
 import { createForumThreadInFirestore, createForumReplyInFirestore } from '../shared/citizenWriteServer.js'
+import { getClientIp, readJsonBody, setNoStoreHeaders, isAllowedAvatarUrl } from '../shared/requestHelpers.js'
 
 /** @param {{ method?: string, headers?: Record<string, any>, body?: Record<string, any>, ip?: string, env?: Record<string, any>, fetchImpl?: typeof fetch }} opts */
 export async function handleForumPost({
@@ -27,7 +28,8 @@ export async function handleForumPost({
   if (!authCheck.ok) {
     return { status: authCheck.status, payload: { success: false, error: authCheck.error } }
   }
-  if (authCheck.isAnonymous || !authCheck.email) {
+  const hasGoogleProvider = Array.isArray(authCheck.providers) && authCheck.providers.includes('google.com')
+  if (authCheck.isAnonymous || !authCheck.email || !hasGoogleProvider) {
     return { status: 403, payload: { success: false, error: 'google-account-required' } }
   }
 
@@ -51,10 +53,12 @@ export async function handleForumPost({
   }
 
   const action = String(body?.action || 'createThread')
+  // Identitas penulis diambil mutlak dari akun Google terverifikasi, bukan dari payload klien.
+  const safePhoto = isAllowedAvatarUrl(authCheck.photoUrl) ? authCheck.photoUrl.trim() : ''
   const user = {
     uid: authCheck.uid,
-    displayName: body?.authorName || authCheck.displayName || 'Warga Depok',
-    photoURL: body?.authorPhoto || '',
+    displayName: String(authCheck.displayName || 'Warga Depok').trim().slice(0, 80) || 'Warga Depok',
+    photoURL: safePhoto,
   }
 
   try {
@@ -96,15 +100,16 @@ export async function handleForumPost({
 }
 
 export default async function handler(req, res) {
-  const ip =
-    (typeof req.headers?.['x-forwarded-for'] === 'string' && req.headers['x-forwarded-for'].split(',')[0].trim()) ||
-    req.socket?.remoteAddress ||
-    ''
+  setNoStoreHeaders(res)
+  const parsed = readJsonBody(req)
+  if (!parsed.ok) {
+    return res.status(400).json({ success: false, error: parsed.error })
+  }
   const result = await handleForumPost({
     method: req.method,
     headers: req.headers,
-    body: req.body,
-    ip,
+    body: parsed.body,
+    ip: getClientIp(req),
     env: process.env,
   })
   return res.status(result.status).json(result.payload)

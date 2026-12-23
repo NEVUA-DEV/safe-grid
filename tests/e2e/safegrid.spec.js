@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test.describe('EP-06 — SafeGrid Depok Real-Browser E2E (Desktop 1280x800 & Mobile 360x640)', () => {
+test.describe('SafeGrid Depok Real-Browser E2E (Desktop 1280x800 & Mobile 360x640)', () => {
   test('1. Loads home page /, renders SplashLoader cleanly, mounts Leaflet OSM map with zero page errors', async ({ page }) => {
     const pageErrors = []
     page.on('pageerror', (err) => pageErrors.push(err.message))
@@ -28,7 +28,7 @@ test.describe('EP-06 — SafeGrid Depok Real-Browser E2E (Desktop 1280x800 & Mob
   test('2. Opens ReportModal end-to-end and enforces Google + Turnstile login gate', async ({ page }) => {
     await page.addInitScript(() => {
       sessionStorage.setItem('sg_intro_seen', '1')
-      localStorage.setItem('sg_onboarding_v1', '1')
+      localStorage.setItem('sg_onboarding_done', '1')
     })
     await page.goto('/')
     const skipBtn = page.getByTestId('splash-skip-btn')
@@ -45,7 +45,7 @@ test.describe('EP-06 — SafeGrid Depok Real-Browser E2E (Desktop 1280x800 & Mob
   test('3. Searches Depok kelurahan/facilities, checks mobile 360px map visibility (>= 65%) & draggable bottom sheet', async ({ page, isMobile }) => {
     await page.addInitScript(() => {
       sessionStorage.setItem('sg_intro_seen', '1')
-      localStorage.setItem('sg_onboarding_v1', '1')
+      localStorage.setItem('sg_onboarding_done', '1')
     })
     await page.goto('/')
     const skipBtn = page.getByTestId('splash-skip-btn')
@@ -84,7 +84,7 @@ test.describe('EP-06 — SafeGrid Depok Real-Browser E2E (Desktop 1280x800 & Mob
   test('4. Deep-link /?facility=rs-ui opens DetailPanel directly on the exact target', async ({ page }) => {
     await page.addInitScript(() => {
       sessionStorage.setItem('sg_intro_seen', '1')
-      localStorage.setItem('sg_onboarding_v1', '1')
+      localStorage.setItem('sg_onboarding_done', '1')
     })
     await page.goto('/?facility=rs-ui')
     const skipBtn = page.getByTestId('splash-skip-btn')
@@ -101,7 +101,7 @@ test.describe('EP-06 — SafeGrid Depok Real-Browser E2E (Desktop 1280x800 & Mob
     page.on('pageerror', (err) => pageErrors.push(err.message))
     await page.addInitScript(() => {
       sessionStorage.setItem('sg_intro_seen', '1')
-      localStorage.setItem('sg_onboarding_v1', '1')
+      localStorage.setItem('sg_onboarding_done', '1')
     })
 
     for (const routePath of ['/dashboard', '/forum', '/events', '/stats', '/admin']) {

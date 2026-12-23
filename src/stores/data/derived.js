@@ -141,7 +141,7 @@ export function createDerivedViews({ store, facilities }) {
     const r = store.reports
     return {
       total: r.length,
-      unverified: r.filter((x) => !x.verified).length,
+      unverified: r.filter((x) => !x.verified && x.status !== 'ditolak').length,
       active: r.filter((x) => x.status === 'aktif').length,
       done: r.filter((x) => x.status === 'selesai').length,
     }

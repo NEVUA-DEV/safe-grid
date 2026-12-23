@@ -1,10 +1,10 @@
 <div align="center">
 
-# SafeGrid — Smart City Hub & Peta Pelaporan Masalah Kota
+# SafeGrid Depok
 
-**Platform Smart City partisipatif berbasis peta interaktif 2 layer untuk pelaporan masalah perkotaan, pemantauan fasilitas publik, radar keamanan sekitar, forum warga, dan agenda kota.**
+**Platform pelaporan masalah perkotaan berbasis peta interaktif 2 layer, direktori fasilitas publik, radar peringatan sekitar, forum warga, dan agenda Kota Depok.**
 
-*Pilot City: **Kota Depok** (11 Kecamatan · 3 Wilayah · 2.173.248 Jiwa)*
+*Wilayah pilot: **Kota Depok** (11 Kecamatan · 3 Wilayah · 2.173.248 Jiwa)*
 
 <div align="center">
   <img src="https://img.shields.io/badge/Vue_3.5-0f172a?style=flat-square&logo=vuedotjs&logoColor=4FC08D" alt="Vue 3.5" />
@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Vercel-0f172a?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
 </div>
 
-[Fitur Utama](#fitur-utama) · [Arsitektur & Keamanan](#arsitektur--keamanan) · [Instalasi Lokal](#panduan-instalasi--menjalankan-secara-lokal) · [Endpoint API](#endpoint-api-serverless) · [Pengujian](#pengujian--kualitas-kode) · [Deploy](#panduan-deploy-ke-production)
+[Fitur Utama](#fitur-utama) · [Arsitektur & Keamanan](#arsitektur--keamanan) · [Endpoint API](#endpoint-api-serverless) · [Instalasi Lokal](#panduan-instalasi-lokal) · [Pengujian](#pengujian--kualitas-kode) · [Deploy](#panduan-deploy-ke-production)
 
 </div>
 
@@ -24,9 +24,9 @@
 
 ## Pratinjau Aplikasi
 
-![Tampilan Utama SafeGrid — Peta Interaktif 2 Layer Kota Depok](./docs/screenshot.png)
+![SafeGrid Depok: Peta Interaktif 2 Layer dan Smart City Hub Kota Depok](./public/og-safegrid.jpg)
 
-> **Tampilan utama SafeGrid (`/`)** menampilkan peta interaktif Kota Depok dengan batas administratif poligon 39 simpul, klasterisasi pin fasilitas publik (`88 fasilitas` teraudit), rute KRL Commuter Line & BRT BISKITA Trans Depok, panel *Layer & Filter* inklusif, bilah pencarian cerdas, dan filter cepat mengambang bergaya aplikasi peta modern.
+Tampilan utama SafeGrid (`/`) memuat peta interaktif Kota Depok dengan batas poligon 39 simpul, klasterisasi 88 pin fasilitas publik, rute KRL Commuter Line, LRT Jabodebek, dan BRT BISKITA Trans Depok, panel filter aksesibilitas, serta pencarian lokal 63 kelurahan.
 
 ---
 
@@ -39,7 +39,7 @@
 5. [Endpoint API Serverless](#endpoint-api-serverless)
 6. [Tech Stack](#tech-stack)
 7. [Cakupan Dataset & Sumber Data](#cakupan-dataset--sumber-data)
-8. [Panduan Instalasi & Menjalankan Secara Lokal](#panduan-instalasi--menjalankan-secara-lokal)
+8. [Panduan Instalasi Lokal](#panduan-instalasi-lokal)
 9. [Pengujian & Kualitas Kode](#pengujian--kualitas-kode)
 10. [Panduan Deploy ke Production](#panduan-deploy-ke-production)
 
@@ -47,54 +47,48 @@
 
 ## Tentang Proyek
 
-**SafeGrid** hadir sebagai *Smart City Hub* terpadu yang menjembatani warga dan pengelola kota dalam memantau kondisi lapangan secara transparan, cepat, dan aman. Menggunakan **Kota Depok** sebagai *pilot city*, SafeGrid menggabungkan:
+SafeGrid Depok menghubungkan warga dan pengelola kota dalam satu peta interaktif untuk melaporkan masalah lapangan, mengecek kondisi fasilitas publik, serta memantau potensi banjir dan kemacetan di Kota Depok.
 
-- **Pelaporan crowdsourced warga** pada 5 isu strategis perkotaan lengkap dengan **unggah foto bukti terkompresi** (otomatis menghapus metadata GPS EXIF & validasi *magic bytes* tanpa biaya Cloud Storage), **auto-save draf offline**, **deteksi laporan duplikat terdekat (≤ 150 m)**, **pre-moderasi admin** (terverifikasi / selesai / ditolak beserta alasan, timeline penanganan 3 tahap, & notifikasi Web Push FCM / Email), tombol eskalasi **SP4N-LAPOR! & Darurat 112**, serta **pembatalan mandiri** laporan berstatus *pending*.
-- **Direktori 88 fasilitas publik teraudit lapangan**, **Point-in-Polygon 63 kelurahan & 14 koridor jalan resmi Kota Depok** (plus pencarian alamat OpenStreetMap Nominatim & skalabilitas Geohash viewport), serta status keramaian *real-time* (**Crowd Pulse** terproteksi Turnstile server-side) dan filter aksesibilitas inklusif.
-- **Radar "Di Sekitar Saya"** berbasis rumus *Haversine* untuk peringatan dini radius 1–2 km, dilengkapi **info cuaca real-time Kota Depok** (Open-Meteo gratis) dan **pemantauan Tinggi Muka Air (TMA) hulu Sungai Ciliwung** (Bendung Katulampa & Pos Pantau Depok).
-- **Ekosistem komunitas & layanan publik**: Agenda Event Kota (dengan ekspor `.ics`), Forum Warga Depok (dengan lampiran foto & notifikasi), Nomor Darurat 1-Klik, Statistik Terbuka, Dashboard Warga, dan Dashboard Admin terpadu.
-- **Dwibahasa, Aksesibel & Hemat Kuota**: Mendukung Bahasa Indonesia (`ID`) dan Inggris (`EN`), tema Terang & Gelap berkontras WCAG AA, *bottom-sheet* mobile, *skip-to-content*, sinkronisasi URL 2 arah, halaman `404`, mode daftar aksesibel, serta **PWA Offline** ber-hash SHA-256 dan sinkronisasi *route-aware*.
+Aplikasi ini menggabungkan beberapa modul utama:
+
+- **Pelaporan warga dengan pre-moderasi:** Warga dapat melaporkan 5 kategori masalah kota lengkap dengan foto bukti terkompresi (metadata GPS EXIF dibersihkan di browser dan *magic bytes* diperiksa ulang di server), draf otomatis offline, deteksi duplikat dalam radius 150 m, lini masa penanganan 3 tahap, notifikasi status melalui Web Push FCM atau email, tombol rujukan ke SP4N-LAPOR! dan 112, serta pembatalan mandiri untuk laporan berstatus menunggu.
+- **Direktori 88 fasilitas publik & pencarian lokasi:** Mencakup fasilitas transportasi, pusat belanja, ruang hijau, rumah sakit, dan sekolah di 11 kecamatan, dilengkapi pencarian lokal 63 kelurahan dan 14 koridor jalan utama Depok, pencarian alamat OpenStreetMap Nominatim, query viewport berbasis Geohash, dan status keramaian *Crowd Pulse*.
+- **Radar "Di Sekitar Saya" & pantauan banjir hulu:** Menghitung jarak fasilitas dan laporan kritis dalam radius 1, 2, atau 5 km memakai rumus Haversine, digabungkan dengan data cuaca Depok (Open-Meteo) dan tinggi muka air (TMA) hulu Sungai Ciliwung di Bendung Katulampa serta Pos Pantau Depok.
+- **Komunitas, agenda, dan manajemen admin:** Menyediakan halaman Event Kota dengan ekspor kalender `.ics`, Forum Warga Depok dengan lampiran foto dan notifikasi balasan, modal nomor darurat 1-klik, Statistik Terbuka, Dashboard Warga, dan Dashboard Admin berbasis peran (RBAC).
+- **Dwibahasa, aksesibel, dan PWA offline:** Mendukung Bahasa Indonesia (`ID`) dan Inggris (`EN`), tema terang dan gelap berkontras WCAG AA, *bottom-sheet* 3 posisi di layar ponsel, *skip-to-content*, sinkronisasi tautan 2 arah, mode daftar penuh navigasi keyboard, serta Service Worker PWA untuk akses offline.
 
 ---
 
 ## Fitur Utama
 
-### 1. Peta Interaktif 2 Layer, Clustering & Pencarian Cerdas
-- **Layer 1 — Laporan Warga (Crowdsourced Non-resmi):** Mencakup **5 kategori isu utama**:
+### 1. Peta Interaktif 2 Layer, Clustering, dan Pencarian Lokasi
+- **Layer 1 (Laporan Warga Non-Resmi):** Terdiri dari 5 kategori masalah:
   1. **Kemacetan Kronis (`macet`)**
   2. **Banjir & Drainase (`banjir`)**
   3. **Krisis Sampah (`sampah`)**
-  4. **Kriminalitas & Keamanan (`keamanan`)** — ditampilkan sebagai **lingkaran zona radius 250 m** (bukan titik alamat spesifik) untuk menjaga privasi dan keamanan pelapor.
+  4. **Kriminalitas & Keamanan (`keamanan`):** Ditampilkan sebagai lingkaran zona radius 250 m dengan koordinat yang disamarkan di server agar alamat spesifik pelapor tidak terbuka.
   5. **Minimnya RTH Publik (`rth`)**
-- **Layer 2 — 88 Fasilitas Publik & Jaringan Transportasi:** Meliputi 10 tipe fasilitas dalam 5 grup (*Transportasi, Pusat Belanja, Ruang Hijau, Kesehatan, Pendidikan*), overlay **3 rute transportasi** (KRL Commuter Line, LRT Jabodebek, BRT BISKITA Trans Depok Koridor 1), serta overlay pin **Agenda & Event Kota**.
-- **Marker Clustering, Halo Rute & Poligon Batas Kota:** Menggunakan **OpenStreetMap + Leaflet** (`leaflet.markercluster`) 100% gratis dengan garis halo pelindung pada jalur KRL/LRT/BISKITA agar tegas di atas peta dasar, dibatasi garis poligon administratif Kota Depok (`39 simpul OSM`).
-- **Pencarian Cerdas, 63 Kelurahan Depok, Deep-Link 2 Arah & Mode Daftar Aksesibel:** `SearchBar` dengan riwayat pencarian, *quick chips*, pencarian instan **63 kelurahan + 14 koridor jalan utama Depok**, fallback alamat **OpenStreetMap Nominatim**, sinkronisasi URL 2 arah (`?report=`, `?facility=`, `?thread=`, `?event=`) lengkap dengan fallback muat laporan lama, panel detail *bottom-sheet* mobile + timeline 3 tahap, serta **Mode Daftar (`List View`)** penuh navigasi keyboard.
+- **Layer 2 (88 Fasilitas Publik & Jaringan Transportasi):** Mencakup 10 tipe fasilitas dalam 5 grup (*Transportasi, Pusat Belanja, Ruang Hijau, Kesehatan, Pendidikan*), garis rute KRL Commuter Line, LRT Jabodebek, dan BRT BISKITA Trans Depok Koridor 1 dengan halo pelindung agar kontras di atas peta OpenStreetMap, serta pin Agenda Kota.
+- **Pencarian Cerdas & Mode Daftar:** Mendukung riwayat pencarian, pencarian cepat 63 kelurahan dan 14 koridor jalan, fallback alamat OpenStreetMap Nominatim, tautan langsung (`?report=`, `?facility=`, `?thread=`, `?event=`), dan Mode Daftar (*List View*) untuk navigasi keyboard.
 
 ### 2. Radar "Di Sekitar Saya" (Haversine)
-- Menghitung jarak secara presisi dari lokasi **GPS pengguna**, **12 titik preset wilayah Depok** (Margonda, Terminal Depok, Sawangan, Bojongsari, Cinere, Limo, Citayam, Sukmajaya, GDC Cilodong, Cisalak, Harjamukti, Jatijajar), atau **pilih titik langsung di peta**.
-- Radius pemindaian **1–2 km** untuk memunculkan peringatan dini kategori kritis (`banjir`, `macet`, `keamanan`) dan fasilitas terdekat.
-- Memisahkan secara transparan antara **peringatan terkini (`≤ 72 jam`)** dan **laporan aktif lama (`> 72 jam`)** yang memerlukan konfirmasi ulang warga.
+- Menghitung jarak dari lokasi GPS pengguna, 12 titik preset di seluruh Kota Depok (Margonda, Terminal Depok, Sawangan, Bojongsari, Cinere, Limo, Citayam, Sukmajaya, GDC Cilodong, Cisalak, Harjamukti, Jatijajar), atau titik yang dipilih langsung di peta.
+- Mendukung radius pemindaian **1 km, 2 km, dan 5 km** untuk menampilkan peringatan kategori kritis (`banjir`, `macet`, `keamanan`) serta fasilitas terdekat.
+- Memisahkan peringatan terkini (`<= 72 jam`) dari laporan aktif lama (`> 72 jam`) agar warga tahu mana laporan yang perlu dikonfirmasi ulang.
 
-### 3. Crowd Pulse Warga (Real-Time, Kedaluwarsa 3 Jam)
-- Pembaruan kondisi keramaian dan akses fasilitas publik dalam **1 klik**: **Lancar**, **Ramai**, **Padat**, atau **Akses Banjir**.
-- Setiap status *pulse* otomatis ditandai kedaluwarsa setelah **3 jam** agar informasi yang tampil selalu relevan dengan kondisi lapangan.
+### 3. Crowd Pulse Warga (Kedaluwarsa 3 Jam)
+- Pembaruan kondisi keramaian fasilitas publik dalam 1 klik: **Lancar**, **Ramai**, **Padat**, atau **Akses Banjir**, ditulis melalui endpoint server `/api/crowd-pulse`.
+- Status *pulse* otomatis ditandai kedaluwarsa setelah **3 jam**.
 
-### 4. Filter Aksesibilitas Inklusif & Pengalaman Pengguna
+### 4. Filter Aksesibilitas & Layanan Darurat
 - Filter fasilitas berdasarkan **Ada Lift**, **Ramah Kursi Roda**, **Terhubung KRL/BISKITA**, dan **Parkir Luas**.
-- **Dwibahasa (`ID` / `EN`)** & **Tema Terang / Gelap** dengan seluruh token warna terpusat di [`src/styles/theme.css`](./src/styles/theme.css).
-- Dilengkapi **Onboarding Modal**, **Guided Tour** interaktif, **Announcement Ticker** (teks berjalan pengumuman kota), serta **Modal Nomor Darurat 1-Klik** (13 kontak darurat langsung `tel:` seperti `112`, Polres Metro Depok, Damkar, IGD RSUD KiSA & ASA, PMI, BASARNAS, dan PLN).
+- Tersedia Bahasa Indonesia dan Inggris, tema terang/gelap dengan token warna terpusat di [`src/styles/theme.css`](./src/styles/theme.css), panduan awal interaktif (*Onboarding*), tur peta, bilah pengumuman kota (*Announcement Ticker*), dan modal 13 nomor darurat 1-klik (`112`, Polres Metro Depok, Damkar, IGD RSUD KiSA & ASA, PMI, BASARNAS, PLN).
 
-### 5. Event & Agenda Kota (`/events`)
-- Katalog kegiatan warga di 8 kategori (*Komunitas, Lingkungan, Sosial, Kesehatan, Pendidikan, Budaya, Olahraga, UMKM*) dengan status otomatis (`upcoming`, `ongoing`, `completed`, `cancelled`).
-- Mendukung filter kecamatan & acara gratis, **RSVP warga**, tombol **Tambah ke Kalender (`.ics`)**, integrasi Radar di sekitar lokasi acara, serta tautan rute Google Maps.
-
-### 6. Forum Warga Depok (`/forum`)
-- Ruang diskusi kolaboratif khusus akun Google terverifikasi dalam **6 kategori** (*Isu Kota, Lingkungan, Transportasi, Rekomendasi, Tanya Jawab, Obrolan*).
-- Mendukung filter per kecamatan, pengurutan (*Aktivitas Terbaru / Terbaru / Populer*), utas disematkan (*pinned*) & dikunci (*locked*), suka & balasan, serta **panel notifikasi forum real-time**.
-
-### 7. Statistik Terbuka (`/stats`) & Dashboard Warga (`/dashboard`)
-- **Statistik Terbuka (`/stats`):** KPI publik *real-time* (agregasi server + pagination kursor Firestore `startAfter`), visualisasi grafik deskriptif per kecamatan & wilayah (Barat/Tengah/Timur) dengan konteks demografi BPS, dan pantauan *Crowd Pulse* aktif.
-- **Dashboard Warga (`/dashboard`):** Pelacakan status laporan pribadi (*Menunggu Verifikasi / Terverifikasi / Selesai / Ditolak beserta alasan admin*), tombol batalkan laporan *pending*, agenda RSVP, utas forum, notifikasi, pembaruan *Crowd Pulse* cepat, dan pemantau kecamatan domisili.
+### 5. Event Kota (`/events`), Forum Warga (`/forum`), Statistik (`/stats`), dan Dashboard
+- **Event & Agenda (`/events`):** Daftar kegiatan warga dalam 8 kategori dengan status waktu otomatis (`upcoming`, `ongoing`, `completed`, `cancelled`), RSVP warga, ekspor kalender `.ics`, dan pantauan kondisi sekitar lokasi.
+- **Forum Warga (`/forum`):** Diskusi warga khusus akun Google terverifikasi dalam 6 kategori, mendukung balasan berjenjang, penyematan dan penguncian utas, unggah foto terkompresi, dan notifikasi balasan.
+- **Statistik Terbuka (`/stats`):** Rekap KPI publik, grafik perbandingan wilayah Depok Barat, Tengah, dan Timur dengan konteks demografi BPS, serta daftar *Crowd Pulse* aktif.
+- **Dashboard Warga (`/dashboard`) & Admin (`/admin`):** Warga memantau status laporan pribadi (termasuk alasan penolakan dan pembatalan laporan pending), sedangkan admin memoderasi laporan, fasilitas, event, forum, teks berjalan, dan akun pengelola sesuai peran.
 
 ---
 
@@ -104,10 +98,11 @@
 | :--- | :--- | :--- | :--- |
 | `/` | Peta Interaktif (`HomeView`) | Publik | Peta 2 layer, klasterisasi, pencarian, Radar, filter aksesibilitas, mode daftar, dan panel detail |
 | `/events` | Event & Agenda (`EventsView`) | Publik (RSVP butuh login) | Daftar agenda Kota Depok, filter, RSVP warga, dan ekspor kalender `.ics` |
-| `/forum` | Forum Warga (`ForumView`) | Publik (Aksi tulis butuh login Google) | Diskusi warga per kategori & kecamatan, balasan, suka, dan notifikasi |
+| `/forum` | Forum Warga (`ForumView`) | Publik (Tulis butuh login Google) | Diskusi warga per kategori dan kecamatan, balasan, suka, dan notifikasi |
 | `/stats` | Statistik Terbuka (`StatsView`) | Publik | KPI laporan, grafik analitik wilayah berbasis data BPS, dan *Crowd Pulse* aktif |
-| `/dashboard` | Dashboard Warga (`DashboardView`) | Akun Google terverifikasi | Pantauan laporan pribadi, RSVP event, aktivitas forum, dan kecamatan domisili |
-| `/about` | Tentang (`AboutView`) | Publik | Profil pilot city Depok, kategori isu, fitur, tech stack, dan akses ulang tutorial |
+| `/dashboard` | Dashboard Warga (`DashboardView`) | Akun Google terverifikasi | Pantauan laporan pribadi, RSVP event, notifikasi forum, dan kecamatan domisili |
+| `/admin` | Dashboard Admin (`AdminView`) | Admin aktif (`/admins/{uid}`) | Moderasi laporan, kelola fasilitas, event, ticker, forum, log audit, dan akun admin |
+| `/about` | Tentang (`AboutView`) | Publik | Profil pilot city Depok, kategori isu, tech stack, kontak, dan akses ulang panduan |
 
 ---
 
@@ -119,50 +114,58 @@
 flowchart LR
     User["Pengguna / Browser<br/>(Vue 3 SPA + Leaflet)"]
     Turnstile["Cloudflare Turnstile<br/>(Verifikasi Anti-Bot)"]
-    API["Serverless API (/api/*)<br/>Vercel Functions / Vite Local Middleware"]
+    API["Serverless API (/api/*)<br/>Vercel Functions / Vite Dev Middleware"]
     Auth["Firebase Authentication<br/>(Google Sign-In & Custom Token Admin)"]
     DB["Cloud Firestore<br/>(firestore.rules + Poligon 39 Simpul)"]
 
     User -->|"Captcha Widget"| Turnstile
-    User -->|"Login Warga / Admin & Kirim Laporan"| API
-    User <-->|"Read/Sync Publik, Forum, RSVP, Pulse"| DB
+    User -->|"Laporan, Forum, Pulse & Aksi Admin"| API
+    User <-->|"Read/Sync Publik, RSVP & Like"| DB
     User <-->|"Sesi Pengguna"| Auth
-    API -->|"Validasi Token Turnstile"| Turnstile
-    API -->|"Verifikasi ID Token / Buat Custom Token"| Auth
-    API -->|"Tulis Terverifikasi via Service Account"| DB
+    API -->|"Validasi Token, Action & Hostname"| Turnstile
+    API -->|"Verifikasi ID Token / Custom Token"| Auth
+    API -->|"Tulis Atomik via Service Account"| DB
 ```
 
 ### Lapisan Keamanan & Privasi
 
-1. **Verifikasi Anti-Bot Server-Side (Cloudflare Turnstile):**
-   - Seluruh alur sensitif — login warga (`verify_account`), login admin (`admin_login`), dan pengiriman laporan (`create_report`) — wajib melewati validasi token Turnstile di sisi server.
-2. **Validasi Geografis Poligon 39 Simpul (3 Lapis):**
-   - Setiap koordinat laporan divalidasi harus berada di dalam batas administratif **Kota Depok** (poligon 39 simpul dari OSM `relation/14525364`) secara konsisten di **frontend**, **server API**, dan **`firestore.rules`** (menggunakan partisi pita lintang *ray-casting*).
-3. **Pre-Moderasi Anti-Spam, Validasi Foto & Rate Limiting Berlapis:**
-   - Laporan warga baru masuk dengan status **menunggu verifikasi** (`verified: false`) dan tidak muncul di peta publik sampai disetujui admin di `/admin` (ditegakkan hingga level `firestore.rules`), sedangkan laporan yang ditolak (`status: 'ditolak'`) otomatis disembunyikan dari publik dan menampilkan alasan penolakan ke Dashboard pelapor.
-   - Lampiran foto bukti dikompresi di klien via `<canvas>` (menghapus metadata GPS EXIF), divalidasi **magic bytes biner PNG/JPEG/WebP** (menolak SVG XSS), dan disimpan terpisah di koleksi *lazy-fetch* (`/reportPhotos`, `/forumPhotos`) agar daftar 100 pin peta tetap ringan (`< 45 KB`).
-   - Dilengkapi *rate limiter* atomik server-side (`userRateLimits` dengan *precondition* `updateTime` jeda **15 detik**), pelacak brute-force login admin persisten di Firestore (`adminLoginAttempts`), serta cooldown tulis **4 detik** per akun di `firestore.rules` (`userWriteCooldowns`) untuk Forum & Crowd Pulse.
-4. **Privasi Pelapor, Pemisahan Koleksi & CSP:**
-   - Dokumen publik `/reports/{id}` **tidak pernah menyimpan** `authorId` ataupun daftar UID pemilih; kepemilikan laporan dan suara disimpan terpisah di koleksi privat (`/reportAuthors`, `/userReports`, subkoleksi `/confirmations` & `/resolutions`).
-   - Laporan kategori `keamanan` dirender sebagai **lingkaran zona radius 250 m** untuk mencegah *doxxing* lokasi spesifik.
-   - Dilindungi header keamanan lengkap termasuk **Content-Security-Policy (CSP)**, HSTS, dan `X-Frame-Options: DENY` di [`vercel.json`](./vercel.json).
-5. **Autentikasi Admin Berlapis:**
-   - Login admin melalui `POST /api/admin-login` menerbitkan **Firebase Custom Token** ber-claim `admin: true` yang disinkronkan dengan koleksi `/admins`.
-   - Kata sandi akun admin dinamis di-hash menggunakan **PBKDF2-SHA256 (100.000 iterasi)** dengan *salt* acak dan perbandingan *timing-safe*.
+1. **Verifikasi Anti-Bot Ketat di Server (Cloudflare Turnstile):**
+   - Alur sensitif (`verify_account`, `admin_login`, `create_report`, `forum_post`, `crowd_pulse`) wajib melewati validasi token Turnstile di server dengan pemeriksaan ketat `action` dan daftar `hostname` yang diizinkan, serta mode *fail-closed* bila `TURNSTILE_SECRET_KEY` tidak dikonfigurasi.
+2. **Validasi Geografis 3 Lapis:**
+   - Koordinat laporan divalidasi harus berada di dalam batas luar **Kota Depok** (poligon 39 simpul dari referensi OSM `relation/14525364`) pada sisi klien, API server, dan `firestore.rules`. Pemetaan 63 kelurahan menggunakan aproksimasi spasial sel Voronoi / titik tengah lokal untuk pencarian cepat di perangkat.
+3. **Server-Side Write Path & Rate Limiting Atomik:**
+   - Penulisan laporan (`/api/create-report`), utas/balasan forum (`/api/forum-post`), dan *Crowd Pulse* (`/api/crowd-pulse`) seluruhnya diproses di server. Penulisan langsung klien ke `/reports`, `/forumThreads`, `/replies`, `/facilityPulse`, dan `/userWriteCooldowns` dikunci di `firestore.rules`.
+   - Laporan dibatasi jeda atomik 15 detik serta kuota 10 laporan/jam dan 30 laporan/hari di `userRateLimits` (*fail-closed* bila pembacaan gagal). Forum dan *Crowd Pulse* dibatasi jeda 4 detik dan kuota 30 aksi/jam. Login admin dibatasi per kombinasi IP+username (5 gagal/10 menit) dan batas global per username (15 gagal/10 menit) yang tersimpan persisten di `adminLoginAttempts`.
+4. **Privasi Pelapor, Pemisahan Foto, dan Validasi Media:**
+   - Dokumen publik `/reports/{id}` dan `/reportPhotos/{id}` tidak menyimpan `authorId` maupun daftar UID pemilih; kepemilikan laporan dikelola di koleksi privat `/reportAuthors` dan `/userReports/{uid}/items`.
+   - Foto bukti dikompresi ulang melalui `<canvas>` di browser agar metadata GPS EXIF terhapus, lalu diperiksa *magic bytes* PNG/JPEG/WebP di server untuk menolak SVG atau berkas tiruan.
+   - Laporan kategori `keamanan` otomatis disamarkan koordinatnya di dalam batas Depok dan dirender sebagai zona radius 250 m.
+5. **Autentikasi Admin PBKDF2 & RBAC Ketat:**
+   - Kata sandi akun admin dinamis minimal 12 karakter dan di-hash dengan **PBKDF2-SHA256 (310.000 iterasi)**, salt acak, serta perbandingan waktu konstan (*timing-safe*).
+   - Sesi admin menggunakan Firebase Custom Token dan selalu memeriksa status dokumen `/admins/{uid}` (`active != false`) di setiap permintaan. Pencabutan atau suspensi admin juga menonaktifkan/menghapus akun di Firebase Identity Toolkit.
+   - Hak akses dibagi tiga peran: `operator`, `moderator`, dan `superadmin`. Aktor pada log audit diisi dari identitas server, bukan input klien.
+6. **Header Keamanan & Proteksi XSS:**
+   - [`vercel.json`](./vercel.json) menerapkan **Content-Security-Policy (CSP)** tanpa `'unsafe-inline'` pada `script-src` (inisialisasi tema dipisah ke [`public/theme-init.js`](./public/theme-init.js)), `form-action 'self'`, HSTS, dan `X-Frame-Options: DENY`.
+   - Kartu SVG dinamis pada `/api/og-page?card=svg` dilayani dengan header `Content-Security-Policy: default-src 'none'; sandbox`, dan konten notifikasi email di-escape terhadap injeksi HTML.
 
 ---
 
 ## Endpoint API Serverless
 
-Seluruh endpoint berada di direktori [`api/`](./api/) dan dijalankan langsung sebagai **Vercel Serverless Functions** (`region: sin1` Singapura) di production, serta otomatis dilayani oleh middleware `localVercelApi` di [`vite.config.js`](./vite.config.js) saat menjalankan `npm run dev`.
+Seluruh endpoint berada di direktori [`api/`](./api/), berjalan sebagai Vercel Serverless Functions (`region: sin1` Singapura) di production, dan otomatis dilayani middleware `localVercelApi` di [`vite.config.js`](./vite.config.js) saat pengembangan lokal.
 
 | Endpoint | Metode | Autentikasi & Proteksi | Fungsi |
 | :--- | :---: | :--- | :--- |
-| `/api/verify-turnstile` | `POST` | Cloudflare Turnstile Secret + Validasi `action` | Memverifikasi token anti-bot sebelum login Google (`verify_account`) |
-| `/api/create-report` | `POST` `DELETE` | Bearer Firebase ID Token (Non-Anonim) + Turnstile + Rate Limit 15 dtk Atomik | `POST`: memvalidasi poligon 39 simpul, magic-bytes foto (`/reportPhotos`), & menulis laporan pre-moderasi (`verified: false`); `DELETE`: membatalkan laporan *pending* milik pelapor sendiri |
-| `/api/admin-login` | `POST` | Turnstile (`admin_login`) + Rate Limit Brute-Force + PBKDF2-SHA256 | Memverifikasi kredensial admin root/sub-admin dan menerbitkan Firebase Custom Token (`admin: true`) |
-| `/api/admin-accounts` | `GET` `POST` `PATCH` `DELETE` | Bearer ID Token + RBAC Khusus `superadmin` | Manajemen multi-admin (kredensial PBKDF2 maupun promosi UID/email Google) serta pencabutan akses instan |
-| `/api/admin-write` | `POST` | Bearer ID Token + Matriks RBAC (`operator` / `moderator` / `superadmin`) | Operasi tulis tervalidasi untuk moderasi laporan, fasilitas publik, agenda kota, teks pengumuman, moderasi forum, dan log audit |
+| `/api/verify-turnstile` | `POST` | Turnstile Secret + Rate Limit IP (30/menit) | Memverifikasi token Turnstile sebelum masuk akun Google (`verify_account`) |
+| `/api/create-report` | `POST` `DELETE` | Bearer ID Token (Non-Anonim) + Turnstile + Kuota Atomik | `POST`: validasi poligon Depok, magic-bytes foto (`/reportPhotos`), & buat laporan pre-moderasi; `DELETE`: batalkan laporan *pending* milik sendiri |
+| `/api/forum-post` | `POST` | Bearer ID Token Google + Turnstile (`forum_post`) + Cooldown 4 dtk | Membuat utas dan balasan forum tervalidasi beserta notifikasi balasan dari data server |
+| `/api/crowd-pulse` | `POST` | Bearer ID Token (Non-Anonim) + Turnstile (`crowd_pulse`) + Cooldown 4 dtk | Memperbarui status keramaian fasilitas publik secara atomik |
+| `/api/map-snapshot` | `GET` | Publik + Cache CDN (`s-maxage`) & Memori 30 dtk | Mengembalikan snapshot ringan laporan terverifikasi dan *Crowd Pulse* untuk pemuatan awal cepat |
+| `/api/ciliwung-tma` | `GET` | Publik + Cache CDN 5 menit & Fallback Stale 60 menit | Mengambil data tinggi muka air (TMA) Bendung Katulampa dan Pos Pantau Depok |
+| `/api/og-page` | `GET` `HEAD` | Publik + Cache 60 dtk + Sandbox SVG CSP | Merender metadata Open Graph per laporan untuk bot WhatsApp/Telegram serta kartu SVG |
+| `/api/admin-login` | `POST` | Turnstile (`admin_login`) + Brute-Force Limit + PBKDF2 | Memverifikasi kredensial admin utama/sub-admin dan menerbitkan Firebase Custom Token |
+| `/api/admin-accounts` | `GET` `POST` `PATCH` `DELETE` | Bearer ID Token + RBAC `superadmin` | Mengelola akun admin (kredensial 12+ karakter atau promosi UID Google) serta pencabutan akses |
+| `/api/admin-write` | `POST` | Bearer ID Token + RBAC (`operator` / `moderator` / `superadmin`) | Moderasi laporan (dengan notifikasi FCM/Email), fasilitas, event, ticker, forum, dan log audit |
 
 ---
 
@@ -170,42 +173,42 @@ Seluruh endpoint berada di direktori [`api/`](./api/) dan dijalankan langsung se
 
 | Lapisan | Teknologi | Peran |
 | :--- | :--- | :--- |
-| **Frontend** | Vue 3 (`3.5`), Vite (`8`), Vue Router (`5`) | SPA modular (`<script setup>`), lazy-loaded routes, dan route guard `/admin` |
-| **Styling & UI** | Tailwind CSS (`v4`), DaisyUI (`v5`), Lucide Icons | Desain responsif, tema terang/gelap WCAG AA, token warna terpusat di `src/styles/theme.css` |
-| **Peta & Spasial** | Leaflet (`1.9`), `leaflet.markercluster`, OpenStreetMap | Peta interaktif 2 layer, clustering, poligon batas kota, perhitungan jarak Haversine |
-| **Visualisasi Data** | Chart.js (`4.6`), `vue-chartjs` (`5.3`) | Grafik analitik deskriptif per kategori, kecamatan, dan wilayah Depok |
-| **Database & Auth** | Firebase (`13.4`) — Firestore & Authentication | Sinkronisasi *real-time*, pagination kursor, Google Sign-In, Custom Token Admin, Firestore Rules |
-| **Serverless & Anti-Bot** | Vercel Serverless Functions, `vue-turnstile`, Firebase REST API | Verifikasi Turnstile server-side, pembuatan laporan tervalidasi, dan manajemen admin |
-| **Kualitas & Testing** | ESLint (`10`), `eslint-plugin-vue`, Vitest (`5.1`), `@vue/test-utils`, `jsdom` | Linting kode Vue/JS serta pengujian unit, keamanan API, spasial, forum, pencarian, dan UI |
+| **Frontend** | Vue 3 (`3.5`), Vite (`8`), Vue Router (`5`) | SPA modular (`<script setup>`), route lazy-loading, dan guard `/admin` |
+| **Styling & UI** | Tailwind CSS (`v4`), DaisyUI (`v5`), Lucide Icons | Tata letak responsif, tema terang/gelap WCAG AA, token warna terpusat |
+| **Peta & Spasial** | Leaflet (`1.9`), `leaflet.markercluster`, OpenStreetMap, `geofire-common` | Peta 2 layer, klasterisasi, poligon batas Depok, Geohash viewport, jarak Haversine |
+| **Visualisasi Data** | Chart.js (`4.6`), `vue-chartjs` (`5.3`) | Grafik laporan per kategori, kecamatan, tren 14 hari, dan wilayah Depok |
+| **Database & Auth** | Firebase (`13.4`) Firestore, Auth & Cloud Messaging | Sinkronisasi *real-time*, pagination kursor, Google Sign-In, Custom Token, Web Push |
+| **Serverless & Anti-Bot** | Vercel Serverless Functions, `vue-turnstile`, Firebase REST API | Penulisan tervalidasi server-side, verifikasi Turnstile, notifikasi Resend/Brevo |
+| **Kualitas & Testing** | ESLint (`10`), TypeScript `checkJs`, `vue-tsc`, Vitest (`5.1`), Playwright | Linting, pemeriksaan tipe, uji unit/keamanan, emulator rules, dan E2E |
 
 ---
-
 
 ## Cakupan Dataset & Sumber Data
 
-Dataset fasilitas di [`src/data/depokFacilities.json`](./src/data/depokFacilities.json) mencakup **88 fasilitas publik Kota Depok** yang telah diaudit lapangan dan disinkronkan per **Desember 2026**, beserta **3 jalur transportasi utama**:
+Dataset fasilitas di [`src/data/depokFacilities.json`](./src/data/depokFacilities.json) mencakup **88 fasilitas publik Kota Depok** yang telah diaudit lapangan beserta **3 jalur transportasi utama**:
 
 | Grup | Tipe Fasilitas | Jumlah |
 | :--- | :--- | :---: |
-| **Transportasi** (14) | Stasiun KRL Commuter Line (`6`), Stasiun LRT Jabodebek (`1`), Halte/Titik BRT BISKITA Koridor 1 (`5`), Terminal Bus (`2`) | 14 |
-| **Pusat Belanja** (24) | Mall Modern (`12`), Pasar Tradisional (`7`), Supermarket (`5`) | 24 |
-| **Ruang Hijau** (9) | Taman & Ruang Terbuka Hijau Publik (`9`) | 9 |
-| **Kesehatan** (20) | Rumah Sakit (`20`) | 20 |
-| **Pendidikan** (21) | Sekolah (`21`) | 21 |
+| **Transportasi** | Stasiun KRL Commuter Line (`6`), Stasiun LRT Jabodebek (`1`), Halte BRT BISKITA Koridor 1 (`5`), Terminal Bus (`2`) | 14 |
+| **Pusat Belanja** | Mall Modern (`12`), Pasar Tradisional (`7`), Supermarket (`5`) | 24 |
+| **Ruang Hijau** | Taman & Ruang Terbuka Hijau Publik (`9`) | 9 |
+| **Kesehatan** | Rumah Sakit (`20`) | 20 |
+| **Pendidikan** | Sekolah (`21`) | 21 |
 | **Total** | **Seluruh 11 Kecamatan (Depok Barat, Tengah, Timur)** | **88** |
 
-**Referensi Sumber Resmi:**
-- **BPS Kota Depok** — *Kota Depok Dalam Angka 2025/2026* (`2.173.248 jiwa` di 11 kecamatan)
-- **Pemerintah Kota Depok** & **Dishub Kota Depok** (BISKITA Trans Depok Koridor 1 & Terminal)
-- **KAI Commuter** (Jaringan KRL Jabodetabek) & **LRT Jabodebek** (Lin Cibubur — Stasiun Harjamukti)
-- **Kementerian Kesehatan RI** (Direktori RS Online) & **Kemendikdasmen RI** (Dapodik Kota Depok)
-- **OpenStreetMap / Nominatim** (Referensi batas wilayah `relation/14525364` & koordinat gerbang akses)
+**Referensi Sumber Data:**
+- **BPS Kota Depok:** *Kota Depok Dalam Angka 2025/2026* (`2.173.248 jiwa` di 11 kecamatan)
+- **Pemerintah Kota Depok & Dishub Kota Depok:** BISKITA Trans Depok Koridor 1 dan Terminal
+- **KAI Commuter & LRT Jabodebek:** Jaringan KRL Jabodetabek dan Lin Cibubur (Stasiun Harjamukti)
+- **Kementerian Kesehatan RI & Kemendikdasmen RI:** Direktori RS Online dan Dapodik Kota Depok
+- **OpenStreetMap / Nominatim:** Referensi batas luar wilayah `relation/14525364` dan titik akses fasilitas
+- **Open-Meteo & Pos Pantau Ciliwung:** Data cuaca Depok dan tinggi muka air hulu Ciliwung
 
 ---
 
-## Panduan Instalasi & Menjalankan Secara Lokal
+## Panduan Instalasi Lokal
 
-1. **Prasyarat:** Node.js `>= 20.19.0` (direkomendasikan Node 22 LTS) dan proyek Firebase (Authentication Google + Cloud Firestore).
+1. **Prasyarat:** Node.js `>= 20.19.0` (disarankan Node 22 LTS) dan proyek Firebase dengan Authentication (Google) serta Cloud Firestore.
 2. **Instal dependensi:**
    ```bash
    npm install
@@ -214,12 +217,12 @@ Dataset fasilitas di [`src/data/depokFacilities.json`](./src/data/depokFacilitie
    ```bash
    cp .env.example .env.local
    ```
-   Isi kredensial klien Firebase (`VITE_FIREBASE_*`), Service Account server (`FIREBASE_SERVICE_ACCOUNT_JSON` atau pasangan `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` + `FIREBASE_PROJECT_ID`), kredensial admin utama (`ADMIN_USERNAME`, `ADMIN_PASSWORD`), dan kunci Cloudflare Turnstile (`VITE_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`).
-4. **Jalankan server pengembangan (termasuk simulasi lokal `/api/*`):**
+   Isi kredensial klien Firebase (`VITE_FIREBASE_*`), Service Account server (`FIREBASE_SERVICE_ACCOUNT_JSON` atau `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` + `FIREBASE_PROJECT_ID`), kredensial admin utama (`ADMIN_USERNAME`, `ADMIN_PASSWORD`), dan kunci Cloudflare Turnstile (`VITE_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`). Untuk pengujian lokal tanpa kunci Turnstile live, aktifkan `ALLOW_TEST_TURNSTILE=true` di `.env.local` saja.
+4. **Jalankan server pengembangan (termasuk middleware lokal `/api/*`):**
    ```bash
    npm run dev
    ```
-5. *(Opsional)* **Semai data laporan terverifikasi contoh untuk demo:**
+5. *(Opsional)* **Isi data laporan contoh untuk pengujian lokal:**
    ```bash
    node --env-file=.env.local scripts/seedDemoReports.js
    ```
@@ -228,30 +231,31 @@ Dataset fasilitas di [`src/data/depokFacilities.json`](./src/data/depokFacilitie
 
 ## Pengujian & Kualitas Kode
 
-Jalankan rangkaian pemeriksaan lengkap (ESLint + Vitest + Production Build + generasi Service Worker PWA):
-
 ```bash
-npm run lint     # Pemeriksaan statis ESLint (Vue 3 + Node Serverless)
-npm run test     # Pengujian unit, keamanan API/RBAC, poligon spasial, forum, pencarian & alur UI
-npm run build    # Build produksi Vite + pembuatan Service Worker PWA offline (dist/sw.js)
-npm run check    # Menjalankan ketiganya secara berurutan
+npm run lint           # Pemeriksaan statis ESLint (Vue 3 + Node Serverless)
+npm run typecheck      # Pemeriksaan tipe JS/TS (jsconfig.json)
+npm run typecheck:vue  # Pemeriksaan tipe komponen Vue (vue-tsc)
+npm run test           # Pengujian unit, keamanan API/RBAC, poligon spasial, forum & UI
+npm run test:rules     # Pengujian firestore.rules menggunakan Firebase Emulator
+npm run test:e2e       # Pengujian end-to-end Playwright (desktop & mobile)
+npm run build          # Build produksi Vite + pembuatan Service Worker PWA (dist/sw.js)
+npm run check          # Menjalankan lint, typecheck, typecheck:vue, test, dan build secara berurutan
 ```
 
 ---
 
 ## Panduan Deploy ke Production
 
-1. **Deploy Aturan & Indeks Cloud Firestore:**
+1. **Deploy aturan dan indeks Cloud Firestore:**
    ```bash
    firebase deploy --only firestore:rules,firestore:indexes
    ```
-2. **Deploy Frontend & Serverless API ke Vercel:**
-   - Hubungkan repositori ke **Vercel** (Framework Preset: **Vite**, Node.js Version: **22.x**).
-   - Konfigurasi [`vercel.json`](./vercel.json) otomatis mengarahkan eksekusi fungsi `/api/*` ke region **`sin1` (Singapura)**, menerapkan *immutable cache* aset, *no-cache* untuk `/sw.js`, dan *security headers*.
-   - Tambahkan seluruh variabel dari `.env.example` ke **Vercel Project Settings → Environment Variables**, serta daftarkan domain produksi Anda di **Firebase Auth → Authorized domains** dan **Cloudflare Turnstile → Hostname Management**.
-
----
-
-<div align="center">
-  Dibuat untuk inovasi kota cerdas partisipatif · <strong>SafeGrid Depok</strong>
-</div>
+2. *(Jika ada data lama)* **Bersihkan field `authorId` pada dokumen `reportPhotos` lama:**
+   ```bash
+   node scripts/strip-report-photo-author.mjs --dry-run
+   node scripts/strip-report-photo-author.mjs
+   ```
+3. **Deploy frontend dan serverless API ke Vercel:**
+   - Hubungkan repositori ke Vercel (Framework Preset: **Vite**, Node.js Version: **22.x**).
+   - [`vercel.json`](./vercel.json) mengarahkan `/api/*` ke region `sin1` (Singapura), mengatur cache aset statis, `no-cache` untuk `/sw.js` dan `/firebase-messaging-sw.js`, serta header keamanan CSP.
+   - Tambahkan variabel environment dari `.env.example` di **Vercel Project Settings -> Environment Variables**, lalu daftarkan domain produksi di **Firebase Auth -> Authorized domains**, **Cloudflare Turnstile -> Hostname Management**, dan `TURNSTILE_ALLOWED_HOSTNAMES`.

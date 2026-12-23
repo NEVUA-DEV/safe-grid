@@ -13,6 +13,7 @@ const state = reactive({
 
 let started = false
 let readyResolvers = []
+let authSeq = 0
 
 async function resolveAdminStatus(uid) {
   if (!uid) return { isAdmin: false, role: '' }
@@ -26,13 +27,25 @@ function start() {
   if (started) return
   started = true
   api.onAuth(async (u) => {
+    const seq = ++authSeq
     state.user = u
-    const adm = await resolveAdminStatus(u?.uid)
-    state.isAdmin = adm.isAdmin
-    state.adminRole = adm.role
-    state.ready = true
-    readyResolvers.forEach((r) => r())
-    readyResolvers = []
+    try {
+      const adm = await resolveAdminStatus(u?.uid)
+      if (seq !== authSeq) return
+      state.isAdmin = adm.isAdmin
+      state.adminRole = adm.role
+    } catch (err) {
+      if (seq !== authSeq) return
+      console.warn('[auth] resolveAdminStatus failed:', err)
+      state.isAdmin = false
+      state.adminRole = ''
+    } finally {
+      if (seq === authSeq) {
+        state.ready = true
+        readyResolvers.forEach((r) => r())
+        readyResolvers = []
+      }
+    }
   })
 }
 
@@ -46,8 +59,8 @@ export function waitForAuth() {
 async function wrap(fn, okMsg, showErrorToast = true) {
   state.lastError = ''
   try {
-    await fn()
-    if (okMsg) toast(okMsg, 'success')
+    const res = await fn()
+    if (okMsg && res !== 'redirect') toast(okMsg, 'success')
     return true
   } catch (e) {
     const err = /** @type {any} */ (e)

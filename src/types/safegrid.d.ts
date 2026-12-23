@@ -1,5 +1,5 @@
 /**
- * Deklarasi tipe global & entitas domain inti SafeGrid Depok (EP-05).
+ * Deklarasi tipe global dan entitas domain inti SafeGrid Depok.
  */
 
 export type ReportCategory = 'macet' | 'banjir' | 'sampah' | 'keamanan' | 'rth'

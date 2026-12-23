@@ -52,28 +52,23 @@ export function createForumDb({ auth, db, mapDoc, createApiError, ensureDb, runA
     }
   }
 
-  /** Hapus seluruh balasan, suka & lampiran foto topik secara berhalaman (aman >240 item) lalu topiknya */
+  /** Hapus balasan berhalaman, lalu hapus likes dan dokumen induk topik secara atomik agar lolos rules. */
   async function deleteForumThreadCascade(threadId) {
     const repliesCol = collection(db, 'forumThreads', threadId, 'replies')
     const likesCol = collection(db, 'forumThreads', threadId, 'likes')
 
     for (let round = 0; round < 20; round++) {
-      const [repliesSnap, likesSnap] = await Promise.all([
-        getDocs(query(repliesCol, limit(200))),
-        getDocs(query(likesCol, limit(200))),
-      ])
-      const opsCount = repliesSnap.docs.length + likesSnap.docs.length
-      if (opsCount === 0) break
-
+      const repliesSnap = await getDocs(query(repliesCol, limit(250)))
+      if (repliesSnap.docs.length === 0) break
       const batch = writeBatch(db)
       repliesSnap.docs.forEach((d) => batch.delete(d.ref))
-      likesSnap.docs.forEach((d) => batch.delete(d.ref))
       await batch.commit()
-
-      if (repliesSnap.docs.length < 200 && likesSnap.docs.length < 200) break
+      if (repliesSnap.docs.length < 250) break
     }
 
+    const likesSnap = await getDocs(query(likesCol, limit(450)))
     const finalBatch = writeBatch(db)
+    likesSnap.docs.forEach((d) => finalBatch.delete(d.ref))
     finalBatch.delete(doc(db, 'forumThreads', threadId))
     await finalBatch.commit()
 

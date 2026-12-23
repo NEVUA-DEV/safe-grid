@@ -3,13 +3,19 @@ import {
   getServiceAccount,
   verifyFirebaseIdToken,
   createGoogleAccessToken,
+  revokeOrDisableFirebaseUser,
   toFirestoreValue,
   fromFirestoreDoc,
 } from './firebaseServerRest.js'
+import { fetchWithTimeout } from './requestHelpers.js'
 
 const USERNAME_RE = /^[a-z0-9_-]{3,32}$/
 const ALLOWED_ROLES = ['superadmin', 'moderator', 'operator']
-const PBKDF2_ITERATIONS = 100_000
+const PBKDF2_ITERATIONS = 310_000
+const MIN_ADMIN_PASSWORD_LENGTH = 12
+// Dummy PBKDF2 hash used to equalize response time when a dynamic admin username does not exist.
+const DUMMY_PBKDF2_HASH =
+  'pbkdf2_sha256$310000$00112233445566778899aabbccddeeff$0000000000000000000000000000000000000000000000000000000000000000'
 
 export function normalizeAdminUsername(raw) {
   return String(raw || '')
@@ -66,7 +72,7 @@ export async function verifyAdminPassword(password, storedHash) {
   const saltHex = parts[2]
   const expectedHex = parts[3]
   const salt = hexToBytes(saltHex)
-  if (!salt || !Number.isFinite(iterations) || iterations < 10_000 || iterations > 500_000) return false
+  if (!salt || !Number.isFinite(iterations) || iterations < 10_000 || iterations > 1_000_000) return false
   const keyMaterial = await globalThis.crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(password),
@@ -88,9 +94,12 @@ function firestoreApiBase(projectId) {
 
 async function getFirestoreDoc(projectId, accessToken, collectionPath, docId, fetchImpl) {
   const url = `${firestoreApiBase(projectId)}/${collectionPath}/${encodeURIComponent(docId)}`
-  const res = await fetchImpl(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  })
+  const res = await fetchWithTimeout(
+    fetchImpl,
+    url,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    8000,
+  )
   if (res.status === 404) return null
   if (!res.ok) {
     throw new Error(`firestore-get-failed-${res.status}`)
@@ -101,9 +110,12 @@ async function getFirestoreDoc(projectId, accessToken, collectionPath, docId, fe
 
 async function listFirestoreCollection(projectId, accessToken, collectionPath, fetchImpl) {
   const url = `${firestoreApiBase(projectId)}/${collectionPath}?pageSize=200`
-  const res = await fetchImpl(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  })
+  const res = await fetchWithTimeout(
+    fetchImpl,
+    url,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    8000,
+  )
   if (!res.ok) {
     throw new Error(`firestore-list-failed-${res.status}`)
   }
@@ -117,14 +129,19 @@ async function writeFirestoreDoc(projectId, accessToken, collectionPath, docId, 
   for (const [k, v] of Object.entries(data)) {
     if (v !== undefined) fields[k] = toFirestoreValue(v)
   }
-  const res = await fetchImpl(url, {
-    method: 'PATCH',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
+  const res = await fetchWithTimeout(
+    fetchImpl,
+    url,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ fields }),
     },
-    body: JSON.stringify({ fields }),
-  })
+    8000,
+  )
   if (!res.ok) {
     throw new Error(`firestore-write-failed-${res.status}`)
   }
@@ -133,10 +150,15 @@ async function writeFirestoreDoc(projectId, accessToken, collectionPath, docId, 
 
 async function deleteFirestoreDoc(projectId, accessToken, collectionPath, docId, fetchImpl) {
   const url = `${firestoreApiBase(projectId)}/${collectionPath}/${encodeURIComponent(docId)}`
-  const res = await fetchImpl(url, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${accessToken}` },
-  })
+  const res = await fetchWithTimeout(
+    fetchImpl,
+    url,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    8000,
+  )
   if (!res.ok && res.status !== 404) {
     throw new Error(`firestore-delete-failed-${res.status}`)
   }
@@ -145,11 +167,15 @@ async function deleteFirestoreDoc(projectId, accessToken, collectionPath, docId,
 export async function verifyDynamicAdminLogin({ username, password, sa, fetchImpl = globalThis.fetch }) {
   if (!sa) return { ok: false }
   const norm = normalizeAdminUsername(username)
-  if (!USERNAME_RE.test(norm)) return { ok: false }
+  if (!USERNAME_RE.test(norm)) {
+    await verifyAdminPassword(password || 'dummy', DUMMY_PBKDF2_HASH).catch(() => false)
+    return { ok: false }
+  }
   try {
     const accessToken = await createGoogleAccessToken(sa, fetchImpl)
     const account = await getFirestoreDoc(sa.project_id, accessToken, 'adminAccounts', norm, fetchImpl)
     if (!account || account.active === false || !account.passwordHash) {
+      await verifyAdminPassword(password || 'dummy', DUMMY_PBKDF2_HASH).catch(() => false)
       return { ok: false }
     }
     const valid = await verifyAdminPassword(password, account.passwordHash)
@@ -278,6 +304,7 @@ export async function handleAdminAccountsRequest({
   const rootUsername = normalizeAdminUsername(env.ADMIN_USERNAME)
   const rootUid = rootUsername ? `admin-${rootUsername}` : ''
 
+  try {
   if (method === 'GET') {
     const [adminDocs, credDocs] = await Promise.all([
       listFirestoreCollection(sa.project_id, accessToken, 'admins', fetchImpl),
@@ -366,7 +393,7 @@ export async function handleAdminAccountsRequest({
       if (!USERNAME_RE.test(username)) {
         return { status: 400, payload: { success: false, error: 'invalid-admin-username' } }
       }
-      if (password.length < 6 || password.length > 128) {
+      if (password.length < MIN_ADMIN_PASSWORD_LENGTH || password.length > 128) {
         return { status: 400, payload: { success: false, error: 'invalid-admin-password' } }
       }
       if (rootUsername && username === rootUsername) {
@@ -541,7 +568,7 @@ export async function handleAdminAccountsRequest({
       }
       delete nextCred.id
       if (typeof body?.password === 'string' && body.password.length > 0) {
-        if (body.password.length < 6 || body.password.length > 128) {
+        if (body.password.length < MIN_ADMIN_PASSWORD_LENGTH || body.password.length > 128) {
           return { status: 400, payload: { success: false, error: 'invalid-admin-password' } }
         }
         nextCred.passwordHash = await hashAdminPassword(body.password)
@@ -568,6 +595,10 @@ export async function handleAdminAccountsRequest({
       fetchImpl,
     )
 
+    if (credDoc && typeof body?.active === 'boolean') {
+      await revokeOrDisableFirebaseUser(sa, targetUid, { disable: !nextActive }, fetchImpl)
+    }
+
     return { status: 200, payload: { success: true } }
   }
 
@@ -589,9 +620,14 @@ export async function handleAdminAccountsRequest({
       if (uname) {
         await deleteFirestoreDoc(sa.project_id, accessToken, 'adminAccounts', uname, fetchImpl)
       }
+      await revokeOrDisableFirebaseUser(sa, targetUid, { deleteUser: true }, fetchImpl)
     }
     return { status: 200, payload: { success: true } }
   }
 
   return { status: 405, payload: { success: false, error: 'method-not-allowed' } }
+  } catch (err) {
+    console.error('[admin-accounts] server error:', err)
+    return { status: 502, payload: { success: false, error: 'server-write-error' } }
+  }
 }

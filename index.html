@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>SafeGrid — Smart City Hub & Peta Pelaporan Masalah Kota Depok</title>
+    <title>SafeGrid: Smart City Hub & Peta Pelaporan Masalah Kota Depok</title>
     <meta
       name="description"
       content="SafeGrid: peta interaktif 2 layer untuk melaporkan kemacetan, banjir, sampah, keamanan, dan RTH, plus jaringan transportasi & pusat belanja Kota Depok (pilot city)."
@@ -17,7 +17,7 @@
     <meta property="og:url" content="https://safe-grid-depok.vercel.app/" />
     <meta property="og:locale" content="id_ID" />
     <meta property="og:site_name" content="SafeGrid Depok" />
-    <meta property="og:title" content="SafeGrid — Smart City Hub & Peta Pelaporan Masalah Kota Depok" />
+    <meta property="og:title" content="SafeGrid: Smart City Hub & Peta Pelaporan Masalah Kota Depok" />
     <meta
       property="og:description"
       content="Peta interaktif 2 layer Kota Depok untuk pelaporan masalah perkotaan, 88 fasilitas publik teraudit, radar peringatan dini, agenda kota, dan forum warga."
@@ -26,7 +26,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="SafeGrid — Smart City Hub & Peta Pelaporan Masalah Kota Depok" />
+    <meta name="twitter:title" content="SafeGrid: Smart City Hub & Peta Pelaporan Masalah Kota Depok" />
     <meta
       name="twitter:description"
       content="Peta interaktif 2 layer Kota Depok untuk pelaporan masalah perkotaan, 88 fasilitas publik teraudit, radar peringatan dini, agenda kota, dan forum warga."
@@ -55,15 +55,8 @@
         "description": "Peta interaktif 2 layer untuk pelaporan masalah perkotaan, fasilitas publik teraudit, radar peringatan dini, agenda kota, dan forum warga Kota Depok."
       }
     </script>
-    <script>
-      // Terapkan tema tersimpan sebelum render agar tidak berkedip
-      try {
-        var t = localStorage.getItem('sg_theme')
-        if (t) document.documentElement.setAttribute('data-theme', t)
-        var l = localStorage.getItem('sg_lang')
-        if (l) document.documentElement.setAttribute('lang', l)
-      } catch (e) {}
-    </script>
+    <script src="/theme-init.js"></script>\
+    <meta name="google-site-verification" content="fvaQQqdfdcPRRPLYPpoPyN7meJXWDS0JjKvVokKjMeM" />
   </head>
   <body>
     <div id="app"></div>

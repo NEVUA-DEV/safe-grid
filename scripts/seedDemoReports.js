@@ -1,10 +1,10 @@
 /**
- * Skrip CLI admin untuk menyemai (seed) laporan warga terverifikasi realistis
- * di seluruh kecamatan Kota Depok sebelum demo / penjurian lomba.
+ * Skrip CLI untuk menyemai data contoh laporan warga terverifikasi di Kota Depok.
  *
  * Cara menjalankan:
  *   node --env-file=.env.local scripts/seedDemoReports.js
  */
+import { geohashForLocation } from 'geofire-common'
 import {
   getServiceAccount,
   createGoogleAccessToken,
@@ -140,9 +140,11 @@ async function main() {
           severity: toFirestoreValue(d.severity),
           lat: toFirestoreValue(d.lat, true),
           lng: toFirestoreValue(d.lng, true),
+          geohash: toFirestoreValue(geohashForLocation([d.lat, d.lng], 9)),
           anonymous: toFirestoreValue(d.anonymous),
           details: toFirestoreValue(d.details),
           imageUrl: toFirestoreValue(''),
+          hasPhoto: toFirestoreValue(false),
           upvotes: toFirestoreValue(3 + (idx % 6)),
           resolveVotes: toFirestoreValue(0),
           verified: toFirestoreValue(true),

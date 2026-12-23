@@ -21,6 +21,7 @@ import {
   releasePublicForumSubscription,
 } from '@/stores/data'
 import { useI18n } from '@/lib/i18n'
+import { useModalDialog } from '@/composables/useModalDialog'
 import { FORUM_CATEGORIES, FORUM_CATEGORY_MAP } from '@/config/categories'
 import { DISTRICT_NAMES } from '@/config/districts'
 import { timeAgo, toMillis } from '@/utils/time'
@@ -60,6 +61,7 @@ const mineOnly = ref(false)
 
 const composerOpen = ref(false)
 const loginGateOpen = ref(false)
+const loginGateBoxRef = ref(null)
 const pendingCreateAfterLogin = ref(false)
 const editingThread = ref(null)
 const selectedThreadId = ref('')
@@ -156,6 +158,8 @@ function closeLoginGate() {
   pendingCreateAfterLogin.value = false
 }
 
+useModalDialog(() => loginGateOpen.value && !authState.user, loginGateBoxRef, closeLoginGate)
+
 function openCreateModal() {
   if (!authState.user) {
     openLoginGate(true)
@@ -199,7 +203,7 @@ function closeThreadDetail() {
   if (route.query?.thread) {
     const rest = { ...route.query }
     delete rest.thread
-    router.replace?.({ path: '/forum', query: rest }).catch?.(() => {})
+    router.replace?.({ path: '/forum', query: rest })?.catch?.(() => {})
   }
 }
 
@@ -666,7 +670,11 @@ async function handleGoogleLogin() {
       aria-modal="true"
       data-testid="forum-login-gate"
     >
-      <div class="modal-box max-w-md rounded-t-2xl sm:rounded-3xl p-6 space-y-4 border border-base-300 bg-base-100 relative">
+      <div
+        ref="loginGateBoxRef"
+        tabindex="-1"
+        class="modal-box max-w-md rounded-t-2xl sm:rounded-3xl p-6 space-y-4 border border-base-300 bg-base-100 relative"
+      >
         <button
           type="button"
           class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3"

@@ -124,7 +124,7 @@ async function changeRole(adm, nextRole) {
 }
 
 async function submitPasswordReset(adm) {
-  if (resetPass.value.length < 6) {
+  if (resetPass.value.length < 12) {
     toast(t('admin.accErrPassword'), 'warning')
     return
   }
@@ -225,7 +225,7 @@ function fmtDate(ms) {
               v-model="credForm.password"
               type="password"
               required
-              minlength="6"
+              minlength="12"
               maxlength="128"
               autocomplete="new-password"
               class="input input-sm input-bordered w-full"
@@ -342,7 +342,7 @@ function fmtDate(ms) {
                   <input
                     v-model="resetPass"
                     type="password"
-                    minlength="6"
+                    minlength="12"
                     class="input input-xs input-bordered w-40"
                     :placeholder="t('admin.accPassHint')"
                   />

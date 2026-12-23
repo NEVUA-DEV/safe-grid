@@ -2,7 +2,7 @@
   "name": "safegrid-depok",
   "private": true,
   "version": "1.0.0",
-  "description": "SafeGrid — Smart City Hub & Peta Pelaporan Masalah Kota (pilot city: Depok)",
+  "description": "SafeGrid: Smart City Hub & Peta Pelaporan Masalah Kota (pilot city: Depok)",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,9 +14,9 @@
     "typecheck:vue": "vue-tsc -p jsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rules": "firebase emulators:exec --only firestore \"npx vitest run --environment node --include tests/rules/firestore.rules.test.js\"",
+    "test:rules": "firebase emulators:exec --only firestore \"npx vitest run --config vitest.rules.config.js\"",
     "test:e2e": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm run typecheck:vue && npm run test && npm run build"
   },
   "engines": {
     "node": ">=20.19.0"

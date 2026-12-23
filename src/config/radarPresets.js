@@ -2,7 +2,7 @@ import { regionOf } from '@/config/districts'
 
 /**
  * Daftar titik preset simulasi Radar "Di Sekitar Saya" di seluruh wilayah Kota Depok
- * (Depok Barat, Depok Tengah, dan Depok Timur — mencakup seluruh 11 kecamatan).
+ * (Depok Barat, Depok Tengah, dan Depok Timur, mencakup seluruh 11 kecamatan).
  */
 export const RADAR_PRESETS = [
   {

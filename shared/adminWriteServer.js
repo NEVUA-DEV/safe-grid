@@ -3,14 +3,16 @@ import {
   validateAndSanitizeReport,
   validateAndSanitizeFacility,
   validateAndSanitizeEvent,
+  isValidSafeLink,
   REPORT_CATEGORIES,
   REPORT_SEVERITIES,
   DISTRICT_NAMES,
 } from './depokBoundary.js'
 import { geohashForLocation } from 'geofire-common'
-import { toFirestoreValue } from './firebaseServerRest.js'
+import { toFirestoreValue, fromFirestoreFields } from './firebaseServerRest.js'
 import { verifyAdminCaller } from './adminAccountsServer.js'
 import { dispatchReportStatusNotification } from './notificationServer.js'
+import { fetchWithTimeout } from './requestHelpers.js'
 
 const SAFE_DOC_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
 const OPERATOR_ALLOWED_ACTIONS = new Set(['createReport', 'updateReport', 'deletePulse', 'addAdminLog'])
@@ -40,14 +42,19 @@ function mapFields(obj, doubleKeys = new Set()) {
 
 async function commitWrites(projectId, accessToken, writes, fetchImpl) {
   const baseDocPath = `projects/${projectId}/databases/(default)/documents`
-  const res = await fetchImpl(`https://firestore.googleapis.com/v1/${baseDocPath}:commit`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
+  const res = await fetchWithTimeout(
+    fetchImpl,
+    `https://firestore.googleapis.com/v1/${baseDocPath}:commit`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ writes }),
     },
-    body: JSON.stringify({ writes }),
-  })
+    8000,
+  )
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}))
     console.error('[admin-write] firestore commit error:', errBody)
@@ -57,24 +64,33 @@ async function commitWrites(projectId, accessToken, writes, fetchImpl) {
 
 async function deleteDoc(projectId, accessToken, collectionPath, docId, fetchImpl) {
   const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionPath}/${encodeURIComponent(docId)}`
-  const res = await fetchImpl(url, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${accessToken}` },
-  })
+  const res = await fetchWithTimeout(
+    fetchImpl,
+    url,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    8000,
+  )
   if (!res.ok && res.status !== 404) {
     throw new Error(`firestore-delete-failed-${res.status}`)
   }
 }
 
-/** Ambil nama dokumen (full resource name) sebuah subkoleksi, dibatasi `maxDocs` agar aman untuk batch commit */
-async function listSubcollectionDocNames(projectId, accessToken, parentPath, subcollection, fetchImpl, maxDocs = 450) {
+async function listSubcollectionDocNames(projectId, accessToken, parentPath, subcollection, fetchImpl, maxDocs = 2000) {
   const names = []
   let pageToken = ''
   do {
     const params = new URLSearchParams({ pageSize: '300', 'mask.fieldPaths': '__name__' })
     if (pageToken) params.set('pageToken', pageToken)
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${parentPath}/${subcollection}?${params}`
-    const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${accessToken}` } })
+    const res = await fetchWithTimeout(
+      fetchImpl,
+      url,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      8000,
+    )
     if (!res.ok) {
       if (res.status === 404) break
       throw new Error(`firestore-list-failed-${res.status}`)
@@ -88,20 +104,33 @@ async function listSubcollectionDocNames(projectId, accessToken, parentPath, sub
   return names.slice(0, maxDocs)
 }
 
+async function deleteDocNamesInBatches(projectId, accessToken, docNames, fetchImpl) {
+  const chunkSize = 450
+  for (let i = 0; i < docNames.length; i += chunkSize) {
+    const chunk = docNames.slice(i, i + chunkSize).map((name) => ({ delete: name }))
+    if (chunk.length > 0) {
+      await commitWrites(projectId, accessToken, chunk, fetchImpl)
+    }
+  }
+}
+
 function sanitizeTickerPayload(cfg) {
   return {
     enabled: Boolean(cfg?.enabled),
     speed: ['slow', 'normal', 'fast'].includes(cfg?.speed) ? cfg.speed : 'normal',
     items: Array.isArray(cfg?.items)
       ? cfg.items
-          .map((it, idx) => ({
-            id: isValidDocId(it?.id) ? it.id : generateId('tkr'),
-            text: String(it?.text || '').trim().slice(0, 240),
-            tone: ['info', 'warning', 'urgent', 'success', 'event'].includes(it?.tone) ? it.tone : 'info',
-            link: String(it?.link || '').trim().slice(0, 300),
-            active: it?.active !== false,
-            order: Number.isFinite(Number(it?.order)) ? Math.round(Number(it.order)) : idx + 1,
-          }))
+          .map((it, idx) => {
+            const rawLink = String(it?.link || '').trim().slice(0, 300)
+            return {
+              id: isValidDocId(it?.id) ? it.id : generateId('tkr'),
+              text: String(it?.text || '').trim().slice(0, 240),
+              tone: ['info', 'warning', 'urgent', 'success', 'event'].includes(it?.tone) ? it.tone : 'info',
+              link: isValidSafeLink(rawLink, 300) ? rawLink : '',
+              active: it?.active !== false,
+              order: Number.isFinite(Number(it?.order)) ? Math.round(Number(it.order)) : idx + 1,
+            }
+          })
           .filter((it) => it.text.length > 0)
       : [],
   }
@@ -221,6 +250,12 @@ export async function handleAdminWriteRequest({
 
       case 'deleteEvent': {
         if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        try {
+          const rsvpNames = await listSubcollectionDocNames(sa.project_id, accessToken, `events/${rawId}`, 'rsvps', fetchImpl)
+          await deleteDocNamesInBatches(sa.project_id, accessToken, rsvpNames, fetchImpl)
+        } catch {
+          /* lanjut hapus dokumen induk event */
+        }
         await deleteDoc(sa.project_id, accessToken, 'events', rawId, fetchImpl)
         return { status: 200, payload: { success: true, id: rawId } }
       }
@@ -258,7 +293,7 @@ export async function handleAdminWriteRequest({
           createWrites.push({
             update: {
               name: `${baseDocPath}/reportPhotos/${reportId}`,
-              fields: mapFields({ dataUrl: rawImg, authorId: caller.uid }),
+              fields: mapFields({ dataUrl: rawImg }),
             },
             updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
             currentDocument: { exists: false },
@@ -294,6 +329,25 @@ export async function handleAdminWriteRequest({
         }
         if (safePatch.status === 'ditolak') {
           safePatch.verified = false
+        } else if (safePatch.verified === true && !safePatch.status) {
+          // Pastikan laporan berstatus 'ditolak' tidak menjadi { status: 'ditolak', verified: true }.
+          try {
+            const existingRes = await fetchWithTimeout(
+              fetchImpl,
+              `https://firestore.googleapis.com/v1/${baseDocPath}/reports/${encodeURIComponent(rawId)}`,
+              { headers: { Authorization: `Bearer ${accessToken}` } },
+              8000,
+            )
+            if (existingRes.ok) {
+              const existingDoc = await existingRes.json().catch(() => null)
+              const existingStatus = existingDoc?.fields?.status?.stringValue
+              if (existingStatus === 'ditolak') {
+                safePatch.status = 'aktif'
+              }
+            }
+          } catch {
+            /* lanjut pakai safePatch apa adanya */
+          }
         }
         if (typeof patch.adminNote === 'string') safePatch.adminNote = patch.adminNote.slice(0, 500)
         if (Object.keys(safePatch).length === 0) {
@@ -376,15 +430,28 @@ export async function handleAdminWriteRequest({
 
       case 'deleteReport': {
         if (!isValidDocId(rawId)) return { status: 400, payload: { success: false, error: 'invalid-doc-id' } }
+        try {
+          const [confNames, resNames, notifLogNames] = await Promise.all([
+            listSubcollectionDocNames(sa.project_id, accessToken, `reports/${rawId}`, 'confirmations', fetchImpl),
+            listSubcollectionDocNames(sa.project_id, accessToken, `reports/${rawId}`, 'resolutions', fetchImpl),
+            listSubcollectionDocNames(sa.project_id, accessToken, `reports/${rawId}`, 'notifications_log', fetchImpl),
+          ])
+          await deleteDocNamesInBatches(sa.project_id, accessToken, [...confNames, ...resNames, ...notifLogNames], fetchImpl)
+        } catch {
+          /* lanjut hapus dokumen induk laporan */
+        }
         const writes = [
           { delete: `${baseDocPath}/reports/${rawId}` },
           { delete: `${baseDocPath}/reportPhotos/${rawId}` },
         ]
         try {
           const firestoreBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
-          const authorRes = await fetchImpl(`${firestoreBase}/reportAuthors/${encodeURIComponent(rawId)}`, {
-            headers: { Authorization: `Bearer ${accessToken}` },
-          })
+          const authorRes = await fetchWithTimeout(
+            fetchImpl,
+            `${firestoreBase}/reportAuthors/${encodeURIComponent(rawId)}`,
+            { headers: { Authorization: `Bearer ${accessToken}` } },
+            8000,
+          )
           if (authorRes.ok) {
             const authorDoc = await authorRes.json().catch(() => null)
             const authorId = authorDoc?.fields?.authorId?.stringValue
@@ -428,7 +495,8 @@ export async function handleAdminWriteRequest({
       case 'addAdminLog': {
         const logId = generateId()
         const entry = {
-          actor: String(data?.actor || caller.username || 'admin').slice(0, 80),
+          actor: String(caller.username || 'admin').slice(0, 80),
+          actorUid: String(caller.uid || '').slice(0, 128),
           action: String(data?.action || 'update').slice(0, 80),
           target: String(data?.target || '').slice(0, 140),
           detail: String(data?.detail || '').slice(0, 240),
@@ -471,30 +539,43 @@ export async function handleAdminWriteRequest({
           },
         ]
         const notify = body?.notify
-        if (
-          notify &&
-          isValidDocId(notify.targetUid) &&
-          notify.targetUid !== caller.uid &&
-          ['thread_pinned', 'thread_locked'].includes(notify.type)
-        ) {
-          writes.push({
-            update: {
-              name: `${baseDocPath}/userForumNotifications/${notify.targetUid}/items/${generateId()}`,
-              fields: mapFields({
-                type: notify.type,
-                threadId: rawId,
-                threadTitle: String(notify.threadTitle || '').slice(0, 140),
-                replyId: '',
-                actorUid: caller.uid,
-                actorName: 'Admin SafeGrid',
-                actorPhoto: '',
-                preview: '',
-                read: false,
-              }),
-            },
-            updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
-            currentDocument: { exists: false },
-          })
+        if (notify && ['thread_pinned', 'thread_locked'].includes(notify.type)) {
+          try {
+            const threadRes = await fetchWithTimeout(
+              fetchImpl,
+              `https://firestore.googleapis.com/v1/${baseDocPath}/forumThreads/${encodeURIComponent(rawId)}`,
+              { headers: { Authorization: `Bearer ${accessToken}` } },
+              8000,
+            )
+            if (threadRes.ok) {
+              const threadDoc = await threadRes.json().catch(() => null)
+              const threadData = fromFirestoreFields(threadDoc?.fields)
+              const resolvedTargetUid = String(threadData.authorUid || '').trim()
+              const resolvedTitle = String(threadData.title || '').slice(0, 140)
+              if (isValidDocId(resolvedTargetUid) && resolvedTargetUid !== caller.uid) {
+                writes.push({
+                  update: {
+                    name: `${baseDocPath}/userForumNotifications/${resolvedTargetUid}/items/${generateId()}`,
+                    fields: mapFields({
+                      type: notify.type,
+                      threadId: rawId,
+                      threadTitle: resolvedTitle,
+                      replyId: '',
+                      actorUid: caller.uid,
+                      actorName: 'Admin SafeGrid',
+                      actorPhoto: '',
+                      preview: '',
+                      read: false,
+                    }),
+                  },
+                  updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+                  currentDocument: { exists: false },
+                })
+              }
+            }
+          } catch {
+            /* abaikan jika lookup topik gagal */
+          }
         }
         await commitWrites(sa.project_id, accessToken, writes, fetchImpl)
         return { status: 200, payload: { success: true, id: rawId } }
@@ -507,11 +588,18 @@ export async function handleAdminWriteRequest({
           listSubcollectionDocNames(sa.project_id, accessToken, parentPath, 'replies', fetchImpl),
           listSubcollectionDocNames(sa.project_id, accessToken, parentPath, 'likes', fetchImpl),
         ])
-        const writes = [...replyNames, ...likeNames].slice(0, 480).map((name) => ({ delete: name }))
-        writes.push({ delete: `${baseDocPath}/forumPhotos/${rawId}` })
-        writes.push({ delete: `${baseDocPath}/${parentPath}` })
-        await commitWrites(sa.project_id, accessToken, writes, fetchImpl)
-        return { status: 200, payload: { success: true, id: rawId, removed: writes.length - 2 } }
+        const subDocNames = [...replyNames, ...likeNames]
+        await deleteDocNamesInBatches(sa.project_id, accessToken, subDocNames, fetchImpl)
+        await commitWrites(
+          sa.project_id,
+          accessToken,
+          [
+            { delete: `${baseDocPath}/forumPhotos/${rawId}` },
+            { delete: `${baseDocPath}/${parentPath}` },
+          ],
+          fetchImpl,
+        )
+        return { status: 200, payload: { success: true, id: rawId, removed: subDocNames.length } }
       }
 
       default:

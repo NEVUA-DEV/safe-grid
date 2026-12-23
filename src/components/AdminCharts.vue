@@ -17,6 +17,7 @@ import {
 import { CATEGORIES, cssVar } from '@/config/categories'
 import { DISTRICT_NAMES, REGIONS, REGION_DEMOGRAPHICS, regionOf } from '@/config/districts'
 import { facilities, loadedCoverage, store, loadMoreReports } from '@/stores/data'
+import { ui } from '@/stores/ui'
 import { useI18n } from '@/lib/i18n'
 import { toMillis } from '@/utils/time'
 import { Info, AlertTriangle } from 'lucide-vue-next'
@@ -36,9 +37,18 @@ ChartJS.register(
 
 const props = defineProps({
   reports: { type: Array, required: true },
+  coverage: { type: Object, default: null },
 })
 
 const { t, lang } = useI18n()
+const effectiveCoverage = computed(() => props.coverage || loadedCoverage.value)
+
+function localDateKey(dateObj) {
+  const y = dateObj.getFullYear()
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const d = String(dateObj.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
 
 const baseOptions = {
   responsive: true,
@@ -57,6 +67,7 @@ const stackedOptions = {
 }
 
 const categoryChart = computed(() => {
+  void ui.theme
   const verifiedCounts = CATEGORIES.map(
     (c) => props.reports.filter((r) => r.category === c.id && r.verified).length,
   )
@@ -104,37 +115,44 @@ const regionStats = computed(() =>
   }),
 )
 
-const regionChart = computed(() => ({
-  labels: regionStats.value.map((s) => t(`region.${s.region}`)),
-  datasets: [
-    {
-      label: t('admin.reportsLabel'),
-      data: regionStats.value.map((s) => s.activeReports),
-      backgroundColor: cssVar('--cat-macet', '#C2410C'),
-      borderRadius: 4,
-    },
-    {
-      label: t('admin.verifiedLabel'),
-      data: regionStats.value.map((s) => s.activeVerified),
-      backgroundColor: cssVar('--cat-analitik', '#0F766E'),
-      borderRadius: 4,
-    },
-  ],
-}))
+const regionChart = computed(() => {
+  void ui.theme
+  return {
+    labels: regionStats.value.map((s) => t(`region.${s.region}`)),
+    datasets: [
+      {
+        label: t('admin.reportsLabel'),
+        data: regionStats.value.map((s) => s.activeReports),
+        backgroundColor: cssVar('--cat-macet', '#C2410C'),
+        borderRadius: 4,
+      },
+      {
+        label: t('admin.verifiedLabel'),
+        data: regionStats.value.map((s) => s.activeVerified),
+        backgroundColor: cssVar('--cat-analitik', '#0F766E'),
+        borderRadius: 4,
+      },
+    ],
+  }
+})
 
-const densityChart = computed(() => ({
-  labels: regionStats.value.map((s) => t(`region.${s.region}`)),
-  datasets: [
-    {
-      label: t('admin.facPer100k'),
-      data: regionStats.value.map((s) => s.facPer100k),
-      backgroundColor: regionStats.value.map((s) => cssVar(`--region-${s.region}`, '#0F766E')),
-      borderRadius: 4,
-    },
-  ],
-}))
+const densityChart = computed(() => {
+  void ui.theme
+  return {
+    labels: regionStats.value.map((s) => t(`region.${s.region}`)),
+    datasets: [
+      {
+        label: t('admin.facPer100k'),
+        data: regionStats.value.map((s) => s.facPer100k),
+        backgroundColor: regionStats.value.map((s) => cssVar(`--region-${s.region}`, '#0F766E')),
+        borderRadius: 4,
+      },
+    ],
+  }
+})
 
 const statusChart = computed(() => {
+  void ui.theme
   const active = props.reports.filter((r) => r.status === 'aktif').length
   const done = props.reports.filter((r) => r.status === 'selesai').length
   return {
@@ -150,19 +168,22 @@ const statusChart = computed(() => {
 })
 
 const trendChart = computed(() => {
+  void ui.theme
   const days = []
   const now = new Date()
   for (let i = 13; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
     days.push({
-      key: d.toISOString().slice(0, 10),
+      key: localDateKey(d),
       label: d.toLocaleDateString(lang.value === 'id' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short' }),
       count: 0,
     })
   }
   const byDay = Object.fromEntries(days.map((d) => [d.key, d]))
   for (const r of props.reports) {
-    const k = new Date(toMillis(r.createdAt)).toISOString().slice(0, 10)
+    const ms = toMillis(r.createdAt)
+    if (!ms) continue
+    const k = localDateKey(new Date(ms))
     if (byDay[k]) byDay[k].count++
   }
   const primary = cssVar('--color-primary', '#0F766E')
@@ -182,6 +203,7 @@ const trendChart = computed(() => {
 })
 
 const districtChart = computed(() => {
+  void ui.theme
   const counts = DISTRICT_NAMES.map(
     (name) => props.reports.filter((r) => r.status === 'aktif' && r.district === name).length,
   )
@@ -207,13 +229,13 @@ function formatPop(n) {
   <div class="space-y-4">
     <!-- Peringatan jika grafik dihitung dari sebagian data (terpaginasi) -->
     <div
-      v-if="loadedCoverage.truncated"
+      v-if="effectiveCoverage.truncated"
       role="status"
       class="alert alert-warning py-2.5 px-4 text-xs flex flex-wrap items-center justify-between gap-2"
     >
       <div class="flex items-center gap-2">
         <AlertTriangle class="w-4 h-4 shrink-0" />
-        <span>{{ t('pagination.truncatedCharts', loadedCoverage) }}</span>
+        <span>{{ t('pagination.truncatedCharts', effectiveCoverage) }}</span>
       </div>
       <button
         v-if="store.hasMore"

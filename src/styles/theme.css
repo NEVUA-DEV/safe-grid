@@ -85,7 +85,7 @@
 
 /* Token warna pin peta, rute, pulse, wilayah & forum */
 :root {
-  /* Layer 1 — laporan masalah warga */
+  /* Layer 1: laporan masalah warga */
   --cat-macet: #c2410c;
   --cat-banjir: #1d4ed8;
   --cat-sampah: #78350f;
@@ -93,7 +93,7 @@
   --cat-rth: #15803d;
   --cat-analitik: #0f766e;
 
-  /* Layer 2 — fasilitas kota */
+  /* Layer 2: fasilitas kota */
   --fac-krl: #b91c1c;
   --fac-lrt: #6d28d9;
   --fac-brt: #0e7490;

@@ -261,7 +261,7 @@ describe('Turnstile & /api/create-report server security', () => {
         return new Response(JSON.stringify({ users: [{ localId: 'uid-fast', email: 'warga@depok.id' }] }), { status: 200 })
       }
       if (u.includes('challenges.cloudflare.com/turnstile')) {
-        return new Response(JSON.stringify({ success: true }), { status: 200 })
+        return new Response(JSON.stringify({ success: true, action: 'create_report' }), { status: 200 })
       }
       if (u.includes('oauth2.googleapis.com/token')) {
         return new Response(JSON.stringify({ access_token: 'goog-access-tok', expires_in: 3600 }), { status: 200 })
@@ -709,6 +709,18 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
       if (u.includes('/documents/admins/')) {
         return new Response(JSON.stringify({ error: { status: 'NOT_FOUND' } }), { status: 404 })
       }
+      if (u.includes('/documents/forumThreads/thr-depok-1')) {
+        return new Response(
+          JSON.stringify({
+            name: 'projects/safegrid-test/databases/(default)/documents/forumThreads/thr-depok-1',
+            fields: {
+              authorUid: { stringValue: 'citizen-google-1' },
+              title: { stringValue: 'Info Kerja Bakti' },
+            },
+          }),
+          { status: 200 },
+        )
+      }
       if (u.includes(':commit')) {
         commits.push(JSON.parse(opts.body))
         return new Response(JSON.stringify({ writeResults: [] }), { status: 200 })
@@ -971,6 +983,6 @@ describe('Multi-admin server security & new Firestore collection rules', () => {
     expect(rules).toContain('allow create: if false;')
     expect(rules).toContain('function isModeratorOrAbove()')
     expect(rules).toContain('match /userForumNotifications/{targetUid}/items/{notifId}')
-    expect(rules).toContain('validForumNotifSource(targetUid, request.resource.data)')
+    expect(rules).toContain('validForumNotifSource(targetUid, notifId, request.resource.data)')
   })
 })

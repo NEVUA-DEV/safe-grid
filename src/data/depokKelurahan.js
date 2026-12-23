@@ -1,6 +1,6 @@
 /**
- * Dataset geospasial resmi 63 Kelurahan di 11 Kecamatan Kota Depok
- * beserta 14 Koridor Jalan Utama Kota Depok (100% lokal, 0 ms, Rp 0, offline-ready).
+ * Dataset geospasial 63 Kelurahan di 11 Kecamatan Kota Depok
+ * beserta 14 Koridor Jalan Utama Kota Depok untuk pencarian lokal.
  * Digunakan oleh `guessDistrict()`, `guessKelurahan()`, dan `searchSafeGridItems()`.
  */
 

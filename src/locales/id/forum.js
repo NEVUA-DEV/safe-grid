@@ -87,7 +87,7 @@ export default {
   "events": {
     "badge": "Agenda Warga & Pemkot Depok",
     "title": "Event & Kegiatan Kota Depok",
-    "subtitle": "Temukan agenda komunitas, layanan publik keliling, donor darah, bazar UMKM, hingga aksi lingkungan di seluruh Depok — lengkap dengan pantauan kondisi sekitar lokasi.",
+    "subtitle": "Temukan agenda komunitas, layanan publik keliling, donor darah, bazar UMKM, hingga aksi lingkungan di seluruh Depok dengan pantauan kondisi sekitar lokasi.",
     "kpiUpcoming": "Akan Datang",
     "kpiOngoing": "Berlangsung",
     "kpiFree": "Acara Gratis",

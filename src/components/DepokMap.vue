@@ -36,6 +36,7 @@ let radarLayer = null
 let draftMarker = null
 let clickPopup = null
 let viewportDebounceTimer = null
+let popupBindTimer = null
 
 function scheduleViewportSync() {
   if (!map || !store.hasMore) return
@@ -251,8 +252,9 @@ function renderEvents() {
       offset: [0, -10],
     })
     m.on('click', () => {
-      const openBtnId = `sg-event-open-${ev.id}`
-      const radarBtnId = `sg-event-radar-${ev.id}`
+      const safeEvId = String(ev.id || '').replace(/[^A-Za-z0-9_-]/g, '')
+      const openBtnId = `sg-event-open-${safeEvId}`
+      const radarBtnId = `sg-event-radar-${safeEvId}`
       const html = `
         <div class="text-xs space-y-2 min-w-52">
           <div>
@@ -266,19 +268,22 @@ function renderEvents() {
           </div>
         </div>
       `
+      if (!map) return
       clickPopup = L.popup({ closeButton: true }).setLatLng([ev.lat, ev.lng]).setContent(html).openOn(map)
-      setTimeout(() => {
+      clearTimeout(popupBindTimer)
+      popupBindTimer = setTimeout(() => {
+        if (!map) return
         const openBtn = document.getElementById(openBtnId)
         if (openBtn) {
           openBtn.onclick = () => {
-            map.closePopup()
+            if (map) map.closePopup()
             router?.push?.({ name: 'events', query: { event: ev.id } })
           }
         }
         const radarBtn = document.getElementById(radarBtnId)
         if (radarBtn) {
           radarBtn.onclick = () => {
-            map.closePopup()
+            if (map) map.closePopup()
             activateRadarSimulation({ lat: ev.lat, lng: ev.lng, label: `${ev.locationName} · ${ev.district}` })
           }
         }
@@ -431,19 +436,22 @@ function handleMapClick(e) {
       </div>
     </div>
   `
+  if (!map) return
   clickPopup = L.popup({ closeButton: true }).setLatLng(e.latlng).setContent(content).openOn(map)
-  setTimeout(() => {
+  clearTimeout(popupBindTimer)
+  popupBindTimer = setTimeout(() => {
+    if (!map) return
     const btn = document.getElementById(btnId)
     if (btn) {
       btn.onclick = () => {
-        map.closePopup()
+        if (map) map.closePopup()
         openReportModal({ lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) })
       }
     }
     const rBtn = document.getElementById(radarBtnId)
     if (rBtn) {
       rBtn.onclick = () => {
-        map.closePopup()
+        if (map) map.closePopup()
         activateRadarSimulation({ lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) })
       }
     }
@@ -512,6 +520,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(viewportDebounceTimer)
+  clearTimeout(popupBindTimer)
   if (clickPopup) clickPopup = null
   if (map) {
     map.remove()

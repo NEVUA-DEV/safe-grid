@@ -301,13 +301,27 @@ describe('3. Hardened Serverless Security, Firestore Rules & CSP', () => {
       if (u.includes('oauth2.googleapis.com/token')) {
         return new Response(JSON.stringify({ access_token: 'goog-tok', expires_in: 3600 }), { status: 200 })
       }
+      if (u.includes(':commit')) {
+        const body = JSON.parse(opts.body)
+        for (const w of body.writes || []) {
+          const name = w.update?.name || ''
+          if (name.includes('/documents/adminLoginAttempts/')) {
+            const docId = name.split('/documents/adminLoginAttempts/')[1]
+            const prev = attemptsStore.get(docId)
+            const nextFields = { ...(prev?.fields || {}), ...(w.update?.fields || {}) }
+            for (const tf of w.updateTransforms || []) {
+              if (tf.fieldPath === 'count' && tf.increment?.integerValue) {
+                const cur = Number(prev?.fields?.count?.integerValue || 0)
+                nextFields.count = { integerValue: String(cur + Number(tf.increment.integerValue)) }
+              }
+            }
+            attemptsStore.set(docId, { name, fields: nextFields })
+          }
+        }
+        return new Response(JSON.stringify({ writeResults: [] }), { status: 200 })
+      }
       if (u.includes('/documents/adminLoginAttempts/')) {
         const docId = u.split('/documents/adminLoginAttempts/')[1].split('?')[0]
-        if (opts.method === 'PATCH') {
-          const body = JSON.parse(opts.body)
-          attemptsStore.set(docId, { name: u, fields: body.fields })
-          return new Response(JSON.stringify({ name: u, fields: body.fields }), { status: 200 })
-        }
         if (opts.method === 'DELETE') {
           attemptsStore.delete(docId)
           return new Response('{}', { status: 200 })
@@ -345,9 +359,11 @@ describe('3. Hardened Serverless Security, Firestore Rules & CSP', () => {
       expect(failRes.status).toBe(401)
     }
 
-    expect(attemptsStore.size).toBe(1)
-    const savedAttempt = [...attemptsStore.values()][0]
-    expect(Number(savedAttempt.fields.count.integerValue)).toBe(5)
+    // Both IP+username and global username buckets are persisted
+    expect(attemptsStore.size).toBe(2)
+    for (const savedAttempt of attemptsStore.values()) {
+      expect(Number(savedAttempt.fields.count.integerValue)).toBe(5)
+    }
 
     // Simulate serverless cold start by wiping in-memory rate-limit map
     resetAdminLoginRateLimit()
@@ -534,7 +550,6 @@ describe('3. Hardened Serverless Security, Firestore Rules & CSP', () => {
 
   it('verifies hardened firestore.rules constraints and vercel.json Content-Security-Policy', () => {
     const rules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8')
-    expect(rules).toContain('lastReplyId')
     expect(rules).toContain('lastDeletedReplyId')
     expect(rules).toContain('allow create, update: if false;')
     expect(rules).toContain("status != 'ditolak' || d.verified == false")

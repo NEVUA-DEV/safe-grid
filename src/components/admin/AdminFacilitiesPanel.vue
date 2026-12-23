@@ -9,7 +9,7 @@ import { FACILITY_TYPES, FACILITY_TYPE_MAP, A11Y_TAGS, isPulseStale } from '@/co
 import { DISTRICT_NAMES, DEPOK_CENTER } from '@/config/districts'
 import { exportFacilitiesCsv } from '@/utils/csv'
 import { directionsUrl, facilityDirectionsUrl } from '@/utils/geo'
-import { timeAgo } from '@/utils/time'
+import { timeAgo, toMillis } from '@/utils/time'
 import AdminMapPicker from './AdminMapPicker.vue'
 import {
   Building2,
@@ -108,7 +108,7 @@ const livePulses = computed(() =>
         stale: isPulseStale(p),
       }
     })
-    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)),
+    .sort((a, b) => toMillis(b.updatedAt) - toMillis(a.updatedAt)),
 )
 
 function openCreate(defaultType = 'rs') {

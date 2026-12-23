@@ -109,7 +109,7 @@ export default {
     "rs": "Rumah Sakit",
     "sekolah": "Sekolah",
     "lines": "Layanan / rute",
-    "approx": "Koordinat bersifat indikatif/perkiraan — verifikasi ulang sebelum perjalanan.",
+    "approx": "Koordinat bersifat indikatif/perkiraan. Verifikasi ulang sebelum perjalanan.",
     "coordFieldAudit": "Teraudit di lapangan & sinkron",
     "coordAdminVerified": "Terverifikasi petugas lapangan",
     "coordOsm": "Titik referensi OpenStreetMap (perlu cek lapangan)",
@@ -154,7 +154,7 @@ export default {
   "trust": {
     "unofficialSource": "Sumber: Laporan warga (non-resmi)",
     "pulseSource": "Crowd Pulse warga (non-resmi) · Kedaluwarsa otomatis 3 jam",
-    "staleReport": "Laporan lebih dari {h} jam lalu — kondisi mungkin sudah berubah. Bantu konfirmasi atau tandai selesai.",
+    "staleReport": "Laporan lebih dari {h} jam lalu, sehingga kondisi mungkin sudah berubah. Bantu konfirmasi atau tandai selesai.",
     "lastSynced": "Sinkron terakhir",
     "liveSync": "Sinkron langsung Firestore"
   },
@@ -199,7 +199,7 @@ export default {
     "clear": "Matikan radar",
     "position": "Posisi",
     "simulated": "(simulasi)",
-    "disclaimer": "Sumber laporan warga (non-resmi) — bukan peringatan dini BMKG/Polri."
+    "disclaimer": "Sumber laporan warga (non-resmi), bukan peringatan dini BMKG/Polri."
   },
   "weather": {
     "title": "Cuaca Kota Depok Saat Ini",

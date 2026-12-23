@@ -1,6 +1,6 @@
 /**
- * Rumus Haversine — jarak dua koordinat di permukaan bumi (km).
- * Dipakai fitur Radar "Di Sekitar Saya" (radius 1–2 km).
+ * Rumus Haversine untuk menghitung jarak dua koordinat di permukaan bumi (km).
+ * Dipakai fitur Radar "Di Sekitar Saya" (radius 1-5 km).
  */
 export function haversine(lat1, lng1, lat2, lng2) {
   const R = 6371 // jari-jari bumi (km)

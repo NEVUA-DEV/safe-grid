@@ -83,12 +83,32 @@ function localVercelApi(mode) {
             } catch {
               req.query = {}
             }
+            const MAX_DEV_BODY_BYTES = 1024 * 1024
             let raw = ''
-            for await (const chunk of req) raw += chunk
+            let bodyBytes = 0
+            let bodyTooLarge = false
+            for await (const chunk of req) {
+              const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
+              bodyBytes += buf.length
+              if (bodyBytes > MAX_DEV_BODY_BYTES) {
+                bodyTooLarge = true
+                break
+              }
+              raw += buf.toString('utf8')
+            }
+            if (bodyTooLarge) {
+              res.statusCode = 413
+              res.setHeader('Content-Type', 'application/json')
+              res.end(JSON.stringify({ success: false, error: 'payload-too-large' }))
+              return
+            }
             try {
               req.body = raw ? JSON.parse(raw) : {}
             } catch {
-              req.body = {}
+              res.statusCode = 400
+              res.setHeader('Content-Type', 'application/json')
+              res.end(JSON.stringify({ success: false, error: 'invalid-json' }))
+              return
             }
             const shim = {
               statusCode: 200,
@@ -114,9 +134,10 @@ function localVercelApi(mode) {
               const mod = await server.ssrLoadModule(`${route}.js`)
               await mod.default(req, shim)
             } catch (err) {
+              console.error(`[local-vercel-api] ${route}:`, err)
               res.statusCode = 500
               res.setHeader('Content-Type', 'application/json')
-              res.end(JSON.stringify({ success: false, error: String(err?.message || err) }))
+              res.end(JSON.stringify({ success: false, error: 'server-error' }))
             }
           } finally {
             activeRequests--
@@ -143,6 +164,7 @@ function offlinePwaServiceWorker() {
       const precacheSet = new Set([
         '/',
         '/index.html',
+        '/theme-init.js',
         '/manifest.webmanifest',
         '/favicon.svg',
         '/pwa-192x192.png',
@@ -244,9 +266,9 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isCacheableRuntime =
-    url.hostname.includes('tile.openstreetmap.org') ||
-    url.hostname.includes('fonts.googleapis.com') ||
-    url.hostname.includes('fonts.gstatic.com');
+    /(^|\\.)tile\\.openstreetmap\\.org$/.test(url.hostname) ||
+    url.hostname === 'fonts.googleapis.com' ||
+    url.hostname === 'fonts.gstatic.com';
 
   if (isCacheableRuntime) {
     event.respondWith(

@@ -1,12 +1,12 @@
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useI18n } from '@/lib/i18n'
 import { openOnboarding, toast } from '@/stores/ui'
 import { CATEGORIES } from '@/config/categories'
 import { Map, BarChart3, Sparkles, Mail, Github, ExternalLink, Copy, Check } from 'lucide-vue-next'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const router = useRouter()
 
 const CONTACT_EMAIL = 'nvictoriaxiii@gmail.com'
@@ -20,10 +20,12 @@ async function launchTutorial() {
 }
 
 async function copyContactEmail() {
+  if (!navigator?.clipboard?.writeText) {
+    toast(CONTACT_EMAIL, 'info')
+    return
+  }
   try {
-    if (navigator?.clipboard?.writeText) {
-      await navigator.clipboard.writeText(CONTACT_EMAIL)
-    }
+    await navigator.clipboard.writeText(CONTACT_EMAIL)
     emailCopied.value = true
     toast(t('about.contactEmailCopied'), 'success')
     if (copyTimer) clearTimeout(copyTimer)
@@ -41,14 +43,25 @@ onBeforeUnmount(() => {
 
 const featureKeys = ['layers', 'radar', 'pulse', 'a11y', 'list', 'admin', 'i18n', 'share']
 
-const stackRows = [
-  { layer: 'Frontend', tech: 'Vue 3 + Vite + Vue Router', role: 'Modular SPA & lazy-loaded routes' },
-  { layer: 'Styling', tech: 'Tailwind CSS + DaisyUI', role: 'WCAG AA contrast themes & centralized tokens in theme.css' },
-  { layer: 'Maps & Radar', tech: 'Leaflet + MarkerCluster + Haversine', role: 'Clustered 2-layer pins, polygon boundary, 1–2 km radar' },
-  { layer: 'Data & Auth', tech: 'depokFacilities.json + Firebase Firestore & Auth', role: 'Field-audited & synced facilities + paginated citizen reports & Crowd Pulse' },
-  { layer: 'Anti-Bot & API', tech: 'Cloudflare Turnstile + Serverless API', role: 'Server-verified Turnstile, Firebase ID Token, Depok polygon & pre-moderation' },
-  { layer: 'Charts', tech: 'Chart.js (vue-chartjs)', role: 'Descriptive regional analytics & district comparison' },
-]
+const stackRows = computed(() =>
+  lang.value === 'en'
+    ? [
+        { layer: 'Frontend', tech: 'Vue 3 + Vite + Vue Router', role: 'Modular SPA & lazy-loaded routes' },
+        { layer: 'Styling', tech: 'Tailwind CSS + DaisyUI', role: 'WCAG AA contrast themes & centralized tokens in theme.css' },
+        { layer: 'Maps & Radar', tech: 'Leaflet + MarkerCluster + Haversine', role: 'Clustered 2-layer pins, polygon boundary, 1-5 km radar' },
+        { layer: 'Data & Auth', tech: 'depokFacilities.json + Firebase Firestore & Auth', role: 'Field-audited facilities, paginated citizen reports, and Crowd Pulse' },
+        { layer: 'Anti-Bot & API', tech: 'Cloudflare Turnstile + Serverless API', role: 'Server-verified Turnstile, Firebase ID Token, Depok polygon, and pre-moderation' },
+        { layer: 'Charts', tech: 'Chart.js (vue-chartjs)', role: 'Descriptive regional analytics & district comparison' },
+      ]
+    : [
+        { layer: 'Frontend', tech: 'Vue 3 + Vite + Vue Router', role: 'SPA modular & lazy-loaded routes' },
+        { layer: 'Styling', tech: 'Tailwind CSS + DaisyUI', role: 'Tema terang/gelap WCAG AA & token warna terpusat di theme.css' },
+        { layer: 'Peta & Radar', tech: 'Leaflet + MarkerCluster + Haversine', role: 'Klasterisasi pin 2 layer, batas poligon Depok, dan radar 1-5 km' },
+        { layer: 'Data & Auth', tech: 'depokFacilities.json + Firebase Firestore & Auth', role: '88 fasilitas teraudit, laporan warga terpaginasi, dan Crowd Pulse' },
+        { layer: 'Anti-Bot & API', tech: 'Cloudflare Turnstile + Serverless API', role: 'Verifikasi Turnstile server-side, ID Token, poligon Depok, dan pre-moderasi' },
+        { layer: 'Grafik', tech: 'Chart.js (vue-chartjs)', role: 'Analitik deskriptif wilayah & perbandingan antar kecamatan' },
+      ],
+)
 </script>
 
 <template>

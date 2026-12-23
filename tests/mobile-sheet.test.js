@@ -17,7 +17,7 @@ import { ui, selectItem } from '@/stores/ui'
 import DetailPanel from '@/components/DetailPanel.vue'
 import AnnouncementTicker from '@/components/AnnouncementTicker.vue'
 
-describe('EP-10 — Draggable 3-Snap Bottom Sheet, Photo Lightbox & Adaptive Mobile Ticker', () => {
+describe('Draggable 3-Snap Bottom Sheet, Photo Lightbox & Adaptive Mobile Ticker', () => {
   beforeEach(async () => {
     Object.defineProperty(window, 'innerWidth', { value: 360, configurable: true, writable: true })
     ui.selected = null

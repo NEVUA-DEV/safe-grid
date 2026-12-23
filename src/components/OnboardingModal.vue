@@ -59,6 +59,7 @@ useModalDialog(() => ui.onboardingOpen, modalBoxRef, closeModal)
 
 <template>
   <dialog
+    data-testid="onboarding-modal"
     class="modal modal-bottom sm:modal-middle z-[1220]"
     role="dialog"
     aria-modal="true"

@@ -20,6 +20,7 @@ const mapEl = ref(null)
 
 let map = null
 let marker = null
+let resizeTimer = null
 
 const quickSpots = [
   { label: 'Margonda', lat: -6.3765, lng: 106.8322 },
@@ -92,11 +93,15 @@ onMounted(() => {
     setCoords(e.latlng.lat, e.latlng.lng, false)
   })
   syncMarker()
+  resizeTimer = setTimeout(() => {
+    map?.invalidateSize?.()
+  }, 250)
 })
 
 watch(() => [props.lat, props.lng], syncMarker)
 
 onBeforeUnmount(() => {
+  clearTimeout(resizeTimer)
   if (map) {
     map.remove()
     map = null

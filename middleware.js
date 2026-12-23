@@ -1,9 +1,6 @@
 /**
- * Vercel Edge Middleware (EP-08, Rp 0):
- * Mencegat permintaan crawler pratinjau sosial (WhatsApp, Telegram, Facebook, X/Twitter,
- * Discord, Slack) ketika query `/?report=<id>` hadir, lalu meneruskannya ke `/api/og-page`
- * agar grup WhatsApp RT/RW menampilkan judul, kecamatan, dan status spesifik laporan.
- * Pengunjung browser biasa langsung diteruskan tanpa latensi tambahan.
+ * Vercel Edge Middleware untuk crawler pratinjau sosial (WhatsApp, Telegram, Facebook,
+ * X/Twitter, Discord, Slack) ketika query `/?report=<id>` hadir, diarahkan ke `/api/og-page`.
  */
 
 export const SOCIAL_BOT_RE =

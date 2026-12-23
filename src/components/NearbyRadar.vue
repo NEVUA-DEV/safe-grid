@@ -183,7 +183,7 @@ function openFacility(f) {
       <p class="text-xs text-base-content/75 mt-1">{{ t('radar.disclaimer') }}</p>
     </div>
 
-    <!-- Cuaca Kota Depok saat ini (Open-Meteo, gratis, disembunyikan jika offline/gagal) -->
+    <!-- Cuaca Kota Depok saat ini (Open-Meteo, disembunyikan jika offline/gagal) -->
     <div
       v-if="weather"
       data-testid="radar-weather-card"
@@ -208,7 +208,7 @@ function openFacility(f) {
       </p>
     </div>
 
-    <!-- Peringatan Dini Banjir Kiriman Hulu Ciliwung (EP-03: Katulampa & Pos Pantau Depok) -->
+    <!-- Peringatan Dini Banjir Kiriman Hulu Ciliwung (Katulampa & Pos Pantau Depok) -->
     <div
       v-if="ciliwungTma && (!ciliwungTma.degraded || ciliwungTma.alertActive)"
       data-testid="radar-tma-banner"
@@ -238,13 +238,13 @@ function openFacility(f) {
         <div class="rounded-lg bg-base-100/80 px-2 py-1 border border-base-300/60">
           <div class="text-base-content/65">Katulampa</div>
           <div class="font-bold">
-            {{ ciliwungTma.katulampa?.heightCm != null ? `${ciliwungTma.katulampa.heightCm} cm` : '—' }}
+            {{ ciliwungTma.katulampa?.heightCm != null ? `${ciliwungTma.katulampa.heightCm} cm` : '-' }}
           </div>
         </div>
         <div class="rounded-lg bg-base-100/80 px-2 py-1 border border-base-300/60">
           <div class="text-base-content/65">Pos Depok</div>
           <div class="font-bold">
-            {{ ciliwungTma.depok?.heightCm != null ? `${ciliwungTma.depok.heightCm} cm` : '—' }}
+            {{ ciliwungTma.depok?.heightCm != null ? `${ciliwungTma.depok.heightCm} cm` : '-' }}
           </div>
         </div>
       </div>
@@ -342,12 +342,12 @@ function openFacility(f) {
         </div>
       </div>
 
-      <!-- Pilih Radius (1 - 2 km) -->
+      <!-- Pilih Radius (1 - 5 km) -->
       <div class="flex items-center justify-between pt-0.5">
         <span class="text-xs font-mono text-base-content/80">{{ t('radar.radius') }}</span>
         <div class="join" role="group" :aria-label="t('radar.radius')">
           <button
-            v-for="r in [1, 2.5, 5]"
+            v-for="r in [1, 2, 5]"
             :key="r"
             type="button"
             class="btn btn-xs join-item font-mono"

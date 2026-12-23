@@ -1,8 +1,7 @@
 /**
- * Geocoding alamat gratis via OpenStreetMap Nominatim (Rp 0, tanpa API key).
- * Dibatasi ke bounding box Kota Depok & disaring ulang dengan poligon resmi `inDepok`.
- * Dipanggil HANYA atas aksi eksplisit pengguna (bukan autocomplete) sesuai kebijakan penggunaan Nominatim,
- * dan hasilnya di-cache selama sesi agar tidak mengulang request yang sama.
+ * Geocoding alamat via OpenStreetMap Nominatim (dibatasi ke bounding box & poligon Kota Depok).
+ * Dipanggil hanya atas aksi eksplisit pengguna sesuai kebijakan penggunaan Nominatim,
+ * dengan cache sesi agar tidak mengulang request yang sama.
  */
 import { inDepok } from './geo'
 

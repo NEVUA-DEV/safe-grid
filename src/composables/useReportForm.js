@@ -7,7 +7,7 @@ import { api } from '@/lib/api'
 import { formatTurnstileWidgetError } from '@/utils/turnstile'
 import { useI18n } from '@/lib/i18n'
 import { regionOf } from '@/config/districts'
-import { inDepok, guessDistrict, blurCoord, getCurrentPosition } from '@/utils/geo'
+import { inDepok, guessDistrict, getCurrentPosition } from '@/utils/geo'
 import { haversine } from '@/utils/haversine'
 import { processAndUploadImage } from '@/utils/imageUpload'
 import { loadReportDraft, saveReportDraft, clearReportDraft, hasMeaningfulDraft } from '@/utils/reportDraft'
@@ -251,6 +251,7 @@ export function useReportForm() {
     if (draftSaveTimer) clearTimeout(draftSaveTimer)
     clearReportDraft()
     draftStatus.value = ''
+    form.category = 'macet'
     form.title = ''
     form.description = ''
     form.severity = 'sedang'
@@ -293,6 +294,8 @@ export function useReportForm() {
     const code = e?.code || e?.message || ''
     if (code === 'turnstile-failed') return t('report.errCaptchaFail')
     if (code === 'rate-limited') return t('report.errCooldown', { s: e?.retryAfter || 15 })
+    if (code === 'hourly-quota-exceeded') return t('report.errHourlyQuota')
+    if (code === 'daily-quota-exceeded') return t('report.errDailyQuota')
     if (code === 'outside-depok') return t('report.errLocation')
     if (code === 'server-firebase-admin-not-configured') return t('report.errServerAdmin')
     return e?.message || t('app.error')
@@ -322,8 +325,8 @@ export function useReportForm() {
 
     busy.value = true
     try {
-      const lat = isSafety.value ? blurCoord(form.lat) : form.lat
-      const lng = isSafety.value ? blurCoord(form.lng) : form.lng
+      const lat = Number(form.lat.toFixed(5))
+      const lng = Number(form.lng.toFixed(5))
       const payload = {
         title: form.title.trim(),
         description: form.description.trim(),

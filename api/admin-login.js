@@ -1,15 +1,16 @@
 import { handleAdminLogin } from '../shared/adminAuthServer.js'
+import { getClientIp, readJsonBody, setNoStoreHeaders } from '../shared/requestHelpers.js'
 
 export default async function handler(req, res) {
-  const ip =
-    (typeof req.headers?.['x-forwarded-for'] === 'string' && req.headers['x-forwarded-for'].split(',')[0].trim()) ||
-    req.socket?.remoteAddress ||
-    ''
-
+  setNoStoreHeaders(res)
+  const parsed = readJsonBody(req)
+  if (!parsed.ok) {
+    return res.status(400).json({ success: false, error: parsed.error })
+  }
   const result = await handleAdminLogin({
     method: req.method,
-    body: req.body,
-    ip,
+    body: parsed.body,
+    ip: getClientIp(req),
     env: process.env,
     syncAdminDoc: true,
   })

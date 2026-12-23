@@ -1,8 +1,11 @@
+import { toMillis } from './time'
+
 function pad2(n) {
   return String(n).padStart(2, '0')
 }
 
-function toIcsUtc(ms) {
+function toIcsUtc(val) {
+  const ms = toMillis(val) || Date.now()
   const d = new Date(ms)
   return (
     d.getUTCFullYear() +
@@ -31,8 +34,10 @@ export function downloadEventIcs(ev) {
   if (!ev) return
   const uid = `${ev.id || 'event'}@safegrid-depok`
   const dtStamp = toIcsUtc(Date.now())
-  const dtStart = toIcsUtc(ev.startAt)
-  const dtEnd = toIcsUtc(ev.endAt || ev.startAt + 2 * 3600 * 1000)
+  const startMs = toMillis(ev.startAt) || Date.now()
+  const endMs = toMillis(ev.endAt) || startMs + 2 * 3600 * 1000
+  const dtStart = toIcsUtc(startMs)
+  const dtEnd = toIcsUtc(endMs)
   const loc = `${ev.locationName || ''}${ev.district ? `, ${ev.district}, Depok` : ''}`
   const lines = [
     'BEGIN:VCALENDAR',

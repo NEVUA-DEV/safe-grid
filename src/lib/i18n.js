@@ -18,7 +18,12 @@ const messages = {
   en: /** @type {any} */ (null),
 }
 
-const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('sg_lang') : null
+let saved
+try {
+  saved = typeof localStorage !== 'undefined' ? localStorage.getItem('sg_lang') : null
+} catch {
+  saved = null
+}
 const lang = ref(saved === 'en' || saved === 'id' ? saved : 'id')
 const localeVersion = ref(0)
 let enLoadPromise = null

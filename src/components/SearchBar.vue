@@ -74,17 +74,26 @@ const searchResults = computed(() =>
   }),
 )
 
-const flatResults = computed(() => {
-  if (scope.value === 'facility') return searchResults.value.facilities
-  if (scope.value === 'report') return searchResults.value.reports
-  return [...searchResults.value.facilities, ...searchResults.value.reports]
-})
-
 const areaResults = computed(() => (scope.value === 'all' ? searchDepokAreas(ui.search, 4).items : []))
 const osmBusy = ref(false)
 const osmDone = ref(false)
 const osmResults = ref([])
 let osmQueryAtSearch = ''
+
+const flatResults = computed(() => {
+  if (scope.value === 'facility') return searchResults.value.facilities
+  if (scope.value === 'report') return searchResults.value.reports
+  return [
+    ...searchResults.value.facilities,
+    ...searchResults.value.reports,
+    ...areaResults.value.map((a) => ({ kind: 'area', id: a.id, data: a })),
+    ...osmResults.value.map((o) => ({ kind: 'osm', id: o.id, data: o })),
+  ]
+})
+
+const totalDisplayCount = computed(
+  () => searchResults.value.total + areaResults.value.length + osmResults.value.length,
+)
 
 watch(
   () => ui.search,
@@ -269,7 +278,11 @@ function onKeydown(e) {
   if (e.key === 'Enter' && flatResults.value.length > 0) {
     e.preventDefault()
     const picked = activeIndex.value >= 0 ? flatResults.value[activeIndex.value] : flatResults.value[0]
-    selectResult(picked, props.variant === 'map')
+    if (picked.kind === 'area' || picked.kind === 'osm') {
+      selectArea(picked.data)
+    } else {
+      selectResult(picked, props.variant === 'map')
+    }
   }
 }
 
@@ -328,9 +341,9 @@ onBeforeUnmount(() => {
         v-if="hasQuery"
         data-testid="global-search-count"
         class="badge badge-xs font-mono shrink-0"
-        :class="searchResults.total > 0 ? 'badge-primary badge-soft' : 'badge-ghost'"
+        :class="totalDisplayCount > 0 ? 'badge-primary badge-soft' : 'badge-ghost'"
       >
-        {{ searchResults.total }}
+        {{ totalDisplayCount }}
       </span>
       <button
         v-if="hasQuery"
@@ -349,9 +362,6 @@ onBeforeUnmount(() => {
     <transition name="fade">
       <div
         v-if="dropdownOpen"
-        :id="listboxId"
-        role="listbox"
-        :aria-label="t('search.ariaLabel')"
         data-testid="global-search-dropdown"
         class="absolute left-0 right-0 top-full mt-1.5 z-40 w-full sg-glass rounded-2xl overflow-hidden shadow-2xl border border-base-300/80"
       >
@@ -391,7 +401,12 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="max-h-[min(62vh,400px)] overflow-y-auto thin-scroll">
+        <div
+          :id="listboxId"
+          role="listbox"
+          :aria-label="t('search.ariaLabel')"
+          class="max-h-[min(62vh,400px)] overflow-y-auto thin-scroll"
+        >
           <div v-if="!hasQuery" class="p-3 space-y-3">
             <div v-if="recentSearches.length" class="space-y-1.5">
               <div class="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-base-content/65">
@@ -446,10 +461,14 @@ onBeforeUnmount(() => {
               </div>
               <button
                 v-for="area in areaResults"
+                :id="`${listboxId}-area-${area.id}`"
                 :key="`area-${area.id}`"
                 type="button"
+                role="option"
+                :aria-selected="optionIndexOf('area', area.id) === activeIndex"
                 data-testid="search-result-area"
-                class="w-full flex items-center gap-2.5 px-3.5 py-1.5 text-left hover:bg-base-200/70 focus-visible:outline-2 focus-visible:outline-primary"
+                class="w-full flex items-center gap-2.5 px-3.5 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-primary"
+                :class="optionIndexOf('area', area.id) === activeIndex ? 'bg-primary/10' : 'hover:bg-base-200/70'"
                 @click="selectArea(area)"
               >
                 <span class="w-7 h-7 rounded-lg grid place-items-center bg-primary/15 text-primary shrink-0">
@@ -641,10 +660,14 @@ onBeforeUnmount(() => {
               </p>
               <button
                 v-for="row in osmResults"
+                :id="`${listboxId}-osm-${row.id}`"
                 :key="row.id"
                 type="button"
+                role="option"
+                :aria-selected="optionIndexOf('osm', row.id) === activeIndex"
                 data-testid="search-result-osm"
-                class="w-full flex items-start gap-2 px-2 py-1.5 text-left rounded-xl hover:bg-base-200/70"
+                class="w-full flex items-start gap-2 px-2 py-1.5 text-left rounded-xl"
+                :class="optionIndexOf('osm', row.id) === activeIndex ? 'bg-primary/10' : 'hover:bg-base-200/70'"
                 @click="selectArea(row)"
               >
                 <MapPin class="w-3.5 h-3.5 mt-0.5 text-primary shrink-0" />

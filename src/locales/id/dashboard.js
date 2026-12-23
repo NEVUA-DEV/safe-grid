@@ -257,7 +257,7 @@ export default {
     "accModeCred": "Username & Password",
     "accModeGoogle": "User Google (UID / Email)",
     "accDisplayName": "Nama Tampilan",
-    "accPassHint": "Min. 6 karakter",
+    "accPassHint": "Min. 12 karakter",
     "accRole": "Peran",
     "roles": {
       "superadmin": "Super Admin",
@@ -277,8 +277,8 @@ export default {
     "accPassReset": "Password admin diperbarui.",
     "accDeleted": "Akses admin dihapus.",
     "accConfirmDelete": "Cabut akses admin \"{name}\"?",
-    "accErrUsername": "Username harus 3–32 karakter (huruf kecil, angka, - atau _).",
-    "accErrPassword": "Password minimal 6 karakter.",
+    "accErrUsername": "Username harus 3-32 karakter (huruf kecil, angka, - atau _).",
+    "accErrPassword": "Password minimal 12 karakter.",
     "accErrExists": "Username atau UID admin tersebut sudah terdaftar.",
     "accErrEmailLookup": "Pencarian email tidak tersedia; masukkan Firebase UID secara langsung.",
     "accErrUserNotFound": "Pengguna dengan email tersebut tidak ditemukan.",
@@ -311,6 +311,6 @@ export default {
   },
   "stats": {
     "title": "Statistik Kota Terbuka",
-    "subtitle": "Ringkasan laporan warga (non-resmi) & cakupan fasilitas Depok Barat, Tengah, dan Timur — sinkron langsung saat dibuka."
+    "subtitle": "Ringkasan laporan warga (non-resmi) & cakupan fasilitas Depok Barat, Tengah, dan Timur, sinkron langsung saat dibuka."
   }
 }

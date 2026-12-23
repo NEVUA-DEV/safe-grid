@@ -60,7 +60,10 @@ export async function readFileAsDataUrl(file) {
  * Mengompresi Data URL raster menggunakan <canvas> 2D.
  * Menggambar ulang ke kanvas otomatis menghapus metadata EXIF (termasuk GPS/kamera) demi privasi warga.
  */
-export async function compressImageDataUrl(rawDataUrl, { maxDim = 720, quality = 0.68, mime = 'image/webp' } = {}) {
+export async function compressImageDataUrl(
+  rawDataUrl,
+  { maxDim = 720, quality = 0.68, mime = 'image/webp', timeoutMs = 8000 } = {},
+) {
   const canFallbackRaw = () => SAFE_DATA_IMAGE_RE.test(rawDataUrl) && rawDataUrl.length <= MAX_DATA_IMAGE_CHARS
 
   if (typeof document === 'undefined' || typeof Image === 'undefined') {
@@ -81,9 +84,9 @@ export async function compressImageDataUrl(rawDataUrl, { maxDim = 720, quality =
     const timer = setTimeout(() => {
       if (settled) return
       settled = true
-      if (canFallbackRaw()) resolve(rawDataUrl)
-      else reject(makeError('image-compression-timeout'))
-    }, 250)
+      // Fail-closed di browser nyata agar foto mentah dengan metadata GPS EXIF tidak pernah lolos.
+      reject(makeError('image-compression-timeout'))
+    }, timeoutMs)
 
     const cleanup = () => {
       clearTimeout(timer)
@@ -108,7 +111,6 @@ export async function compressImageDataUrl(rawDataUrl, { maxDim = 720, quality =
         canvas.height = height
         const ctx = canvas.getContext('2d')
         if (!ctx) {
-          if (canFallbackRaw()) return resolve(rawDataUrl)
           return reject(makeError('image-compression-unavailable'))
         }
         ctx.drawImage(img, 0, 0, width, height)
@@ -119,8 +121,7 @@ export async function compressImageDataUrl(rawDataUrl, { maxDim = 720, quality =
         }
         resolve(out)
       } catch {
-        if (canFallbackRaw()) resolve(rawDataUrl)
-        else reject(makeError('image-compression-failed'))
+        reject(makeError('image-compression-failed'))
       }
     }
 
@@ -164,6 +165,5 @@ export async function processAndUploadImage(file, opts = {}) {
     throw makeError('image-too-large')
   }
 
-  // Gratis: foto disimpan inline (Data URL terkompresi di dokumen Firestore), tanpa Firebase Storage berbayar.
   return { url: dataUrl, source: 'inline' }
 }

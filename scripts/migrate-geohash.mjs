@@ -1,12 +1,10 @@
 /**
- * Skrip migrasi satu kali (EP-02) untuk mengisi field `geohash` (presisi 9)
+ * Skrip migrasi satu kali untuk mengisi field `geohash` (presisi 9)
  * pada dokumen `/reports` eksisting di Cloud Firestore.
  *
  * Cara pakai:
  *   node scripts/migrate-geohash.mjs --dry-run
  *   node scripts/migrate-geohash.mjs
- *
- * Membutuhkan env: FIREBASE_SERVICE_ACCOUNT_JSON (atau FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY + FIREBASE_PROJECT_ID).
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -19,7 +17,7 @@ import {
 } from '../shared/firebaseServerRest.js'
 
 function loadLocalEnvFiles() {
-  for (const fname of ['.env', '.env.local']) {
+  for (const fname of ['.env.local', '.env']) {
     const filePath = resolve(process.cwd(), fname)
     if (!existsSync(filePath)) continue
     for (const rawLine of readFileSync(filePath, 'utf8').split(/\r?\n/)) {
@@ -72,7 +70,18 @@ async function main() {
       scanned += 1
       const docObj = fromFirestoreDoc(rawDoc)
       if (!docObj || docObj.geohash) continue
-      if (typeof docObj.lat !== 'number' || typeof docObj.lng !== 'number') continue
+      if (
+        typeof docObj.lat !== 'number' ||
+        typeof docObj.lng !== 'number' ||
+        !Number.isFinite(docObj.lat) ||
+        !Number.isFinite(docObj.lng) ||
+        docObj.lat < -90 ||
+        docObj.lat > 90 ||
+        docObj.lng < -180 ||
+        docObj.lng > 180
+      ) {
+        continue
+      }
       const gh = geohashForLocation([docObj.lat, docObj.lng], 9)
       writes.push({
         update: {
