@@ -14,7 +14,7 @@
     "typecheck:vue": "vue-tsc -p jsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rules": "firebase emulators:exec --only firestore \"npx vitest run --config vitest.rules.config.js\"",
+    "test:rules": "firebase emulators:exec --only firestore --project safegrid-depok-rules-test \"npx vitest run --config vitest.rules.config.js\"",
     "test:e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm run typecheck:vue && npm run test && npm run build"
   },
