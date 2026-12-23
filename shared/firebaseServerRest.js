@@ -5,6 +5,12 @@
 
 import { geohashForLocation } from 'geofire-common'
 import { fetchWithTimeout } from './requestHelpers.js'
+import {
+  isR2Configured,
+  uploadDataUrlToR2,
+  deleteObjectFromR2,
+  SAFE_R2_KEY_RE,
+} from './r2StorageServer.js'
 
 const tokenCache = new Map()
 const REPORT_HOURLY_WINDOW_MS = 60 * 60 * 1000
@@ -324,6 +330,7 @@ export async function createVerifiedReportInFirestore({
   uid,
   reportData,
   cooldownMs = 15000,
+  env = {},
   fetchImpl = globalThis.fetch,
 }) {
   const baseDocPath = `projects/${projectId}/databases/(default)/documents`
@@ -495,13 +502,31 @@ export async function createVerifiedReportInFirestore({
     },
   ]
 
+  let uploadedR2Key = ''
   if (isInlinePhoto) {
+    /** @type {Record<string, any>} */
+    let photoFields = { dataUrl: toFirestoreValue(rawImageUrl) }
+    if (isR2Configured(env)) {
+      const r2Res = await uploadDataUrlToR2({
+        env,
+        prefix: 'reports',
+        id: reportId,
+        dataUrl: rawImageUrl,
+        fetchImpl,
+      })
+      if (r2Res.ok && r2Res.objectKey) {
+        uploadedR2Key = r2Res.objectKey
+        photoFields = {
+          storage: toFirestoreValue('r2'),
+          objectKey: toFirestoreValue(r2Res.objectKey),
+          contentType: toFirestoreValue(r2Res.contentType),
+        }
+      }
+    }
     writes.push({
       update: {
         name: `${baseDocPath}/reportPhotos/${reportId}`,
-        fields: {
-          dataUrl: toFirestoreValue(rawImageUrl),
-        },
+        fields: photoFields,
       },
       updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
       currentDocument: { exists: false },
@@ -520,6 +545,9 @@ export async function createVerifiedReportInFirestore({
   )
   const commitData = await commitRes.json().catch(() => ({}))
   if (!commitRes.ok) {
+    if (uploadedR2Key) {
+      await deleteObjectFromR2({ env, key: uploadedR2Key, fetchImpl }).catch(() => null)
+    }
     const errStatus = String(commitData?.error?.status || '')
     const errMsg = String(commitData?.error?.message || '')
     const isPreconditionFail =
@@ -552,6 +580,7 @@ export async function cancelPendingReportInFirestore({
   accessToken,
   uid,
   reportId,
+  env = {},
   fetchImpl = globalThis.fetch,
 }) {
   if (typeof reportId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(reportId)) {
@@ -624,6 +653,24 @@ export async function cancelPendingReportInFirestore({
     { delete: `${baseDocPath}/userReports/${uid}/items/${reportId}` },
   ]
 
+  let r2KeyToDelete = ''
+  if (isR2Configured(env)) {
+    const photoRes = await fetchWithTimeout(
+      fetchImpl,
+      `${apiBase}/reportPhotos/${encodeURIComponent(reportId)}`,
+      { headers: authHeader },
+      8000,
+    ).catch(() => null)
+    if (photoRes && photoRes.ok) {
+      const photoDoc = await photoRes.json().catch(() => null)
+      const storage = photoDoc?.fields?.storage?.stringValue || ''
+      const objKey = photoDoc?.fields?.objectKey?.stringValue || ''
+      if (storage === 'r2' && SAFE_R2_KEY_RE.test(objKey)) {
+        r2KeyToDelete = objKey
+      }
+    }
+  }
+
   const commitRes = await fetchWithTimeout(
     fetchImpl,
     `https://firestore.googleapis.com/v1/${baseDocPath}:commit`,
@@ -642,6 +689,9 @@ export async function cancelPendingReportInFirestore({
     }
     console.error('[cancel-report] firestore commit error:', commitData)
     return { ok: false, status: 502, error: 'firestore-write-failed' }
+  }
+  if (r2KeyToDelete) {
+    await deleteObjectFromR2({ env, key: r2KeyToDelete, fetchImpl }).catch(() => null)
   }
   return { ok: true, status: 200, id: reportId }
 }

@@ -143,7 +143,9 @@ function buildReportOgMeta(report, origin = SITE_ORIGIN) {
   const directHttpsImg =
     typeof report.imageUrl === 'string' && /^https:\/\/.+/i.test(report.imageUrl.trim())
       ? report.imageUrl.trim()
-      : defaultOgImage(origin)
+      : report.hasPhoto === true
+        ? `${origin}/api/photo?kind=report&id=${encodeURIComponent(report.id)}`
+        : defaultOgImage(origin)
   const pageUrl = `${origin}/?report=${encodeURIComponent(report.id)}`
 
   return { title, description, imageUrl: directHttpsImg, pageUrl }

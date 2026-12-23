@@ -62,6 +62,7 @@ function localVercelApi(mode) {
         '/api/map-snapshot',
         '/api/ciliwung-tma',
         '/api/og-page',
+        '/api/photo',
         '/api/admin-login',
         '/api/admin-accounts',
         '/api/admin-write',

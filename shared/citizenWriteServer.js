@@ -11,6 +11,7 @@ import {
 } from './depokBoundary.js'
 import { toFirestoreValue, fromFirestoreFields } from './firebaseServerRest.js'
 import { fetchWithTimeout, isAllowedAvatarUrl } from './requestHelpers.js'
+import { isR2Configured, uploadDataUrlToR2, deleteObjectFromR2 } from './r2StorageServer.js'
 
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
 const COOLDOWN_MS = 4_000
@@ -99,6 +100,7 @@ export async function createForumThreadInFirestore({
   accessToken,
   user,
   threadData,
+  env = {},
   fetchImpl = globalThis.fetch,
 }) {
   const validated = validateAndSanitizeForumThread(threadData)
@@ -152,14 +154,35 @@ export async function createForumThreadInFirestore({
     cool.write,
   ]
 
+  let uploadedR2Key = ''
   if (isInlinePhoto) {
+    /** @type {Record<string, any>} */
+    let photoFields = {
+      dataUrl: toFirestoreValue(rawImg),
+      authorUid: toFirestoreValue(user.uid),
+    }
+    if (isR2Configured(env)) {
+      const r2Res = await uploadDataUrlToR2({
+        env,
+        prefix: 'forum',
+        id: threadId,
+        dataUrl: rawImg,
+        fetchImpl,
+      })
+      if (r2Res.ok && r2Res.objectKey) {
+        uploadedR2Key = r2Res.objectKey
+        photoFields = {
+          storage: toFirestoreValue('r2'),
+          objectKey: toFirestoreValue(r2Res.objectKey),
+          contentType: toFirestoreValue(r2Res.contentType),
+          authorUid: toFirestoreValue(user.uid),
+        }
+      }
+    }
     writes.push({
       update: {
         name: `${baseDocPath}/forumPhotos/${threadId}`,
-        fields: {
-          dataUrl: toFirestoreValue(rawImg),
-          authorUid: toFirestoreValue(user.uid),
-        },
+        fields: photoFields,
       },
       updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
       currentDocument: { exists: false },
@@ -172,6 +195,9 @@ export async function createForumThreadInFirestore({
     body: JSON.stringify({ writes }),
   })
   if (!commitRes.ok) {
+    if (uploadedR2Key) {
+      await deleteObjectFromR2({ env, key: uploadedR2Key, fetchImpl }).catch(() => null)
+    }
     const err = await commitRes.json().catch(() => ({}))
     const statusStr = String(err?.error?.status || '')
     if (commitRes.status === 409 || statusStr === 'FAILED_PRECONDITION' || statusStr === 'ABORTED') {

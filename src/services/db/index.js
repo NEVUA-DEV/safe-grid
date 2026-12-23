@@ -9,7 +9,7 @@ import { usersDb } from './users'
 
 export { REPORT_PAGE_SIZE, FORUM_PAGE_SIZE, FORUM_NOTIF_LIMIT }
 
-const photosDb = createPhotosDb({ db })
+const photosDb = createPhotosDb({ auth, db })
 const forumDb = createForumDb({ auth, db, mapDoc, createApiError, ensureDb, runAdminWrite })
 
 export const firebaseDb = {

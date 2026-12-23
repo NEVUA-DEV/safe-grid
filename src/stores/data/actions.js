@@ -57,7 +57,8 @@ export function createDataActions({ store, isGoogleSession, findReport }) {
     if (store.loadingReportPhotos[report.id] || typeof api.getReportPhoto !== 'function') return ''
     store.loadingReportPhotos[report.id] = true
     try {
-      const url = await api.getReportPhoto(report.id)
+      const isPublic = Boolean(report.verified && report.status !== 'ditolak')
+      const url = await api.getReportPhoto(report.id, { isPublic })
       store.reportPhotos[report.id] = url || ''
       return store.reportPhotos[report.id]
     } catch (err) {

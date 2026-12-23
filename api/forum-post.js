@@ -84,6 +84,7 @@ export async function handleForumPost({
         accessToken,
         user,
         threadData: body?.thread,
+        env,
         fetchImpl,
       })
       if (!res.ok) {

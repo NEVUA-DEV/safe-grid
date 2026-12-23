@@ -58,6 +58,7 @@ export async function handleCreateReport({
         accessToken,
         uid: authCheck.uid,
         reportId,
+        env,
         fetchImpl,
       })
       if (!cancelRes.ok) {
@@ -103,6 +104,7 @@ export async function handleCreateReport({
       accessToken,
       uid: authCheck.uid,
       reportData: cleanReport,
+      env,
       fetchImpl,
     })
     if (!writeRes.ok) {

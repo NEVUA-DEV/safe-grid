@@ -13,6 +13,12 @@ import { toFirestoreValue, fromFirestoreFields } from './firebaseServerRest.js'
 import { verifyAdminCaller } from './adminAccountsServer.js'
 import { dispatchReportStatusNotification } from './notificationServer.js'
 import { fetchWithTimeout } from './requestHelpers.js'
+import {
+  isR2Configured,
+  uploadDataUrlToR2,
+  deleteObjectFromR2,
+  SAFE_R2_KEY_RE,
+} from './r2StorageServer.js'
 
 const SAFE_DOC_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
 const OPERATOR_ALLOWED_ACTIONS = new Set(['createReport', 'updateReport', 'deletePulse', 'addAdminLog'])
@@ -289,17 +295,44 @@ export async function handleAdminWriteRequest({
             currentDocument: { exists: false },
           },
         ]
+        let uploadedR2Key = ''
         if (isInlineImg) {
+          /** @type {Record<string, any>} */
+          let photoPayload = { dataUrl: rawImg }
+          if (isR2Configured(env)) {
+            const r2Res = await uploadDataUrlToR2({
+              env,
+              prefix: 'reports',
+              id: reportId,
+              dataUrl: rawImg,
+              fetchImpl,
+            })
+            if (r2Res.ok && r2Res.objectKey) {
+              uploadedR2Key = r2Res.objectKey
+              photoPayload = {
+                storage: 'r2',
+                objectKey: r2Res.objectKey,
+                contentType: r2Res.contentType,
+              }
+            }
+          }
           createWrites.push({
             update: {
               name: `${baseDocPath}/reportPhotos/${reportId}`,
-              fields: mapFields({ dataUrl: rawImg }),
+              fields: mapFields(photoPayload),
             },
             updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
             currentDocument: { exists: false },
           })
         }
-        await commitWrites(sa.project_id, accessToken, createWrites, fetchImpl)
+        try {
+          await commitWrites(sa.project_id, accessToken, createWrites, fetchImpl)
+        } catch (err) {
+          if (uploadedR2Key) {
+            await deleteObjectFromR2({ env, key: uploadedR2Key, fetchImpl }).catch(() => null)
+          }
+          throw err
+        }
         return { status: 201, payload: { success: true, id: reportId } }
       }
 
@@ -462,8 +495,31 @@ export async function handleAdminWriteRequest({
         } catch {
           /* abaikan jika reportAuthors tidak tersedia */
         }
+        let r2KeyToDelete = ''
+        if (isR2Configured(env)) {
+          try {
+            const firestoreBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
+            const photoRes = await fetchWithTimeout(
+              fetchImpl,
+              `${firestoreBase}/reportPhotos/${encodeURIComponent(rawId)}`,
+              { headers: { Authorization: `Bearer ${accessToken}` } },
+              8000,
+            )
+            if (photoRes.ok) {
+              const photoDoc = await photoRes.json().catch(() => null)
+              const storage = photoDoc?.fields?.storage?.stringValue || ''
+              const objKey = photoDoc?.fields?.objectKey?.stringValue || ''
+              if (storage === 'r2' && SAFE_R2_KEY_RE.test(objKey)) r2KeyToDelete = objKey
+            }
+          } catch {
+            /* abaikan jika lookup foto gagal */
+          }
+        }
         writes.push({ delete: `${baseDocPath}/reportAuthors/${rawId}` })
         await commitWrites(sa.project_id, accessToken, writes, fetchImpl)
+        if (r2KeyToDelete) {
+          await deleteObjectFromR2({ env, key: r2KeyToDelete, fetchImpl }).catch(() => null)
+        }
         return { status: 200, payload: { success: true, id: rawId } }
       }
 
@@ -590,6 +646,26 @@ export async function handleAdminWriteRequest({
         ])
         const subDocNames = [...replyNames, ...likeNames]
         await deleteDocNamesInBatches(sa.project_id, accessToken, subDocNames, fetchImpl)
+        let r2KeyToDelete = ''
+        if (isR2Configured(env)) {
+          try {
+            const firestoreBase = `https://firestore.googleapis.com/v1/${baseDocPath}`
+            const photoRes = await fetchWithTimeout(
+              fetchImpl,
+              `${firestoreBase}/forumPhotos/${encodeURIComponent(rawId)}`,
+              { headers: { Authorization: `Bearer ${accessToken}` } },
+              8000,
+            )
+            if (photoRes.ok) {
+              const photoDoc = await photoRes.json().catch(() => null)
+              const storage = photoDoc?.fields?.storage?.stringValue || ''
+              const objKey = photoDoc?.fields?.objectKey?.stringValue || ''
+              if (storage === 'r2' && SAFE_R2_KEY_RE.test(objKey)) r2KeyToDelete = objKey
+            }
+          } catch {
+            /* abaikan jika lookup foto gagal */
+          }
+        }
         await commitWrites(
           sa.project_id,
           accessToken,
@@ -599,6 +675,9 @@ export async function handleAdminWriteRequest({
           ],
           fetchImpl,
         )
+        if (r2KeyToDelete) {
+          await deleteObjectFromR2({ env, key: r2KeyToDelete, fetchImpl }).catch(() => null)
+        }
         return { status: 200, payload: { success: true, id: rawId, removed: subDocNames.length } }
       }
 

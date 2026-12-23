@@ -137,8 +137,8 @@ export async function compressImageDataUrl(
 }
 
 /**
- * Memvalidasi, menghapus EXIF, dan mengompresi foto di sisi klien menjadi Data URL inline
- * (tanpa Firebase Storage / layanan berbayar).
+ * Memvalidasi, menghapus EXIF, dan mengompresi foto di sisi klien sebelum dikirim ke server
+ * (disimpan ke Cloudflare R2 bila dikonfigurasi, atau fallback koleksi terpisah Firestore).
  */
 export async function processAndUploadImage(file, opts = {}) {
   const check = validateRawImageFile(file)

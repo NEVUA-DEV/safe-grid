@@ -66,6 +66,22 @@ export function createForumDb({ auth, db, mapDoc, createApiError, ensureDb, runA
       if (repliesSnap.docs.length < 250) break
     }
 
+    // Hapus objek R2 sebelum menghapus dokumen induk agar ownership masih dapat diverifikasi server.
+    try {
+      const photoSnap = await getDoc(doc(db, 'forumPhotos', threadId))
+      if (photoSnap.exists() && photoSnap.data()?.storage === 'r2' && auth?.currentUser) {
+        const idToken = await auth.currentUser.getIdToken().catch(() => '')
+        if (idToken) {
+          await fetch(`/api/photo?kind=forum&id=${encodeURIComponent(threadId)}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${idToken}` },
+          }).catch(() => null)
+        }
+      }
+    } catch {
+      /* lanjut hapus dokumen induk forum */
+    }
+
     const likesSnap = await getDocs(query(likesCol, limit(450)))
     const finalBatch = writeBatch(db)
     likesSnap.docs.forEach((d) => finalBatch.delete(d.ref))
