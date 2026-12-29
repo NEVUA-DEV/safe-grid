@@ -22,6 +22,12 @@
 
 ---
 
+## Keperluan Lomba
+
+Dokumentasi, video, dan berkas pendukung lomba dapat diakses melalui [Google Drive lomba](https://drive.google.com/drive/folders/1HCSETGj9cpA5ZgOC2JyjbTLifPlLFwmD?usp=drive_link).
+
+---
+
 ## Pratinjau Aplikasi
 
 ![SafeGrid Depok: Peta Interaktif 2 Layer dan Smart City Hub Kota Depok](./public/og-safegrid.jpg)
