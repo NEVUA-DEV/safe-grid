@@ -65,11 +65,13 @@ onUnmounted(() => {
       <div aria-hidden="true" class="sg-ambient-glow pointer-events-none absolute inset-0" />
 
       <div class="sg-lockup relative z-10 flex items-center justify-center gap-3.5 sm:gap-5 max-w-full">
-        <div data-testid="splash-logo" class="sg-logo-motion shrink-0">
-          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-primary text-primary-content grid place-items-center font-display font-bold text-2xl sm:text-3xl shadow-lg ring-1 ring-primary/20">
-            SG
-          </div>
-        </div>
+        <<div data-testid="splash-logo" class="sg-logo-motion shrink-0">
+  <img
+    src="/logo.png"
+    alt="Logo"
+    class="w-14 h-14 sm:w-16 sm:h-16 shrink-0 object-contain rounded-2xl shadow-lg ring-1 ring-primary/20"
+  />
+</div>
 
         <div aria-hidden="true" class="sg-divider-wrap shrink-0 flex items-center">
           <div data-testid="splash-divider" class="sg-divider w-[2px] sm:w-[2.5px] h-12 sm:h-14 rounded-full bg-primary/90" />
