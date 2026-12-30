@@ -119,7 +119,6 @@ function handleMobileReport() {
         <div
           class="w-8 h-8 rounded-xl text-white grid place-items-center font-display font-bold text-xs tracking-wider shrink-0 shadow-sm sg-logo-mark"
         >
-        <img src="/logo.png" alt="Logo" class="w-8 h-8 rounded-xl shrink-0 object-cover">
           <span class="relative z-10">SG</span>
         </div>
         <div class="leading-tight min-w-0">
