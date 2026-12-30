@@ -168,6 +168,7 @@ function offlinePwaServiceWorker() {
         '/theme-init.js',
         '/manifest.webmanifest',
         '/favicon.svg',
+        '/logo.png',
         '/pwa-192x192.png',
         '/pwa-512x512.png',
         '/apple-touch-icon.png',

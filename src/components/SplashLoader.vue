@@ -10,6 +10,7 @@ const props = defineProps({
 
 const emit = defineEmits(['skip'])
 const { t } = useI18n()
+const logoUrl = '/logo.png'
 const displayMessage = computed(() => props.message || t('splash.loading'))
 const ready = ref(false)
 let rafId = null
@@ -66,9 +67,13 @@ onUnmounted(() => {
 
       <div class="sg-lockup relative z-10 flex items-center justify-center gap-3.5 sm:gap-5 max-w-full">
         <div data-testid="splash-logo" class="sg-logo-motion shrink-0">
-          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-primary text-primary-content grid place-items-center font-display font-bold text-2xl sm:text-3xl shadow-lg ring-1 ring-primary/20">
-            SG
-          </div>
+          <img
+            :src="logoUrl"
+            alt="SafeGrid"
+            width="72"
+            height="72"
+            class="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] object-contain drop-shadow-md"
+          />
         </div>
 
         <div aria-hidden="true" class="sg-divider-wrap shrink-0 flex items-center">

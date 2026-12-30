@@ -29,6 +29,7 @@ const route = useRoute()
 const router = useRouter()
 const { t, lang, setLang } = useI18n()
 const { state: authState, logout } = useAuth()
+const logoUrl = '/logo.png'
 
 const theme = computed(() => ui.theme)
 const headerRef = ref(null)
@@ -117,9 +118,15 @@ function handleMobileReport() {
     <div class="flex items-center gap-2 min-w-0">
       <RouterLink to="/" class="flex items-center gap-2 sm:gap-2.5 group min-w-0 sg-logo-link">
         <div
-          class="w-8 h-8 rounded-xl text-white grid place-items-center font-display font-bold text-xs tracking-wider shrink-0 shadow-sm sg-logo-mark"
+          class="w-9 h-9 grid place-items-center shrink-0 sg-logo-mark"
         >
-          <span class="relative z-10">SG</span>
+          <img
+            :src="logoUrl"
+            alt="SafeGrid"
+            width="36"
+            height="36"
+            class="w-full h-full object-contain relative z-10"
+          />
         </div>
         <div class="leading-tight min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
