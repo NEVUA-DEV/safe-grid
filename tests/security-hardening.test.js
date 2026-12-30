@@ -83,6 +83,89 @@ describe('Security Hardening & Regression Suite', () => {
     expect(badHost.success).toBe(false)
     expect(badHost.status).toBe(403)
     expect(badHost.errors).toContain('hostname-mismatch')
+
+    // Secondary production alias (sg-depok.vercel.app) is allowed when VITE_APP_ORIGIN is primary
+    const aliasHost = await verifyTurnstileToken({
+      token: 'tok',
+      env: {
+        TURNSTILE_SECRET_KEY: 'live-secret',
+        VERCEL_ENV: 'production',
+        VITE_APP_ORIGIN: 'https://safe-grid-depok.vercel.app',
+      },
+      expectedAction: 'create_report',
+      fetchImpl: vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ success: true, action: 'create_report', hostname: 'sg-depok.vercel.app' }),
+            { status: 200 },
+          ),
+      ),
+    })
+    expect(aliasHost.success).toBe(true)
+
+    // Explicit allowlist normalizes full URLs, trailing slashes, and ports
+    const normalizedExplicit = await verifyTurnstileToken({
+      token: 'tok',
+      env: {
+        TURNSTILE_SECRET_KEY: 'live-secret',
+        TURNSTILE_ALLOWED_HOSTNAMES: 'https://safe-grid-depok.vercel.app/, sg-depok.vercel.app:443',
+      },
+      expectedAction: 'create_report',
+      fetchImpl: vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ success: true, action: 'create_report', hostname: 'safe-grid-depok.vercel.app' }),
+            { status: 200 },
+          ),
+      ),
+    })
+    expect(normalizedExplicit.success).toBe(true)
+
+    // Vercel preview deployment URL and branch URL are allowed in preview environments
+    const previewHost = await verifyTurnstileToken({
+      token: 'tok',
+      env: {
+        TURNSTILE_SECRET_KEY: 'live-secret',
+        VERCEL_ENV: 'preview',
+        NODE_ENV: 'production',
+        VITE_APP_ORIGIN: 'https://safe-grid-depok.vercel.app',
+        VERCEL_URL: 'safe-grid-git-fix-turnstile.vercel.app',
+        VERCEL_BRANCH_URL: 'safe-grid-branch.vercel.app',
+      },
+      expectedAction: 'create_report',
+      fetchImpl: vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              success: true,
+              action: 'create_report',
+              hostname: 'safe-grid-git-fix-turnstile.vercel.app',
+            }),
+            { status: 200 },
+          ),
+      ),
+    })
+    expect(previewHost.success).toBe(true)
+
+    // Custom production domain injected by Vercel is allowed automatically
+    const vercelProdHost = await verifyTurnstileToken({
+      token: 'tok',
+      env: {
+        TURNSTILE_SECRET_KEY: 'live-secret',
+        VERCEL_ENV: 'production',
+        VITE_APP_ORIGIN: 'https://safe-grid-depok.vercel.app',
+        VERCEL_PROJECT_PRODUCTION_URL: 'custom-depok.example.id',
+      },
+      expectedAction: 'create_report',
+      fetchImpl: vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ success: true, action: 'create_report', hostname: 'custom-depok.example.id' }),
+            { status: 200 },
+          ),
+      ),
+    })
+    expect(vercelProdHost.success).toBe(true)
   })
 
   it('rate-limits /api/verify-turnstile per IP after 30 requests per minute', async () => {

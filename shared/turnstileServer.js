@@ -21,23 +21,53 @@ export function isProductionEnv(env = {}) {
   )
 }
 
-function resolveAllowedHostnames(env = {}) {
+const KNOWN_PRODUCTION_ALIASES = new Map([
+  ['safe-grid-depok.vercel.app', ['sg-depok.vercel.app']],
+  ['sg-depok.vercel.app', ['safe-grid-depok.vercel.app']],
+])
+
+function normalizeHostname(raw) {
+  const value = String(raw || '').trim()
+  if (!value || /\s/.test(value)) return ''
+  try {
+    const parsed = new URL(value.includes('://') ? value : `https://${value}`)
+    return parsed.hostname.toLowerCase().replace(/\.$/, '')
+  } catch {
+    return ''
+  }
+}
+
+export function resolveAllowedHostnames(env = {}) {
   const out = new Set()
+  const addHost = (raw) => {
+    const host = normalizeHostname(raw)
+    if (host) out.add(host)
+  }
+
   const explicit = String(env.TURNSTILE_ALLOWED_HOSTNAMES || '').trim()
   if (explicit) {
     for (const item of explicit.split(',')) {
-      const host = item.trim().toLowerCase()
-      if (host) out.add(host)
+      addHost(item)
     }
+    return [...out]
   }
-  if (isProductionEnv(env) && env.VITE_APP_ORIGIN) {
-    try {
-      const parsed = new URL(String(env.VITE_APP_ORIGIN).trim())
-      if (parsed.hostname) out.add(parsed.hostname.toLowerCase())
-    } catch {
-      /* abaikan origin tidak valid */
+
+  if (isProductionEnv(env)) {
+    const originHost = normalizeHostname(env.VITE_APP_ORIGIN)
+    if (originHost) {
+      out.add(originHost)
+      for (const alias of KNOWN_PRODUCTION_ALIASES.get(originHost) || []) {
+        out.add(alias)
+      }
     }
+    addHost(env.VERCEL_PROJECT_PRODUCTION_URL)
   }
+
+  if (env.VERCEL_ENV === 'preview') {
+    addHost(env.VERCEL_URL)
+    addHost(env.VERCEL_BRANCH_URL)
+  }
+
   return [...out]
 }
 
@@ -93,8 +123,11 @@ export async function verifyTurnstileToken({
     }
     const allowedHostnames = resolveAllowedHostnames(env)
     if (configuredSecret && allowedHostnames.length > 0) {
-      const actualHost = typeof data.hostname === 'string' ? data.hostname.trim().toLowerCase() : ''
+      const actualHost = typeof data.hostname === 'string'
+        ? data.hostname.trim().toLowerCase().replace(/\.$/, '')
+        : ''
       if (!actualHost || !allowedHostnames.includes(actualHost)) {
+        console.warn('[turnstile] hostname-mismatch:', { actualHost, allowedHostnames })
         return {
           success: false,
           status: 403,
